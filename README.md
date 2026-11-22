@@ -45,10 +45,11 @@ This project is under active development.
 | SoC system without a CPU | Regression through the bus to the chip pins passes in Icarus and Verilator: 15,578 checks, including random traffic |
 | FPGA self-test image, no CPU | Regression from the board pins passes: 175 checks, including injected faults |
 | OBI-to-AHB adapter | Random regression passes: 1,351,409 checks across five traffic and wait-state profiles |
-| Ibex integration | Firmware runs on Ibex in Verilator simulation: 147 checks from the chip pins, including misaligned store, ROM store, unmapped store, and peripheral `PSLVERR` traps, and an SPI exchange with a model of an external slave |
+| Ibex integration | Firmware runs on Ibex in Verilator simulation: 166 checks from the chip pins across 7 runs, including misaligned store, ROM store, unmapped store, and peripheral `PSLVERR` traps, and an SPI exchange with a model of an external slave |
 | AHB-Lite bus assertions | 9 SVA rules on the CPU bus pass in all 6 Ibex runs under Verilator, including an `ERROR` from the AHB-to-APB bridge; `dv/run_sva_mutants.sh` shows each rule firing on a broken copy of the RTL |
 | APB bus assertions | 5 SVA rules between the bridge and the peripherals pass in the Ibex runs; `dv/run_apb_wait.sh` stalls `PREADY` for 0-3 cycles and checks that the bridge holds the address, and a broken bridge fails |
-| Bare-metal firmware | Self-test (including the timer interrupt), interrupt-driven UART echo, and timer-driven heartbeat LED run in simulation; the interrupt version has not been run on the board yet |
+| Bare-metal firmware | Self-test (including the timer interrupt and code run from SRAM), interrupt-driven UART echo, and timer-driven heartbeat LED run in simulation; this version has not been run on the board yet |
+| UART bootloader | Hold S2 at reset to load an application into SRAM over the UART and run it ([`docs/boot_protocol.md`](docs/boot_protocol.md)). Ibex simulation: refused headers, a bad CRC, then `app_hello` starts from SRAM, 17 checks; a wrong CRC polynomial or a missing range check fails it. `sw/tools/boot_send.py` sends an image; not yet run on the board |
 | FPGA synthesis and timing with Ibex | Gowin place and route completes; 27 MHz constraint met in timing analysis (see [FPGA Implementation](#fpga-implementation)) |
 | FPGA board test | CPU-free self-test image runs on a Tang Nano 20K: `SOC PASS` report, UART echo, LEDs, and S2 confirmed by hand. Ibex image runs on the same board: `IBEX PASS` report, UART echo, LEDs, and S2 confirmed by hand. SPI demo image exchanges bytes with an STM32F407 slave at 500 kHz: 8 typed transfers confirmed by hand. SPI signals not yet measured |
 
@@ -130,7 +131,7 @@ tangnano-soc-portfolio/
 |   |-- peripherals/              # APB UART, SPI, GPIO, and 64-bit timer
 |   |-- soc_pkg.sv                # Memory map: base addresses and decode helpers
 |   `-- soc_top.sv                # SoC top level
-|-- sw/                           # Bare-metal firmware, soc_map.h, linker script, compiled image, and STM32 SPI slave sketch
+|-- sw/                           # Firmware with bootloader, SRAM app (link_ram.ld, crt_ram.S, app_hello.c), tools/boot_send.py, STM32 sketch
 |-- third_party/ibex/             # Unmodified lowRISC Ibex source, Apache 2.0
 `-- README.md
 ```
@@ -285,6 +286,17 @@ make -C sw
 ```
 
 This writes `sw/firmware.hex`, with one 32-bit word per line, which `$readmemh` loads into the instruction ROM. Commit the new image together with the source change. To use a toolchain with another prefix, pass it to `make`, for example `make -C sw CROSS=riscv32-unknown-elf-`.
+
+## Load an Application Without Resynthesis
+
+The ROM also holds a UART bootloader. Hold S2 while pressing and releasing S1, then release S2: the serial port shows `BOOT`. Close the serial terminal and send an application built for SRAM:
+
+```bash
+make -C sw app                                        # Linux or WSL: builds sw/app_hello.bin
+python sw/tools/boot_send.py COM6 sw/app_hello.bin    # needs pyserial
+```
+
+The bootloader checks the load range and a CRC-32, writes the image to SRAM at `0x2000_0000`, and jumps to it. An application has the lower 28 KB of SRAM; the top 4 KB belong to the ROM firmware. Without S2, the built-in firmware starts as before. The protocol is in [`docs/boot_protocol.md`](docs/boot_protocol.md).
 
 ## FPGA Implementation
 
