@@ -1,6 +1,6 @@
-# Protokol Bootloader UART (DRAF, belum disetujui)
+# Protokol Bootloader UART
 
-Status: draf untuk keputusan K6. Belum ada kode yang mengikuti dokumen ini.
+Status: disetujui 22 November 2026 (keputusan K6). Diimplementasikan di `sw/main.c` (`boot_loader`).
 
 ## Tujuan
 
@@ -46,7 +46,11 @@ UART hanya menampung satu byte. Pada 115200 baud, satu byte datang setiap sekita
 
 Sekitar 11,5 KB per detik, jadi image 28 KB penuh butuh sekitar 2,5 detik.
 
-## Pertanyaan untuk diputuskan (K6)
+## Keputusan K6 (22 November 2026)
 
-1. Pemicu S2 saat reset, atau jeda menunggu magic di setiap boot?
-2. Apakah loader hardware (F6) memakai protokol yang sama? Usulan: **tidak**. Loader hardware adalah jalur debug dengan perintah baca/tulis word dan tahan/lepas CPU, jadi formatnya berbeda dan dirancang di F6.1.
+1. Mode bootloader dipicu dengan menahan S2 saat reset dilepas. Tanpa S2, firmware bawaan langsung berjalan.
+2. Loader hardware (F6) memakai protokol sendiri, dirancang di F6.1. Format `BOOT` + CRC hanya untuk bootloader software ini.
+
+## Pemakaian RAM
+
+Bootloader dan firmware bawaan ada di satu image ROM. Semua `.data`, `.bss`, dan stack firmware ROM ada di 4 KB teratas SRAM (`0x2000_7000`, lihat `sw/link.ld`), sehingga muatan aplikasi di 28 KB bawah tidak pernah menimpa bootloader.

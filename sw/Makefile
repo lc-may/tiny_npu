@@ -41,7 +41,11 @@ $(APP).bin: $(APP).elf
 $(APP).dis: $(APP).elf
 	$(OBJDUMP) -d $< > $@
 
+# clean removes only the $(NAME) image, because the scripts clean one image at a time.
 clean:
-	rm -f $(NAME).elf $(NAME).bin $(NAME).hex $(APP).elf $(APP).bin $(APP).dis
+	rm -f $(NAME).elf $(NAME).bin $(NAME).hex
 
-.PHONY: clean app
+clean-app:
+	rm -f $(APP).elf $(APP).bin $(APP).dis $(APP).hex
+
+.PHONY: clean clean-app app

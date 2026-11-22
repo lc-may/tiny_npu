@@ -17,6 +17,7 @@
 #define UART_BAUD       REG32(UART_BASE + 0x0CU)
 #define UART_RX_VALID   (1U << 0)
 #define UART_TX_EMPTY   (1U << 1)
+#define UART_RX_OVERFLOW (1U << 3)
 #define UART_CTRL_TX_EN     (1U << 0)
 #define UART_CTRL_RX_EN     (1U << 1)
 #define UART_CTRL_RX_IRQ_EN (1U << 3)
@@ -283,7 +284,137 @@ static void spi_demo(void) {
 }
 #endif
 
+/* ==============================================================================
+ * UART bootloader, see docs/boot_protocol.md. Entered when S2 is held as reset is
+ * released. Receives "BOOT", load address, length, entry, the payload, and a CRC-32,
+ * writes the payload to SRAM, and jumps to the entry. The ROM firmware keeps all of
+ * its RAM in the top 4 KB of SRAM (link.ld), so a load never overwrites it.
+ * ============================================================================== */
+#define BOOT_MAGIC          0x544F4F42U     /* "BOOT", little-endian */
+#define BOOT_LOAD_LOW       SRAM_BASE
+#define BOOT_LOAD_HIGH      (SRAM_BASE + 0x7000U)
+/* 100 ms at 27 MHz between bytes of one frame. */
+#ifndef BOOT_BYTE_TIMEOUT
+#define BOOT_BYTE_TIMEOUT   2700000U
+#endif
+
+static uint32_t boot_cycles(void) {
+    uint32_t v;
+    __asm__ volatile ("csrr %0, mcycle" : "=r"(v));
+    return v;
+}
+
+/* Waits for one byte. Returns 0 on success, 1 on timeout, 2 if a byte was lost. */
+static uint32_t boot_getc(uint8_t *out) {
+    uint32_t start = boot_cycles();
+    while (1) {
+        uint32_t status = UART_STATUS;
+        if (status & UART_RX_OVERFLOW) {
+            (void)UART_DATA;                 /* Clears RX_VALID and RX_OVERFLOW */
+            return 2U;
+        }
+        if (status & UART_RX_VALID) {
+            *out = (uint8_t)(UART_DATA & 0xFFU);
+            return 0U;
+        }
+        if (boot_cycles() - start > BOOT_BYTE_TIMEOUT) {
+            return 1U;
+        }
+    }
+}
+
+static uint32_t boot_get32(uint32_t *out) {
+    uint32_t value = 0U;
+    for (uint32_t i = 0U; i < 4U; i++) {
+        uint8_t b;
+        uint32_t err = boot_getc(&b);
+        if (err) {
+            return err;
+        }
+        value |= (uint32_t)b << (8U * i);
+    }
+    *out = value;
+    return 0U;
+}
+
+/* CRC-32 (IEEE 802.3, reflected, as zlib.crc32), one byte at a time. */
+static uint32_t crc32_update(uint32_t crc, uint8_t byte) {
+    crc ^= byte;
+    for (uint32_t i = 0U; i < 8U; i++) {
+        crc = (crc >> 1) ^ (0xEDB88320U & (0U - (crc & 1U)));
+    }
+    return crc;
+}
+
+static void __attribute__((noreturn)) boot_loader(void) {
+    uart_puts("BOOT\r\n");
+    while (1) {
+        /* Hunt for the magic; anything before it is ignored, with no timeout. */
+        uint32_t window = 0U;
+        while (window != BOOT_MAGIC) {
+            if (UART_STATUS & UART_RX_VALID) {
+                window = (window >> 8) | ((UART_DATA & 0xFFU) << 24);
+            }
+        }
+
+        uint32_t addr, len, entry;
+        if (boot_get32(&addr) || boot_get32(&len) || boot_get32(&entry)) {
+            uart_putc('T');
+            continue;
+        }
+        if ((addr & 3U) || (len == 0U) || (len & 3U) || (addr < BOOT_LOAD_LOW) ||
+            (len > BOOT_LOAD_HIGH - BOOT_LOAD_LOW) || (addr > BOOT_LOAD_HIGH - len)) {
+            uart_putc('E');
+            uart_putc('2');
+            continue;
+        }
+        if ((entry & 1U) || (entry < addr) || (entry >= addr + len)) {
+            uart_putc('E');
+            uart_putc('3');
+            continue;
+        }
+        uart_putc('A');
+
+        volatile uint8_t *dst = (volatile uint8_t *)(uintptr_t)addr;
+        uint32_t crc = 0xFFFFFFFFU;
+        uint32_t err = 0U;
+        for (uint32_t i = 0U; i < len && err == 0U; i++) {
+            uint8_t b;
+            err = boot_getc(&b);
+            dst[i] = b;
+            crc = crc32_update(crc, b);
+        }
+        uint32_t sent_crc = 0U;
+        if (err == 0U) {
+            err = boot_get32(&sent_crc);
+        }
+        if (err == 1U) {
+            uart_putc('T');
+            continue;
+        }
+        if (err == 2U || (crc ^ 0xFFFFFFFFU) != sent_crc) {
+            uart_putc('C');
+            continue;
+        }
+
+        uart_putc('K');
+        while (!(UART_STATUS & UART_TX_EMPTY)) {
+        }
+        /* Hand over a quiet CPU: no interrupts, timer off, UART interrupts off. */
+        __asm__ volatile ("csrc mstatus, %0" : : "r"(MSTATUS_MIE));
+        __asm__ volatile ("csrw mie, zero");
+        TIMER_CTRL = 0U;
+        UART_CTRL = UART_CTRL_TX_EN | UART_CTRL_RX_EN;
+        __asm__ volatile (".word 0x0000100f" ::: "memory");     /* fence.i */
+        ((void (*)(void))(uintptr_t)entry)();
+    }
+}
+
 int main(void) {
+    /* S2 held while reset is released: wait for an application over the UART. */
+    if (GPIO_IN & GPIO_IN_S2) {
+        boot_loader();
+    }
 #ifdef SPI_DEMO
     spi_demo();
 #endif

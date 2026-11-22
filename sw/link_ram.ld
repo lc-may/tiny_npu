@@ -18,8 +18,9 @@ SECTIONS
 {
     .text :
     {
+        KEEP(*(.text.start))    /* _start, so the entry is the load address */
+        . = ALIGN(256);
         KEEP(*(.app_vectors))   /* 256-byte aligned, because mtvec needs it */
-        KEEP(*(.text.start))    /* _start, the entry address */
         *(.text)
         *(.text.*)
         . = ALIGN(4);

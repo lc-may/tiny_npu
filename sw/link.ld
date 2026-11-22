@@ -11,8 +11,10 @@ MEMORY
     /* Instruction ROM / Flash Bootloader (32 KB) */
     ROM (rx)  : ORIGIN = 0x00000000, LENGTH = 32K
 
-    /* Data SRAM (32 KB) */
-    RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 32K
+    /* The ROM firmware (and its bootloader) keeps .data, .bss, and the stack in the
+     * top 4 KB of SRAM. The lower 28 KB are free for an application the bootloader
+     * loads; see docs/memory_map.md, "Tata letak SRAM". */
+    RAM (rwx) : ORIGIN = 0x20007000, LENGTH = 4K
 }
 
 SECTIONS
@@ -67,7 +69,7 @@ SECTIONS
         _ebss = .;
     } > RAM
 
-    /* Stack located at end of Data RAM */
+    /* Stack after .bss, inside the 4 KB */
     .stack (NOLOAD) :
     {
         . = ALIGN(8);

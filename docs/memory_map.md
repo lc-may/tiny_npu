@@ -166,6 +166,6 @@ Program aplikasi yang dimuat lewat bootloader (`docs/boot_protocol.md`) berjalan
 | `0x2000_0000` - `0x2000_6FFF` | 28 KB | Image aplikasi: vektor, kode, data, `.bss`, dan stack aplikasi. Image dimuat apa adanya, jadi `.data` tidak perlu disalin. |
 | `0x2000_7000` - `0x2000_7FFF` | 4 KB | `.data`, `.bss`, dan stack bootloader. Bootloader menolak alamat muat yang menyentuh bagian ini. |
 
-Aplikasi dibangun dengan `sw/link_ram.ld` dan `sw/crt_ram.S` (`make -C sw app`). Setelah reset, `mtvec` menunjuk ke tabel vektor di ROM, jadi `crt_ram.S` memasang tabel vektor milik aplikasi (di awal image, rata 256 byte seperti yang diminta Ibex). Trap di aplikasi mengirim `?` lewat UART, berbeda dari `!` milik firmware ROM.
+Aplikasi dibangun dengan `sw/link_ram.ld` dan `sw/crt_ram.S` (`make -C sw app`). Setelah reset, `mtvec` menunjuk ke tabel vektor di ROM, jadi `crt_ram.S` memasang tabel vektor milik aplikasi (rata 256 byte seperti yang diminta Ibex, di `+0x100`). `_start` ada di awal image, jadi alamat entry sama dengan alamat muat. Trap di aplikasi mengirim `?` lewat UART, berbeda dari `!` milik firmware ROM.
 
 Ibex bisa menjalankan kode dari SRAM: self-test 10 menulis tiga instruksi ke SRAM, menjalankan `fence.i`, lalu memanggilnya.
