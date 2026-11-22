@@ -27,6 +27,9 @@ make -C sw clean NAME=firmware_unmapped > /dev/null
 make -C sw firmware_unmapped.hex NAME=firmware_unmapped CFLAGS_EXTRA="-DFORCE_UNMAPPED_STORE"
 make -C sw clean NAME=firmware_apb_fault > /dev/null
 make -C sw firmware_apb_fault.hex NAME=firmware_apb_fault CFLAGS_EXTRA="-DFORCE_APB_SLVERR"
+# The SRAM application the bootloader test sends, as one little-endian word per line.
+make -C sw app > /dev/null
+od -An -tx4 -v -w4 sw/app_hello.bin | sed 's/ //g' > sw/app_hello.hex
 
 SOURCES=(
     "$IBEX_DIR/rtl/ibex_pkg.sv"
@@ -110,3 +113,5 @@ echo "--- APB store to a missing UART register, answered with PSLVERR"
 "$OBJ_DIR/sim" +image=sw/firmware_apb_fault.hex +expect_apb_fault
 echo "--- SPI demo run, with a model of the external slave"
 "$OBJ_DIR/sim" +image=sw/firmware_spi_demo.hex +spi_demo
+echo "--- Bootloader run: S2 at reset, refused headers, a bad CRC, then app_hello from SRAM"
+"$OBJ_DIR/sim" +boot_test +app=sw/app_hello.hex +app_len=$(stat -c %s sw/app_hello.bin)

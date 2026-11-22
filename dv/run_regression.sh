@@ -87,7 +87,7 @@ fi
 if command -v verilator > /dev/null && command -v riscv64-unknown-elf-gcc > /dev/null; then
     log=work/ibex.log
     bash dv/run_ibex_sim.sh > "$log" 2>&1
-    report "Ibex firmware and traps" "$?" "$log" 6
+    report "Ibex firmware and traps" "$?" "$log" 7
 
     # An assertion whose condition never happened proves nothing, so every counter
     # printed by dv/sva/ahb_lite_checks.sv must be above zero across the runs.

@@ -115,6 +115,7 @@ module tb_soc_ibex;
     integer     rx_count = 0;
     integer     bad_stop_bits = 0;
     integer     trap_chars = 0;
+    integer     app_traps = 0;
 
     initial begin
         logic [7:0] value;
@@ -129,6 +130,7 @@ module tb_soc_ibex;
                 repeat (BIT_CYCLES) @(posedge clk);
                 if (uart_tx !== 1'b1) bad_stop_bits++;
                 if (value == 8'h21) trap_chars++; // '!' comes from the trap handler
+                if (value == 8'h3F) app_traps++;  // '?' comes from an application trap
                 if (rx_count < 256) rx_log[rx_count] = value;
                 rx_count++;
             end
@@ -211,6 +213,117 @@ module tb_soc_ibex;
         end
         uart_rx = 1'b1;
         wait_cycles(BIT_CYCLES);
+    endtask
+
+    // ---- Bootloader (docs/boot_protocol.md) ----
+    // The application image, from sw/app_hello.bin, one little-endian word per line.
+    logic [31:0] app_words [0:8191];
+    integer      app_len = 0;
+
+    function automatic logic [7:0] app_byte(input integer i);
+        return app_words[i / 4][8 * (i % 4) +: 8];
+    endfunction
+
+    // CRC-32 as zlib.crc32, computed here from the file, not taken from the firmware.
+    function automatic logic [31:0] app_crc32(input integer len);
+        logic [31:0] crc = 32'hFFFF_FFFF;
+        for (int i = 0; i < len; i++) begin
+            crc ^= {24'h0, app_byte(i)};
+            for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (32'hEDB8_8320 & {32{crc[0]}});
+        end
+        return ~crc;
+    endfunction
+
+    task automatic send_word(input logic [31:0] w);
+        for (int i = 0; i < 4; i++) send_byte(w[8 * i +: 8]);
+    endtask
+
+    // Waits until `n` bytes have arrived since rx_count was cleared.
+    task automatic wait_rx(input integer n);
+        integer g = 0;
+        while (rx_count < n && g < 50000) begin
+            @(posedge clk);
+            g++;
+        end
+    endtask
+
+    task automatic send_header(input logic [31:0] addr, input logic [31:0] len,
+                               input logic [31:0] entry);
+        send_word(32'h544F_4F42);           // "BOOT"
+        send_word(addr);
+        send_word(len);
+        send_word(entry);
+    endtask
+
+    task automatic send_image(input logic [31:0] crc);
+        for (int i = 0; i < app_len; i++) send_byte(app_byte(i));
+        send_word(crc);
+    endtask
+
+    task automatic run_boot_test;
+        string       app;
+        logic [31:0] crc;
+        integer      fetches_before;
+        if (!$value$plusargs("app=%s", app)) app = "sw/app_hello.hex";
+        if (!$value$plusargs("app_len=%d", app_len)) app_len = 0;
+        $readmemh(app, app_words);
+        crc = app_crc32(app_len);
+        check($sformatf("Application image is loaded, %0d bytes", app_len), app_len > 0 && app_len % 4 == 0);
+
+        // S2 held as reset is released selects the bootloader.
+        btn_s2 = 1'b1;
+        @(negedge clk);
+        rst_n = 1'b1;
+        expect_line("BOOT");
+        btn_s2 = 1'b0;
+
+        // Some noise before the magic must be ignored.
+        rx_count = 0;
+        send_byte(8'h0D);
+        send_byte(8'h42);
+        // A load that would reach the bootloader's own RAM is refused.
+        send_header(32'h2000_6000, 32'h0000_2000, 32'h2000_6000);
+        wait_rx(2);
+        check("Load into the bootloader's RAM is refused with E2",
+              rx_count == 2 && rx_log[0] === "E" && rx_log[1] === "2");
+
+        // An entry outside the loaded range is refused.
+        rx_count = 0;
+        send_header(32'h2000_0000, app_len, 32'h2000_0000 + app_len);
+        wait_rx(2);
+        check("Entry outside the image is refused with E3",
+              rx_count == 2 && rx_log[0] === "E" && rx_log[1] === "3");
+
+        // A corrupted CRC is accepted as a header, then refused as a payload.
+        rx_count = 0;
+        send_header(32'h2000_0000, app_len, 32'h2000_0000);
+        wait_rx(1);
+        check("Valid header is acknowledged with A", rx_count == 1 && rx_log[0] === "A");
+        rx_count = 0;
+        send_image(crc ^ 32'h1);
+        wait_rx(1);
+        check("Wrong CRC is refused with C", rx_count == 1 && rx_log[0] === "C");
+
+        // The real load: A, K, then the application starts from SRAM.
+        fetches_before = sram_fetches;
+        rx_count = 0;
+        send_header(32'h2000_0000, app_len, 32'h2000_0000);
+        wait_rx(1);
+        check("Second header is acknowledged with A", rx_count == 1 && rx_log[0] === "A");
+        rx_count = 0;
+        send_image(crc);
+        wait_rx(1);
+        check("Correct CRC is acknowledged with K", rx_count >= 1 && rx_log[0] === "K");
+        expect_line("APP HELLO");
+        check($sformatf("Application runs from SRAM, %0d fetches", sram_fetches - fetches_before),
+              sram_fetches - fetches_before > 50);
+
+        // The application's own echo.
+        test_echo(8'h3C);
+        test_echo(8'hC3);
+        check("No trap in the bootloader or the application", trap_chars == 0 && app_traps == 0);
+        $display("RESULT: %0d checks, %0d failures", checks, failures);
+        $finish;
     endtask
 
     task automatic test_echo(input logic [7:0] value);
@@ -386,6 +499,7 @@ module tb_soc_ibex;
         if ($test$plusargs("expect_unmapped_fault")) run_bus_fault_test("default slave");
         if ($test$plusargs("expect_apb_fault")) run_bus_fault_test("UART, through the bridge,", 1'b1);
         if (spi_demo_mode) run_spi_demo_test;
+        if ($test$plusargs("boot_test")) run_boot_test;
         @(negedge clk);
         rst_n = 1'b1;
 
