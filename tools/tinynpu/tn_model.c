@@ -56,9 +56,10 @@ static bool valid_scale(uint32_t mul, uint32_t shift) {
 int tn_model_check(tn_model_profile profile, const tn_op_desc *d) {
     static const uint8_t last_op[] = {
         TN_FC, TN_DENSE3, TN_DENSE3, TN_AVGPOOL, TN_DW5, TN_LUT, TN_MUL,
-        TN_MUL, TN_MUL, TN_MUL, TN_SOFTMAX, TN_SOFTMAX, TN_BILINEAR2
+        TN_MUL, TN_MUL, TN_MUL, TN_SOFTMAX, TN_SOFTMAX, TN_BILINEAR2, TN_BILINEAR2, TN_BILINEAR2
     };
-    if (!d || (unsigned)profile > TN_MODEL_P2_WINDOW) return TN_MODEL_INVALID;
+    _Static_assert(sizeof last_op == TN_MODEL_P4_DENSE + 1, "Missing model opcode limit");
+    if (!d || (unsigned)profile > TN_MODEL_P4_DENSE) return TN_MODEL_INVALID;
     unsigned op = d->cmd & 255, s = stride(d);
     bool clip = d->cmd & TN_F_RELU6, add = d->cmd & TN_F_ADD, silu = d->cmd & TN_F_SILU;
     bool pool = op == TN_MAXPOOL || op == TN_AVGPOOL;
@@ -262,11 +263,20 @@ static int mac(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
      * Other paths process the full map for one OC4 before the next group. */
     unsigned bank_words = expanded && k > 4 ? 2048 : 1024;
     unsigned tile = spatial || wide ? pixels : 4 * (bank_words / (k / 4));
+    unsigned pitch = d->win * (xi / 4), loaded = 0;
+    bool cached = m->profile >= TN_MODEL_P4_DENSE && op == TN_DENSE3 && !wide && pitch <= 128;
     unsigned wide_reads = wide ? patch_reads(d, 0, pixels) : 0;
     bool reuse = m->profile >= TN_MODEL_P2_REUSE && d->cin <= 452;
     for (unsigned first = 0; first < pixels; first += tile) {
         unsigned end = first + tile < pixels ? first + tile : pixels;
-        if (!spatial && !wide)
+        if (cached) {
+            /* The cache persists across OC4 sweeps. Charge only lines reached
+             * before this tile's first qparam check, including on error. */
+            unsigned need = ((end - 1) / d->wout) * stride(d) + 3 - d->top;
+            if (need > d->hin) need = d->hin;
+            r->read_words += (need - loaded) * pitch;
+            loaded = need;
+        } else if (!spatial && !wide)
             r->read_words += op == TN_DENSE3 ? patch_reads(d, first, end) : (end - first) * xi / 4;
         for (unsigned oc = 0; oc < yo; oc += 4) {
             tn_qparam q[4];
@@ -345,7 +355,7 @@ static void pool(tn_model_profile profile, const tn_op_desc *d, const int8_t *x,
     unsigned op = d->cmd & 255;
     unsigned kh = op == TN_MAX5 ? 5 : d->lhs_mul >> 8;
     unsigned kw = op == TN_MAX5 ? 5 : d->lhs_mul & 255;
-    bool fast = profile == TN_MODEL_P2_WINDOW && stride(d) == 2 &&
+    bool fast = profile >= TN_MODEL_P2_WINDOW && stride(d) == 2 &&
         !(d->top | d->bottom | d->left | d->right) && d->win * (d->cin / 4) <= 2047 &&
         ((op == TN_AVGPOOL && kh == 2 && kw == 2) || (op == TN_MAXPOOL && kh == 3 && kw == 3));
     if (fast) {
@@ -412,7 +422,9 @@ static int execute(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
             unsigned ip = (p / d->wout / 2) * d->win + p % d->wout / 2;
             memcpy(y + p * co, x + ip * ci, ci);
         }
-        r->read_words += words;
+        /* P3 replays both output rows and both columns from the X cache. */
+        r->read_words += m->profile >= TN_MODEL_P3_STREAM && d->win * (ci / 4) <= 2047
+                         ? words / 4 : words;
         break;
     case TN_CONCAT:
         for (unsigned p = 0; p < pixels; ++p) {
@@ -472,7 +484,7 @@ static int execute(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
 static bool ready(const tn_model *m, tn_model_result *r) {
     if (!r) return false;
     memset(r, 0, sizeof *r);
-    return m && m->sdram && m->bytes >= TN_MODEL_BYTES && (unsigned)m->profile <= TN_MODEL_P2_WINDOW;
+    return m && m->sdram && m->bytes >= TN_MODEL_BYTES && (unsigned)m->profile <= TN_MODEL_P4_DENSE;
 }
 
 static int finish(tn_model_result *r, int err) {

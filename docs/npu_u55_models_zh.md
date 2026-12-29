@@ -1,6 +1,6 @@
 # 公开 Ethos-U55 模型移植与 TinyNPU FPGA 验证
 
-[TinyNPU P2 与 Ethos-U55-32 对比](npu_vs_u55_32_zh.md)使用相同的五个 TFLite 文件，提供 P2 视觉模型、KWS 混合执行和 20 组单算子的实板结果，以及两套 Arm 参考系统的 Vela 估算。
+[TinyNPU P3 与 Ethos-U55-32 对比](npu_vs_u55_32_zh.md)使用相同的五个 TFLite 文件，提供 P3 视觉模型、KWS 混合执行和 20 组单算子的实板结果，以及两套 Arm 参考系统的 Vela 估算。
 
 ## 1. 模型与目标平台
 

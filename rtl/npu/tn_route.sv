@@ -11,6 +11,13 @@ module tn_route (
     input wire [7:0] post_byte,
     output wire [7:0] post_act,
 `endif
+`ifdef TN_STREAM_ROUTE
+    input wire [18:0] input_words, total_words,
+    output wire [10:0] read_count,
+`endif
+`ifdef TN_DENSE_ROWS
+    output wire [10:0] patch_count,
+`endif
     input wire [511:0] d,
     input wire [16:0] pitch,
     output wire done, req, wr,
@@ -97,7 +104,17 @@ module tn_route (
     // OC4 组号和组内字节号共同选表。单表模式始终选表 0，
     // 避免读到上一次多表模式中其余 15 个通道的残留值。
     localparam LUT_BITS=10;
+`ifdef TN_STREAM_ROUTE
+    reg [31:0] buffered;
+    // During TAKE, index the first byte straight from the block RAM.
+    // During ACT the synchronous RAM fetches the next byte's entry.
+    // The current byte and its lane still select the previous response.
+    wire [1:0] lut_lane=state==ACT ? lane+1'b1 : 2'd0;
+    wire [5:0] lut_index=state==ACT ? route_data[15:10] : buffered[7:2];
+    wire [9:0] lut_addr={d[388] ? {g[1:0],lut_lane} : 4'b0,lut_index};
+`else
     wire [9:0] lut_addr={d[388] ? {g[1:0],lane} : 4'b0,route_data[7:2]};
+`endif
     wire [9:0] lut_last=d[388] ? 10'd1023 : 10'd63;
 `else
     localparam LUT_BITS=6;
@@ -130,9 +147,66 @@ module tn_route (
 `else
     wire mul_read=0;
 `endif
-    wire route_req=state==READ || state==WRITE || lut_read || mul_read;
     wire route_wr=state==WRITE;
+`ifdef TN_STREAM_ROUTE
+    // A 512x32 buffer gives CONCAT an independent 256-word block per
+    // source. The two offsets advance only when a word is consumed. A
+    // short final block cannot wrap before its stream ends. Tensor slots
+    // are aligned to a 256-word boundary by tn_geometry.
+    localparam [4:0] PICK=21, FETCH=22, FILL=23, TAKE=24;
+    reg stream;
+    reg [12:0] page[0:1];
+    reg [18:0] left[0:1];
+    reg [7:0] cursor[0:1], offset;
+    reg [1:0] valid;
+    wire [18:0] pending=left[second];
+    // Register the count before FETCH so the OC4 comparison does not
+    // feed the DMA command mux and APB performance adder in one clock.
+    reg [10:0] block_len;
+    always @(posedge clk) if (state==PICK)
+        block_len<=|pending[18:8] ? 11'd256 : {3'd0,pending[7:0]};
+    reg [31:0] buffer_mem[0:511];
+    always @(posedge clk) begin
+        if (active && state==FILL && ack) buffer_mem[{second,offset}]<=rdata;
+        buffered<=buffer_mem[{second,cursor[second]}];
+    end
+    always @(posedge clk) begin
+        if (start) begin
+            stream<=op==5 || op==CAT || op==18;
+            page[0]<=d[42+:13]; page[1]<=d[74+:13];
+            left[0]<=input_words; left[1]<=total_words-input_words;
+            cursor[0]<=0; cursor[1]<=0; valid<=0;
+        end else if (active) begin
+            if (state==FETCH && ready) offset<=0;
+            if (state==FILL && ack) begin
+                offset<=offset+1'b1;
+                if (offset==block_len[7:0]-1'b1) begin
+                    valid[second]<=1;
+                    page[second]<=page[second]+1'b1;
+                    left[second]<=pending-19'd256;
+                end
+            end
+            if (state==TAKE) begin
+                cursor[second]<=cursor[second]+1'b1;
+                if (&cursor[second]) valid[second]<=0;
+            end
+        end
+    end
+    wire [31:0] clipped;
+    genvar b;
+    for (b=0;b<4;b=b+1) begin: clip_lane
+        wire signed [7:0] v=buffered[8*b+:8];
+        wire signed [7:0] low=d[352+:8], high=d[360+:8];
+        assign clipped[8*b+:8]=v<low ? low : v>high ? high : v;
+    end
+    assign read_count=state==FETCH ? block_len :
+                      lut_read ? (d[388] ? 11'd1024 : 11'd64) : 11'd1;
+    wire route_req=state==READ || state==WRITE || lut_read || mul_read || state==FETCH;
+    wire [20:0] route_addr=state==FETCH ? {page[second],8'd0} : state==WRITE ? dst : src;
+`else
+    wire route_req=state==READ || state==WRITE || lut_read || mul_read;
     wire [20:0] route_addr=route_wr ? dst : src;
+`endif
 `ifdef TN_P2_SOFTMAX
     // Softmax 自有归约和除法状态机，与主路由互斥。启动时锁存选择位，
     // 保持到下一描述符，避免指令译码串到 SDRAM 的请求选择路径。
@@ -160,8 +234,20 @@ module tn_route (
     assign addr=route_addr;
     assign data=route_data;
 `endif
-    // DENSE3 sends each in-bounds pixel as one channel burst directly
-    // to the four tile banks. Padding injects one local word per clock.
+`ifdef TN_DENSE_ROWS
+    // If a row does not fit the dense line buffer, fetch all three
+    // adjacent taps of an interior window with one DMA descriptor.
+    // Border pixels retain the single-tap path and local zero padding.
+    reg three_taps;
+    reg [10:0] triplet;
+    always @(posedge clk) begin
+        if (start) triplet<={2'd0,xi}+{1'b0,xi,1'b0};
+        if (active && state==PREP)
+            three_taps<=kx==0 && sx>=pad_x && sx+9'd2<end_x;
+    end
+    assign patch_count=three_taps ? triplet : {2'd0,xi};
+`endif
+    // DENSE3 consumes a word per response or local padding cycle.
 `ifdef TN_P2_TIMING
     assign patch_pad=state==CHECK_TAP && outside_q;
 `else
@@ -211,16 +297,35 @@ module tn_route (
 `ifdef TN_LUT
                 begin
                     src<=d[130+:21]; lut_word<=0;
+`ifdef TN_STREAM_ROUTE
+                    state<=op==18 ? LUT_REQ : (op==5 || op==CAT) ? PICK : PIXEL;
+`else
                     state<=op==18 ? LUT_REQ : PIXEL;
+`endif
                 end
 `else
                 state<=PIXEL;
 `endif
         end else if (active && dense && patch_valid) begin
             if (g+1'b1==xi) begin
-                g<=0; state<=last_tap ? NEXT_PIXEL : NEXT_TAP;
+                g<=0;
+`ifdef TN_DENSE_ROWS
+                if (state==WAIT_R && three_taps && kx!=2) kx<=kx+1'b1;
+                else
+`endif
+                state<=last_tap ? NEXT_PIXEL : NEXT_TAP;
             end else g<=g+1'b1;
         end else if (active) case(state)
+`ifdef TN_STREAM_ROUTE
+            PICK: state<=valid[second] ? TAKE : FETCH;
+            FETCH: if (ready) state<=FILL;
+            FILL: if (ack && offset==block_len[7:0]-1'b1) state<=PICK;
+            TAKE: begin
+                route_data<=op==5 ? clipped : buffered;
+                lane<=0;
+                state<=op==18 ? ACT : WRITE;
+            end
+`endif
             PIXEL: begin
                 kx<=0; ky<=0; tap<=first_tap; tap_row<=first_tap;
                 route_data<=32'h80808080; lane<=0; state<=PREP;
@@ -280,9 +385,13 @@ module tn_route (
 `ifdef TN_LUT
             LUT_REQ: if (ready) state<=LUT_WAIT;
             LUT_WAIT: if (ack) begin
-                src<=src+1'b1;
                 lut_word<=lut_word+1'b1;
+`ifdef TN_STREAM_ROUTE
+                if (lut_word==lut_last) state<=PICK;
+`else
+                src<=src+1'b1;
                 state<=lut_word==lut_last ? PIXEL : LUT_REQ;
+`endif
             end
             LUT_INDEX: state<=ACT;
 `endif
@@ -290,7 +399,9 @@ module tn_route (
                 route_data<={act_byte,route_data[31:8]}; lane<=lane+1'b1;
                 if (lane==3) state<=WRITE;
 `ifdef TN_LUT
+`ifndef TN_STREAM_ROUTE
                 else if (op==18) state<=LUT_INDEX;
+`endif
 `endif
             end
 `ifdef TN_MUL
@@ -298,7 +409,27 @@ module tn_route (
             MUL_WAIT: if (ack) state<=MUL_RUN;
             MUL_RUN: if (mul_done) begin route_data<=mul_out; state<=WRITE; end
 `endif
-            WRITE: if (ready) state<=WAIT_W;
+            WRITE: if (ready) begin
+`ifdef TN_STREAM_ROUTE
+                if (stream) begin
+                    // Posted writes consume the current word on acceptance.
+                    // Unary ops already have the next word on the RAM port.
+                    // At page boundaries PICK separates FETCH from posted ack.
+                    dst<=dst+1'b1;
+                    state<=op!=CAT && valid[0] ? TAKE : PICK;
+                    if (g+1'b1!=yo) g<=g+1'b1;
+                    else begin
+                        g<=0;
+                        if (x+1'b1!=wo) x<=x+1'b1;
+                        else begin
+                            x<=0; y<=y+1'b1;
+                            if (y+1'b1==ho) state<=FINISH;
+                        end
+                    end
+                end else
+`endif
+                state<=WAIT_W;
+            end
             WAIT_W: if (ack) begin
                 dst<=dst+1'b1;
                 if (second) rhs<=rhs+1'b1;

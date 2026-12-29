@@ -18,6 +18,13 @@ module tn_window(
         COL2=6, REDUCE=7, WRITE=8, FINISH=9, LAST=10;
     reg [3:0] state;
     reg mx, up;
+`ifdef TN_STREAM_OPS
+    reg nearest;
+    always @(posedge clk) if (start) nearest<=d[7:0]==8;
+    wire resize=d[7:0]==21 || d[7:0]==8;
+`else
+    wire nearest=0, resize=d[7:0]==21;
+`endif
     reg [20:0] src, dst;
     reg [10:0] pos, base, col;
     reg [8:0] groups, g, x, y, xmax, ymax;
@@ -55,7 +62,10 @@ module tn_window(
         always @(posedge clk) begin
             if (mx) vertical<={vmax[7],vmax};
             else vertical<=first+second;
-            if (state==COL2 || (!mx && state==LAST)) acc<={vertical[8],vertical};
+            // Nearest needs one synchronous read. Bypass both reductions
+            // and undo the rounding stage's divide by four.
+            if (nearest && state==COL1) acc<={y[1] ? b : a,2'b0};
+            else if (state==COL2 || (!mx && state==LAST)) acc<={vertical[8],vertical};
             else if (mx && (state==LAST || state==REDUCE)) begin
                 if ($signed({vertical[8],vertical})>acc) acc<={vertical[8],vertical};
             end else if (state==REDUCE) acc<=acc+vertical;
@@ -69,10 +79,10 @@ module tn_window(
         if (!rst_n) state<=FINISH;
         else if (start) begin
             mx<=d[7:0]==15;
-            up<=d[7:0]==21;
+            up<=resize;
             groups<=d[226+:9];
             // VALID discards an unused trailing column on opposite parity.
-            length<=pitch-((d[7:0]!=21 && (d[208]!=(d[7:0]==15))) ?
+            length<=pitch-((!resize && (d[208]!=(d[7:0]==15))) ?
                           {2'b0,d[226+:9]} : 11'd0);
             src<=d[34+:21]; dst<=d[98+:21];
             xmax<=d[272+:9]-1'b1; ymax<=d[256+:9]-1'b1;
@@ -90,7 +100,7 @@ module tn_window(
             end
             INDEX: begin col<=base+{2'b0,g}; state<=COL0; end
             COL0: begin if (mix_x) col<=col+dx; state<=COL1; end
-            COL1: begin col<=col+dx; state<=mx ? COL2 : LAST; end
+            COL1: begin col<=col+dx; state<=nearest ? WRITE : mx ? COL2 : LAST; end
             COL2: state<=LAST;
             LAST: state<=REDUCE;
             REDUCE: state<=WRITE;

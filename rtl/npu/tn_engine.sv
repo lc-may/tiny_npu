@@ -15,6 +15,9 @@ module tn_engine (
 `ifdef TN_MEM_DMA
     output wire [18:0] vector_words,
     input wire read_ack,
+`ifdef TN_STREAM_OPS
+    input wire read_ready, write_ready,
+`endif
 `endif
 `endif
     input wire ready, ack,
@@ -102,6 +105,18 @@ module tn_engine (
     wire [10:0] klen;
 `endif
     wire [18:0] output_words;
+    reg [18:0] vleft;
+`ifdef TN_STREAM_OPS
+    wire [18:0] input_words;
+`ifdef TN_STREAM_ROUTE
+    wire [10:0] route_count;
+`endif
+    // Up to sixteen OC4 partial sums in distributed RAM. The shared
+    // remaining counter tracks words on this path and pixels otherwise.
+    reg packed_gap;
+    always @(posedge clk) if (state==LAUNCH)
+        packed_gap<=(xi_calc<=16) && input_words[18:16]==0;
+`endif
     wire rejected;
     tn_geometry u_geometry(
         .clk(clk), .d(d), .calc_pitch(state==PITCH), .calc_xsize(state==XSIZE),
@@ -112,6 +127,9 @@ module tn_engine (
 `else
         .xi(xi), .yo(yo), .tile_words(tile_words), .klen(klen),
 `endif
+`ifdef TN_STREAM_OPS
+        .input_words(input_words),
+`endif
         .output_words(output_words), .rejected(rejected));
 
     // 2. 路由算子拥有独立 DMA 时隙。DENSE3 只借用路由器生成窗口，
@@ -119,9 +137,33 @@ module tn_engine (
 `ifdef TN_YOLO
     localparam [5:0] ROUTE_START=48, ROUTE_WAIT=49;
     wire dense=op==14;
+`ifdef TN_STREAM_ROUTE
+    wire route=(op>=8 && !dense && !dw5) || op==RELU;
+`else
     wire route=op>=8 && !dense && !dw5;
+`endif
     wire route_req,route_wr,route_done;
-    wire patch_valid,patch_pad;
+    wire patch_valid,patch_pad,route_valid,route_pad;
+`ifdef TN_DENSE_ROWS
+    reg cached_patch;
+    wire row_req,row_valid,row_pad;
+    wire [10:0] patch_count;
+    wire [20:0] row_addr;
+    wire [31:0] row_data;
+    always @(posedge clk) if (state==LAUNCH)
+        cached_patch<=dense && pitch_words<=17'd128;
+    tn_dense_rows u_dense_rows(
+        .clk(clk), .start(state==ROUTE_START && cached_patch),
+        .active(state==XWAIT && cached_patch), .ready(read_ready), .read_ack(read_ack),
+        .d(d), .pitch(pitch_words[7:0]), .rdata(rdata), .req(row_req), .addr(row_addr),
+        .valid(row_valid), .pad(row_pad), .data(row_data));
+    assign patch_valid=cached_patch ? row_valid : route_valid;
+    assign patch_pad=cached_patch ? row_pad && row_valid : route_pad;
+`else
+    wire cached_patch=0;
+    assign patch_valid=route_valid;
+    assign patch_pad=route_pad;
+`endif
     wire [20:0] route_addr;
     wire [31:0] route_data;
 `ifdef TN_FUSE_SILU
@@ -134,21 +176,36 @@ module tn_engine (
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) window<=0;
         else if (state==LAUNCH)
-            window<=op==21 || (step2 && d[319:288]==0 && pitch_words[16:11]==0 &&
+            window<=op==21 ||
+`ifdef TN_STREAM_OPS
+                (op==8 && pitch_words[16:11]==0) ||
+`endif
+                (step2 && d[319:288]==0 && pitch_words[16:11]==0 &&
                 ((op==15 && d[399:384]==16'h303) || (op==16 && d[399:384]==16'h202)));
     end
 `else
     wire window=0;
 `endif
-    tn_route u_route(.clk(clk),.rst_n(rst_n),.start(state==ROUTE_START && !window),
-        .active((state==ROUTE_WAIT && !window) || (dense && state==XWAIT)),
-        .patch_valid(patch_valid),.patch_pad(patch_pad),
+    tn_route u_route(.clk(clk),.rst_n(rst_n),.start(state==ROUTE_START && !window && !cached_patch),
+        .active((state==ROUTE_WAIT && !window) || (dense && !cached_patch && state==XWAIT)),
+        .patch_valid(route_valid),.patch_pad(route_pad),
+`ifdef TN_DENSE_ROWS
+        .patch_count(patch_count),
+`endif
 `ifdef TN_FUSE_SILU
         .post_byte(packed_byte),.post_act(post_act),
 `endif
+`ifdef TN_STREAM_ROUTE
+        .input_words(input_words),.total_words(vleft),.read_count(route_count),
+`endif
         .d(d),.pitch(pitch_words),.done(route_done),.req(route_req),
         .wr(route_wr),.addr(route_addr),.data(route_data),
-        .ready(ready),.ack(ack),.rdata(rdata));
+`ifdef TN_STREAM_OPS
+        .ready(route_wr ? write_ready : read_ready),
+`else
+        .ready(ready),
+`endif
+        .ack(ack),.rdata(rdata));
 `else
     wire dense=0, patch_valid=0, patch_pad=0;
 `endif
@@ -158,7 +215,6 @@ module tn_engine (
     reg [20:0] xp,yp,wp,qp,ybase;
     reg [9:0] og;
     reg [15:0] remaining;
-    reg [18:0] vleft;
 `ifdef TN_MEM_DMA
     assign vector_words=vleft;
 `endif
@@ -170,7 +226,14 @@ module tn_engine (
     reg [10:0] k;
 `endif
 `ifdef TN_P0_FAST
+`ifdef TN_STREAM_OPS
+    reg [10:0] gap_left;
+    // Long reductions continue at a 1024-word boundary. Group indexing
+    // spans requests even when the number of groups does not divide 1024.
+    wire [10:0] gap_len=|remaining[15:11] ? 11'd1024 : remaining[10:0];
+`else
     reg [7:0] gap_left;
+`endif
 `endif
     reg [1:0] row, rgb;
 `ifdef TN_MEM_DMA
@@ -240,7 +303,11 @@ module tn_engine (
     wire xfill=(state==XWAIT && tile_valid) || (state==PATCH_WAIT && ack) ||
                state==PAD || wide_local_fill || wide_input_valid;
     wire [31:0] fill_word=(state==PAD || (dense && patch_pad && !wide_dense) ||
-                           wide_local_fill) ? {4{zx}} : rdata;
+                           wide_local_fill) ? {4{zx}} :
+`ifdef TN_DENSE_ROWS
+                           cached_patch && state==XWAIT ? row_data :
+`endif
+                           rdata;
 
     // 4. BSRAM 同步读一拍。空间卷积每次取 1 个 tap，PW/FC/DENSE3
     // 在 32 MAC 配置下每次取相邻两项，使用成对累加和额外 REDUCE 拍。
@@ -292,16 +359,34 @@ module tn_engine (
     always @(posedge clk) if (state==TILE)
         double_weights<=(op==PW || dense) && !residual && !wide_dense && !klen[11];
     wire next_weights=double_weights && !prefetched && chunk<=8 && og+1'b1<yo;
+    // On the last four spatial positions, K>=2048 has no spare slot.
+    // After the first four K items have been consumed, reuse the retired
+    // prefix of the current OC4 in place. DOT advances by two words/clock
+    // without stalls, while DMA can write at most one. A busy read FIFO
+    // simply skips this opportunity and GROUP performs a normal fill.
+`ifdef TN_DENSE_ROWS
+    reg roll_weights;
+    always @(posedge clk) if (state==TILE)
+        roll_weights<=dense && !wide_dense && klen[11];
+    wire roll_req=roll_weights && state==DOT && k==4 && chunk<=4 && og+1'b1<yo;
+    wire begin_weights=((state==ZERO && next_weights) || roll_req) && ready;
+`else
     wire begin_weights=state==ZERO && next_weights && ready;
+`endif
     wire weight_beat=loading && read_ack;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             loading<=0; prefetched<=0;
         end else if (begin_weights) begin
             loading<=1; prefetched<=1;
-            fill_index<={~og[0],11'd0};
+            fill_index<={double_weights && !og[0],11'd0};
         end else if (weight_beat) begin
             fill_index<=fill_index+1'b1;
+`ifdef TN_DENSE_ROWS
+            if (roll_weights) begin
+                if (fill_index==2043) loading<=0;
+            end else
+`endif
             if (fill_index[10:0]+1'b1==klen[10:0]) loading<=0;
         end else if (state==GROUP && !loading) prefetched<=0;
     end
@@ -318,7 +403,12 @@ module tn_engine (
     wire [10:0] win_index, win_length;
     wire [31:0] win_data;
     tn_window u_window(.clk(clk),.rst_n(rst_n),.start(state==ROUTE_START && window),
-        .active(state==ROUTE_WAIT && window),.ready(ready),.read_ack(read_ack),
+        .active(state==ROUTE_WAIT && window),.read_ack(read_ack),
+`ifdef TN_STREAM_OPS
+        .ready(win_wr ? write_ready : read_ready),
+`else
+        .ready(ready),
+`endif
         .d(d),.pitch(pitch_words[10:0]),.pixels(pixels),.req(win_req),.wr(win_wr),
         .done(win_done),.addr(win_addr),.length(win_length),.data(win_data),
         .fill(win_fill),.bank(win_bank),.index(win_index));
@@ -363,6 +453,10 @@ module tn_engine (
     wire [7:0] gap_byte;
     wire div_last;
     tn_gap u_gap(
+`ifdef TN_STREAM_OPS
+        .last_group(packed_gap ? yo[3:0]-1'b1 : 4'd0),
+        .read_group(packed_gap ? og[3:0] : 4'd0),
+`endif
         .clk(clk), .clear(state==GINIT), .accumulate(state==GWAIT && ack),
         .div_start(state==DIV_INIT), .div_step(state==DIVIDE), .div_finish(state==DIV_END),
         .rdata(rdata), .ipix(ipix), .zx(zx), .zy(zy), .lane(lane),
@@ -403,7 +497,11 @@ module tn_engine (
             WIDE_XREQ: read_count={1'b0,xi};
 `endif
 `ifdef TN_P0_FAST
+`ifdef TN_STREAM_OPS
+            GREQ: begin read_count=gap_len; read_stride=packed_gap ? 10'd1 : yo; end
+`else
             GREQ: begin read_count=wi[10:0]; read_stride=yo; end
+`endif
             VREQ: word_addr=xp;
 `else
             VREQ, GREQ: word_addr=xp;
@@ -411,6 +509,9 @@ module tn_engine (
             PATCH: begin read_count=wi[10:0]; read_stride=xi; end
 `ifdef TN_MEM_DMA
             ZERO: begin req=next_weights; word_addr=wp; read_count=klen[10:0]; end
+`ifdef TN_DENSE_ROWS
+            DOT: begin req=roll_req; word_addr=wp; read_count=11'd2044; end
+`endif
 `endif
             WREQ: begin
                 word_addr=wp; read_count=klen[10:0];
@@ -430,10 +531,27 @@ module tn_engine (
                     read_count=win_length;
                 end else
 `endif
-                begin req=route_req; write_en=route_wr; word_addr=route_addr; wdata=route_data; end
+                begin
+                    req=route_req; write_en=route_wr; word_addr=route_addr; wdata=route_data;
+`ifdef TN_STREAM_ROUTE
+                    read_count=route_count;
+`endif
+                end
             end
             XWAIT: begin
-                req=dense && route_req; word_addr=route_addr; read_count={1'b0,xi};
+`ifdef TN_DENSE_ROWS
+                if (cached_patch) begin
+                    req=row_req; word_addr=row_addr; read_count=pitch_words[10:0];
+                end else
+`endif
+                begin
+                    req=dense && route_req; word_addr=route_addr;
+`ifdef TN_DENSE_ROWS
+                    read_count=patch_count;
+`else
+                    read_count={1'b0,xi};
+`endif
+                end
             end
 `endif
             default: req=0;
@@ -509,6 +627,12 @@ module tn_engine (
                     end else
 `endif
 `ifdef TN_MEM_DMA
+`ifdef TN_DENSE_ROWS
+                    if (prefetched && roll_weights) begin
+                        k<=12'd2044;
+                        state<=loading ? GROUP : WREQ;
+                    end else
+`endif
                     if (prefetched) state<=loading ? GROUP : QREQ;
                     else
 `endif
@@ -666,16 +790,30 @@ module tn_engine (
                 JOIN_WAIT: if (join_done) state<=YREQ;
                 // GAP 依通道组跨像素累加，按顺序完成四次除法。
                 GINIT: begin
-                    xp<=xb+og_ext; remaining<=ipix; state<=GREQ;
+                    xp<=xb+og_ext; state<=GREQ;
+`ifdef TN_STREAM_OPS
+                    remaining<=packed_gap ? input_words[15:0] : ipix;
+`else
+                    remaining<=ipix;
+`endif
                 end
                 GREQ: if (ready) begin
 `ifdef TN_P0_FAST
+`ifdef TN_STREAM_OPS
+                    gap_left<=gap_len;
+`else
                     gap_left<=wi[7:0];
+`endif
 `endif
                     state<=GWAIT;
                 end
                 GWAIT: if (ack) begin
-                    xp<=xp+ystep; remaining<=remaining-1'b1; issue_no<=0;
+`ifdef TN_STREAM_OPS
+                    xp<=xp+(packed_gap ? 21'd1 : ystep);
+`else
+                    xp<=xp+ystep;
+`endif
+                    remaining<=remaining-1'b1; issue_no<=0;
 `ifdef TN_P0_FAST
                     gap_left<=gap_left-1'b1;
                     state<=remaining==1 ? DIV_INIT : gap_left==1 ? GREQ : GWAIT;
@@ -703,7 +841,12 @@ module tn_engine (
                         state<=vleft==1 ? DONE : VREQ;
                     end else if (op==GAP) begin
                         yp<=yp+1'b1; og<=og+1'b1;
+`ifdef TN_STREAM_OPS
+                        issue_no<=0;
+                        state<=og+1'b1==yo ? DONE : packed_gap ? DIV_INIT : GINIT;
+`else
                         state<=og+1'b1==yo ? DONE : GINIT;
+`endif
                     end else begin
                         yp<=yp+ystep;
                         if (row!=last_row) begin row<=row+1'b1; state<=residual ? RREQ : YREQ; end

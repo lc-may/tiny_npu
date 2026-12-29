@@ -11,6 +11,9 @@ module tn_mem_dma (
     input wire [9:0] request_stride,
     input wire [31:0] data_wdata,
     output wire request_ready, drained,
+`ifdef TN_STREAM_OPS
+    output wire read_ready, write_ready,
+`endif
     output reg posted_ack, response_done,
     output reg [31:0] response_data,
     output wire dma_valid, dma_write,
@@ -53,7 +56,15 @@ module tn_mem_dma (
     wire prefetch=running && remaining!=0 && (side || !reserved[producer]);
     wire enqueue=!read_full && (prefetch || (!vector && request_valid && !request_write));
     wire store=request_valid && request_write && !write_full;
+`ifdef TN_STREAM_OPS
+    // Expose the same two FIFO conditions to the local sequencers. They
+    // know the direction before the engine's shared DMA mux resolves it.
+    assign read_ready=vector ? hit : !read_full;
+    assign write_ready=!write_full;
+    assign request_ready=request_write ? write_ready : read_ready;
+`else
     assign request_ready=request_write ? !write_full : vector ? hit : !read_full;
+`endif
     always @(posedge clk) begin
         if (enqueue) reads[rt[1:0]]<=prefetch ?
             {1'b1,producer,side,9'd0,!(side && scalar),7'd0,length,side ? rhs : lhs} :

@@ -11,6 +11,9 @@ module tn_geometry (
     output reg [16:0] pitch_words,
     output wire [9:0] xi, yo, tile_words,
     output wire [10:0] klen,
+`ifdef TN_STREAM_OPS
+    output wire [18:0] input_words,
+`endif
     output wire [18:0] output_words,
     output wire rejected
 );
@@ -96,6 +99,9 @@ module tn_geometry (
         if (calc_ysize) wsize<=geom;
     end
     assign output_words=geom[18:0];
+`ifdef TN_STREAM_OPS
+    assign input_words=xsize[18:0];
+`endif
 
     // D9 小端字节顺序 top, bottom, left, right。旧对称 p1 始终合法。
     // SAME_UPPER 在 s2 且该轴为偶数时，仅尾端补 1。两轴独立，

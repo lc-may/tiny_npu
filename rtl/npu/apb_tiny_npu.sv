@@ -37,6 +37,9 @@ module apb_tiny_npu (
     wire drained, posted_ack, response_done;
     wire [31:0] response_data;
     wire [18:0] vector_words;
+`ifdef TN_STREAM_OPS
+    wire read_ready, write_ready;
+`endif
     tn_mem_dma u_dma(.*);
 `else
 `ifdef TN_P0_WRITE
@@ -179,6 +182,9 @@ module apb_tiny_npu (
         .ready(request_ready), .rdata(response_data),
 `ifdef TN_P0_WRITE
 `ifdef TN_MEM_DMA
+`ifdef TN_STREAM_OPS
+        .read_ready(read_ready), .write_ready(write_ready),
+`endif
         .vector_words(vector_words), .read_ack(response_done),
 `endif
         .drained(drained), .ack((response_done || posted_ack) && go)

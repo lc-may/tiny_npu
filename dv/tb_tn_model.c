@@ -148,6 +148,12 @@ static void windows(void) {
     assert(tn_model_check(TN_MODEL_P0_TILE, &d) == TN_MODEL_HEADER);
     assert(tn_model_step(&p2, &d, &r) == 0 && r.read_words == 2 && r.write_words == 8);
     assert(!memcmp(y, row, 16) && !memcmp(y+16, row, 16));
+    const tn_model p3 = {ram, sizeof ram, TN_MODEL_P3_STREAM};
+    d.cmd = op(TN_UP2).cmd;
+    assert(!tn_model_step(&p2, &d, &r) && r.read_words == 8);
+    assert(!tn_model_step(&p3, &d, &r) && r.read_words == 2 && r.write_words == 8);
+    for (int i = 0; i < 8; ++i) assert(!memcmp(y + 4*i, x + 4*((i/2)%2), 4));
+    d.cmd = op(TN_BILINEAR2).cmd;
     d.lhs_mul = 1;
     assert(tn_model_check(p2.profile, &d) == TN_MODEL_EXEC);
     d.lhs_mul = 0; d.win = 128; d.wout = 256; d.cin = d.cout = 64;
@@ -161,7 +167,26 @@ static void windows(void) {
     assert(!tn_model_step(&model, &d, &r) && r.read_words == 36);
 }
 
+static void dense_rows(void) {
+    const tn_model p3 = {ram, sizeof ram, TN_MODEL_P3_STREAM};
+    const tn_model p4 = {ram, sizeof ram, TN_MODEL_P4_DENSE};
+    tn_op_desc d = op(TN_DENSE3);
+    d.hin = d.hout = d.win = d.wout = 32;
+    d.cin = d.cout = 16;
+    d.top = d.left = d.right = d.bottom = 1;
+    d.weights = TN_MODEL_BASE;
+    d.qparams = TN_MODEL_BASE + 9*16*16;
+    memset(ram, 0, 9*16*16 + 16*sizeof(tn_qparam));
+    assert(!tn_model_step(&p3, &d, &r) && r.read_words == 38464);
+    assert(!tn_model_step(&p4, &d, &r) && r.read_words == 7216 && r.write_words == 4096);
+    // P4 also accepts the v1 symmetric leading pads at stride 2.
+    d.cmd += 1u << TN_STEP_SHIFT;
+    d.hout = d.wout = 16;
+    assert(!tn_model_step(&p4, &d, &r) && r.read_words == 4096 + 2*4*(144+12));
+}
+
 int main(void) {
+    dense_rows();
     windows();
     arithmetic();
     errors();

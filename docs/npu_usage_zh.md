@@ -4,7 +4,7 @@
 
 使用 `-P2 p1` 时，PLL 仍由准备脚本生成，SDRAM 控制器使用仓库内的 [tn_sdram_bl4.sv](../rtl/memory/tn_sdram_bl4.sv)。完整的构建、47 组对照和临时上板流程见 [P1 访存优化](npu_p1_memory_zh.md)。
 
-使用 `-P2 p2` 可加速无补边、步长 2 的 AVGPOOL 2×2、MAXPOOL 3×3，并启用 `TN_BILINEAR2`。见 [P2 配置与板测](npu_p2_window_zh.md)。
+使用 `-P2 p2` 可加速无补边、步长 2 的 AVGPOOL 2×2、MAXPOOL 3×3，并启用 `TN_BILINEAR2`。见 [P2 配置与板测](npu_p2_window_zh.md)。`-P2 p3` 继承上述功能，并加速 LUT、GAP、CLIP、CONCAT 和 UP2，见 [P3 使用与验证](npu_p3_stream_zh.md)。以普通 3×3 卷积为主的模型可选 [`-P2 p4`](npu_p4_dense_zh.md)，保留 GAP、UP2 加速，LUT、CLIP 和 CONCAT 走通用路径。
 
 ## 1. 开发环境与目录
 

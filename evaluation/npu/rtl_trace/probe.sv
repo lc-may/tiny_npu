@@ -1,4 +1,4 @@
-// Passive simulation probe for the pedestrian example. All signals sampled
+// Passive simulation probe for NPU command lists. All signals sampled
 // just before the rising edge. There are no ports back into the design.
 module tn_profile(input wire clk);
     `define FE tb_tn_stream.core.u_dispatch
@@ -8,16 +8,19 @@ module tn_profile(input wire clk);
     integer f, csv, trace;
     integer residency[0:63];
     integer fetch, checks, reads, writes, pads, tiles, j, cycle;
+    integer patch_requests, patch_reads;
     bit capture;
     task automatic clear_counts;
         begin
             for (j=0;j<64;j=j+1) residency[j]=0;
             fetch=0; checks=0; reads=0; writes=0; pads=0; tiles=0;
-            cycle=0; capture=0;
+            cycle=0; capture=0; patch_requests=0; patch_reads=0;
         end
     endtask
     initial begin
-`ifdef TN_DWPW_TRACE
+`ifdef TN_LAYER_TRACE
+        f=$fopen("work/npu_profile/states.csv","w");
+`elsif TN_DWPW_TRACE
         f=$fopen("work/dw_pw/states.csv","w");
         csv=$fopen("work/dw_pw/events.csv","w");
         trace=$fopen("work/dw_pw/first_group.csv","w");
@@ -26,14 +29,20 @@ module tn_profile(input wire clk);
         csv=$fopen("work/rtl_trace/events.csv","w");
         trace=$fopen("work/rtl_trace/first_group.csv","w");
 `endif
+`ifdef TN_LAYER_TRACE
+        $fdisplay(f,"count,index,fetch,checks,reads,writes,pad_words,tiles,patch_requests,patch_reads,state_histogram");
+`else
         $fdisplay(f,"count,index,fetch,checks,reads,writes,pad_words,tiles,state_histogram");
         $fdisplay(csv,"index,cycle,state,issue,acc,tag,scaled,packed_tag,packed_byte,addr,data,rhs");
         $fdisplay(trace,"index,cycle,state,k,mac_valid,issue,scale_valid,tag,packed_valid,packed_tag,req,ready,ack,xrow0,w_even,w_odd,channel");
+`endif
         clear_counts();
     end
     always @(posedge clk) begin
         if (!`FE.rst_n || `FE.list_start) clear_counts();
-`ifdef TN_DWPW_TRACE
+`ifdef TN_LAYER_TRACE
+        else begin
+`elsif TN_DWPW_TRACE
         else if (`FE.count==54 || `FE.count==99) begin
 `else
         else if (`FE.count==128 || `FE.count==134) begin
@@ -45,9 +54,14 @@ module tn_profile(input wire clk);
                 if (`EN.req && `EN.ready) begin
                     if (`EN.write_en) writes=writes+1;
                     else reads=reads+int'(`EN.read_count);
+                    if (`EN.dense && s==`EN.XWAIT && !`EN.write_en) begin
+                        patch_requests=patch_requests+1;
+                        patch_reads=patch_reads+int'(`EN.read_count);
+                    end
                 end
                 if (`EN.dense && s==`EN.XWAIT && `EN.patch_pad) pads=pads+1;
                 if (s==`EN.TILE) tiles=tiles+1;
+`ifndef TN_LAYER_TRACE
                 if (`FE.count==128 && (i==3 || i==8 || i==77 || i==97)) begin
                     if (s==`EN.ZERO && residency[`EN.ZERO]==1) capture=1;
                     if (capture) begin
@@ -65,9 +79,13 @@ module tn_profile(input wire clk);
                         if (s==`EN.ADV) capture=0;
                     end
                 end
+`endif
                 cycle=cycle+1;
                 if (`FE.op_done || `FE.op_error) begin
                     $fwrite(f,"%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,",`FE.count,i,fetch,checks,reads,writes,pads,tiles);
+`ifdef TN_LAYER_TRACE
+                    $fwrite(f,"%0d,%0d,",patch_requests,patch_reads);
+`endif
                     for (j=0;j<64;j=j+1) $fwrite(f,"%0d ",residency[j]);
                     $fdisplay(f,"");
                     clear_counts();
@@ -75,7 +93,13 @@ module tn_profile(input wire clk);
             end
         end
     end
-    final begin $fclose(f); $fclose(csv); $fclose(trace); end
+    final begin
+        $fclose(f);
+`ifndef TN_LAYER_TRACE
+        $fclose(csv);
+        $fclose(trace);
+`endif
+    end
     `undef FE
     `undef EN
 endmodule

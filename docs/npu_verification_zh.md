@@ -16,6 +16,8 @@
 | [P0 优化](npu_p0_zh.md) | [p0_compare.py](../dv/p0_compare.py) | 42 组同输入 RTL 对照、实板回读和四个公开网络同样本周期对比 |
 | [P1 访存优化](npu_p1_memory_zh.md) | [p1_compare.py](../dv/p1_compare.py) | BL4 引脚及 DMA 队列测试、47 组 C/RTL/FPGA 对照、四个公开网络和布局布线时序 |
 | [P2 窗口优化](npu_p2_window_zh.md) | [p2_compare.py](../dv/p2_compare.py) | 67 组 C/RTL/FPGA 回归、三组同输入板测、ONNX 编译测试 |
+| [P3 五算子优化](npu_p3_stream_zh.md) | [p3_compare.py](../dv/p3_compare.py) | 83 组 C/RTL 回归、20 组算子和五个 KWS 输入、ONNX 串联测试 |
+| [P4 普通 3×3 卷积](npu_p4_dense_zh.md) | [p4_compare.py](../dv/p4_compare.py) | 103 组 C/RTL 回归、ResNet8 逐层计数、四个视觉网络及 20 组单算子和 KWS 板测 |
 | 检测图 | [run_yolo.sh](../dv/run_yolo.sh)、[compile_yolo.py](../evaluation/npu/yolo/compile_yolo.py) | 合成向量、指令映射及主机检测输出解码 |
 | 实际网络及层 | [evaluation/npu/u55](../evaluation/npu/u55) | P1/P2 算子定向测试、固定公开模型层与分类图、软件数值对照 |
 | FPGA | [fpga-build.ps1](../sdk/fpga-build.ps1)、[yolo-board.ps1](../sdk/yolo-board.ps1) | 布局布线、资源、时序、位流绑定、SDRAM 写入 CRC、CPU/NPU 执行及输出回读 |

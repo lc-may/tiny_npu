@@ -4,7 +4,7 @@
 
 目标是将 PyTorch 训练模型或 ONNX 浮点模型转换成现有 TinyNPU 能执行的 64 字节描述符、INT8 权重及量化参数，并经过与真实输入对应的软件数值、RTL 和 FPGA 验证。本工具链的首版部署目标为 `p2_full_pipe`，保留现有硬件指令集和 SDK 接口。
 
-传入 `--target p2_p2` 可生成 [P2 窗口版本](npu_p2_window_zh.md)的包，配合 `-P2 p2` 位流。默认目标仍为 `p2_full_pipe`。`verify` 按包内的 `target` 选择 RTL。
+传入 `--target p2_p2` 可生成 [P2 窗口版本](npu_p2_window_zh.md)的包，配合 `-P2 p2` 位流。传入 `--target p2_p3` 可生成 [P3 五算子优化](npu_p3_stream_zh.md)的包，使用 `-P2 p3` 位流。普通 3×3 卷积优先的图可用 `--target p2_p4`，配合 [P4 位流](npu_p4_dense_zh.md)。默认目标仍为 `p2_full_pipe`。`verify` 按包内的 `target` 选择 RTL。
 
 ## 1. 架构选择
 
@@ -200,7 +200,7 @@ TinyNPU 的详细操作码和边界以 [配置与 ABI](npu_config_zh.md) 为准�
 | GlobalAveragePool、ReduceMean | GAP，仅归约 H/W |
 | MaxPool、AveragePool | 核 1–5、合法 padding 及 stride 1/2；采用 RTL 忽略补边样本的平均规则 |
 | Concat、Slice、Split | 通道轴连续且 4 对齐，Concat 必要时插入 LUT 重量化 |
-| Resize | 静态空间 2 倍 nearest，坐标变换及取整必须与 RTL 最近邻复制一致。`p2_p2` 另支持 2 倍 `linear` + `asymmetric`，输入行距 ≤ 2,047 字，保持输入量化域 |
+| Resize | 静态空间 2 倍 nearest，坐标变换及取整必须与 RTL 最近邻复制一致。`p2_p2`、`p2_p3` 和 `p2_p4` 另支持 2 倍 `linear` + `asymmetric`，输入行距 ≤ 2,047 字，保持输入量化域 |
 | Softmax | 1×1×C / NC 分类向量的通道轴，固定 Q0.8 输出 |
 | Identity、Flatten、Reshape | 布局保持的静态别名，1×1×C 与 NC 的转换 |
 

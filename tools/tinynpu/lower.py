@@ -661,7 +661,7 @@ class Lowering:
         method = a.get('mode', b'nearest')
         linear = method == b'linear' and self.window_fast
         if node.op_type!='Resize' or (method != b'nearest' and not linear) or (oh,ow,co)!=(2*ih,2*iw,ci):
-            raise ValueError("Resize requires exact 2x NCHW, linear mode needs target p2_p2")
+            raise ValueError("Resize requires exact 2x NCHW, linear mode needs target p2_p2, p2_p3 or p2_p4")
         if linear and iw * (ci // 4) > 2047:
             raise ValueError("BILINEAR2 row exceeds 2047 words")
         mode = a.get('coordinate_transformation_mode',b'half_pixel')

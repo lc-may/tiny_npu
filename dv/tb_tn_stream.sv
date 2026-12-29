@@ -42,6 +42,20 @@ module tb_tn_stream (
             if (reads!=core.reads || writes!=core.writes || !core.drained)
                 $fatal(1,"DMA traffic mismatch or early retirement");
         end
+`ifdef TN_DENSE_ROWS
+        // Rolling refill is legal only during the final spatial group.
+        // Protect the current RAM address AND the preceding synchronous
+        // read pair still in flight, even when the DMA returns every cycle.
+        if (core.u_engine.roll_weights && core.u_engine.begin_weights &&
+            (core.u_engine.chunk>4 || core.u_engine.k!=4 || core.u_engine.og+1>=core.u_engine.yo))
+            $fatal(1,"invalid rolling refill start");
+        if (core.u_engine.roll_weights && core.u_engine.weight_beat) begin
+            if (core.u_engine.write_index>=2044 ||
+                (core.u_engine.mac_valid &&
+                 core.u_engine.write_index[11:1]+1>=core.u_engine.read_index[11:1]))
+                $fatal(1,"rolling refill overtook weight consumer");
+        end else
+`endif
         if (core.u_engine.weight_beat && core.u_engine.mac_valid &&
             core.u_engine.read_index[11]==core.u_engine.write_index[11])
             $fatal(1,"prefetch clobbered active weight bank");

@@ -11,6 +11,16 @@ mkdir -p work
 bridge_opts=()
 p1_memory=0
 window_fast=0
+stream_ops=0
+dense_rows=0
+if [[ ${TN_P2:-} == p4 ]]; then
+    TN_P2=p3
+    dense_rows=1
+fi
+if [[ ${TN_P2:-} == p3 ]]; then
+    TN_P2=p2
+    stream_ops=1
+fi
 if [[ ${TN_P2:-} == p2 ]]; then
     TN_P2=p1
     window_fast=1
@@ -45,9 +55,22 @@ if [[ ${TN_STREAM:-0} == 1 ]]; then
         extra+=(work/sipeed/sdram_stream.v)
     fi
     cflags=-DTN_STREAM
-    if [[ ${TN_DWPW_TRACE:-0} == 1 ]]; then
+    if [[ ${TN_LAYER_TRACE:-0} == 1 ]]; then
+        mkdir -p work/npu_profile
+        extra+=(-DTN_LAYER_TRACE evaluation/npu/rtl_trace/probe.sv)
+    elif [[ ${TN_DWPW_TRACE:-0} == 1 ]]; then
         mkdir -p work/dw_pw
         extra+=(-DTN_DWPW_TRACE evaluation/npu/rtl_trace/probe.sv)
+    fi
+fi
+if [[ $stream_ops == 1 ]]; then
+    extra+=(-DTN_STREAM_OPS)
+    cflags+=" -DTN_STREAM_OPS"
+    if [[ $dense_rows == 1 ]]; then
+        extra+=(-DTN_DENSE_ROWS)
+        cflags+=" -DTN_DENSE_ROWS"
+    else
+        extra+=(-DTN_STREAM_ROUTE)
     fi
 fi
 if [[ $window_fast == 1 ]]; then

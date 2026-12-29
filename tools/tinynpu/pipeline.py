@@ -29,6 +29,9 @@ SDRAM_SIZE = 0x800000
 BOARD_INPUT_LIMIT = 224 * 224 * 4
 TARGET = "p2_full_pipe"
 WINDOW_TARGET = "p2_p2"
+STREAM_TARGET = "p2_p3"
+DENSE_TARGET = "p2_p4"
+RTL_BUILDS = {TARGET: "full_pipe", WINDOW_TARGET: "p2", STREAM_TARGET: "p3", DENSE_TARGET: "p4"}
 
 
 def read_samples(path: Path, expected_shape: tuple[int, ...]) -> np.ndarray:
@@ -103,9 +106,12 @@ def metrics(actual: np.ndarray, expected: np.ndarray) -> dict:
             "cosine": float(np.clip(np.dot(actual, expected) / norm, -1, 1)) if norm else None}
 
 
-def build_reference(path: Path, compiler: str, window_fast: bool = False) -> None:
+def build_reference(path: Path, compiler: str, window_fast: bool = False, stream_ops: bool = False,
+                    dense_rows: bool = False) -> None:
     subprocess.run([compiler, "-std=c11", "-O2", "-UNDEBUG",
                     *(["-DTN_WINDOW_FAST"] if window_fast else []),
+                    *(["-DTN_STREAM_OPS"] if stream_ops else []),
+                    *(["-DTN_DENSE_ROWS"] if dense_rows else []),
                     "-iquote", str(ROOT / "sdk/include"),
                     str(Path(__file__).with_name("reference_runner.c")),
                     str(Path(__file__).with_name("tn_model.c")),
@@ -161,7 +167,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
                   samples: int = 3, compiler: str = "cc", max_error: float | None = None,
                   *, fuse_residuals: bool = True, hybrid: bool = False, target: str = TARGET) -> dict:
     """Compile one static FP32 graph and create CPU-reference test cases."""
-    if target not in (TARGET, WINDOW_TARGET):
+    if target not in RTL_BUILDS:
         raise ValueError(f"unsupported target {target}")
     if samples < 1:
         raise ValueError("--samples must be positive")
@@ -187,7 +193,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
 
     ranges = calibrate(model, calibration)
     steps, tensors, input_name, output_names = lower(
-        model, ranges, fuse_residuals=fuse_residuals, hybrid=hybrid, window_fast=target == WINDOW_TARGET)
+        model, ranges, fuse_residuals=fuse_residuals, hybrid=hybrid, window_fast=target != TARGET)
     package = (compile_hybrid_ir if hybrid else compile_ir)(steps, tensors, input_name, output_names)
     suffix = ".hybrid" if hybrid else ".cmd"
     input_info = tensors[input_name]
@@ -227,7 +233,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
 
         with tempfile.TemporaryDirectory(prefix="tn-ref-") as ref_dir:
             reference = Path(ref_dir) / "reference_runner"
-            build_reference(reference, compiler, target == WINDOW_TARGET)
+            build_reference(reference, compiler, target != TARGET, target == STREAM_TARGET, target == DENSE_TARGET)
             for index in range(min(samples, len(validation))):
                 sample = validation[index:index + 1]
                 stem = f"sample_{index:04d}"
@@ -290,7 +296,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
                 cases.append(case)
 
         plan = {"model": model_path.stem, "cases": cases}
-        if target == WINDOW_TARGET:
+        if target != TARGET:
             plan["target"] = target
         if package["params"]:
             plan["params"] = packet(stage / "model.params", BASE)
@@ -350,7 +356,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
 def verify_package(folder: Path, *, existing: bool = False) -> list[dict]:
     folder = folder.resolve()
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    if manifest["target"] not in (TARGET, WINDOW_TARGET):
+    if manifest["target"] not in RTL_BUILDS:
         raise ValueError(f"unsupported package target {manifest['target']}")
     for name, expected_hash in manifest.get("artifact_sha256", {}).items():
         if Path(name).name != name:
@@ -369,7 +375,7 @@ def verify_package(folder: Path, *, existing: bool = False) -> list[dict]:
     if not existing:
         env = dict(os.environ, TN_STREAM="1", TN_MAC32="1", TN_YOLO="1", TN_FUSE_SILU="1",
                    TN_EARLY_WRITE="1", TN_ROUTE_REG="1", TN_POST_OVERLAP="1", TN_PACKED="1",
-                   TN_DUMP_TENSORS="1", TN_P1="full", TN_P2="p2" if manifest["target"] == WINDOW_TARGET else "full_pipe",
+                   TN_DUMP_TENSORS="1", TN_P1="full", TN_P2=RTL_BUILDS[manifest["target"]],
                    TN_SAME_CHECKS="0",
                    TN_DWPW_TRACE="0", TN_HYBRID="1" if hybrid else "0")
         subprocess.run(["bash", str(ROOT / "dv/run_npu.sh"), *map(str, commands)], cwd=ROOT, env=env, check=True)

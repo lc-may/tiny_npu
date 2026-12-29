@@ -22,7 +22,7 @@ def command_line() -> argparse.ArgumentParser:
     convert.add_argument("--labels", type=Path, help="optional integer .npy classifier labels for validation samples")
     convert.add_argument("--samples", type=int, default=3, help="number of validation samples to package and compare")
     convert.add_argument("--out", required=True, type=Path, help="new output directory")
-    convert.add_argument("--target", choices=["p2_full_pipe", "p2_p2"], default="p2_full_pipe")
+    convert.add_argument("--target", choices=["p2_full_pipe", "p2_p2", "p2_p3", "p2_p4"], default="p2_full_pipe")
     convert.add_argument("--cc", default="cc", help="host C compiler for integer reference")
     convert.add_argument("--max-error", type=float, help="optional maximum absolute dequantized output error")
     convert.add_argument("--no-fuse-residual", action="store_true", help="keep PW and residual ADD as separate commands for comparison")

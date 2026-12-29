@@ -1,0 +1,21 @@
+COM27 SRAM p2_p3 BOOT=True
+fs_sha256=97DB17A6F97423F0704EC3430D9D26FAF93F3422CEE67E0ED8F72B71BD538339 repeat=1
+firmware_sha256=72dfa203ed7ed1015fbb449874a628fc95ceb891c334e8a6c895001425b91f80
+YOLO1 baud=500000 device=GW2AR-18C
+W model.params addr=0x30000000 bytes=256 crc=DF0F0D33 PASS
+W sample_0000.cmd.rgbx addr=0x30390000 bytes=1024 crc=8B5CB520 PASS
+W sample_0000.cmd addr=0x30750000 bytes=320 crc=89656277 PASS
+sample_0000-npu rc=0 status=2 index=4 cycles=16681 fetch=115 exec=16561 reads=3648 writes=3074 hz=54000000 cpu_ticks=8573
+head stride=1 bytes=8 crc=3016CE2E
+sample_0000-npu matched=8 bytes PASS
+W sample_0001.cmd.rgbx addr=0x30390000 bytes=1024 crc=5F5BA288 PASS
+W sample_0001.cmd addr=0x30750000 bytes=320 crc=89656277 PASS
+sample_0001-npu rc=0 status=2 index=4 cycles=16680 fetch=115 exec=16560 reads=3648 writes=3074 hz=54000000 cpu_ticks=8573
+head stride=1 bytes=8 crc=DAD3F936
+sample_0001-npu matched=8 bytes PASS
+W sample_0002.cmd.rgbx addr=0x30390000 bytes=1024 crc=3BEC68E9 PASS
+W sample_0002.cmd addr=0x30750000 bytes=320 crc=89656277 PASS
+sample_0002-npu rc=0 status=2 index=4 cycles=16687 fetch=115 exec=16567 reads=3648 writes=3074 hz=54000000 cpu_ticks=8573
+head stride=1 bytes=8 crc=BA667289
+sample_0002-npu matched=8 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

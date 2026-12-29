@@ -12,7 +12,11 @@ using Vapb_tiny_npu = Vtb_tn_stream;
 #ifdef TN_CHECK_MODEL
 #include <algorithm>
 #include "tn_model.h"
-#ifdef TN_WINDOW_FAST
+#ifdef TN_DENSE_ROWS
+static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P4_DENSE};
+#elif defined(TN_STREAM_OPS)
+static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P3_STREAM};
+#elif defined(TN_WINDOW_FAST)
 static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P2_WINDOW};
 #elif defined(TN_P0_TILE)
 static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P0_TILE};
@@ -506,6 +510,16 @@ static void check_model_errors() {
     memcpy(mem+(LIST-BASE),&d,64);
     run(1,true);
     assert(read_reg(40)==12);
+#ifdef TN_DENSE_ROWS
+    // 56 windows per bank x 4 banks = 7 output rows, so the failed
+    // first tile must read exactly 8 input lines, not the entire image.
+    d.hin=d.hout=d.win=d.wout=32; d.cin=16;
+    d.qparams=BASE+9*16*8;
+    mem[9*16*8+95]=1;
+    memcpy(mem+(LIST-BASE),&d,64);
+    run(1,true);
+    assert(read_reg(40)==224 && read_reg(36)==8*128+2*(144+12));
+#endif
 #endif
 #ifdef TN_MEM_BL4
     // PW prefetch may fetch OC4 #1 while #0 runs. Invalid Q for #1

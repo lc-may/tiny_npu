@@ -161,7 +161,9 @@ module tn_post (
             result[join_mode ? {row,result_tag[1:0]} : result_tag]<=result_byte;
         if (load_vector)
             for (j=0;j<4;j=j+1)
-`ifdef TN_P2_POST_CLIP
+`ifdef TN_STREAM_ROUTE
+                result[j]<=rdata[8*j+:8];
+`elsif TN_P2_POST_CLIP
                 result[j]<=clip_vector ? clip_i8($signed(rdata[8*j+:8]),lo,high)
                                        : rdata[j*8+:8];
 `else

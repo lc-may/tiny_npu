@@ -120,7 +120,7 @@ The [P0 build](docs/npu_p0_zh.md) uses 32 multiply-accumulate lanes. Tensors use
 | Arithmetic and activation | `ADD`, `MUL`, `RELU6`, `SILU`, `LUT` |
 | Pooling and reduction | `GAP`, `MAX5`, `MAXPOOL`, `AVGPOOL`, `SOFTMAX` |
 | Tensor layout | `UP2`, `CONCAT`, `SLICE`, `IM2COL3` |
-| Bilinear resize | `BILINEAR2` for asymmetric 2× interpolation on `-P2 p2` |
+| Bilinear resize | `BILINEAR2` for asymmetric 2× interpolation on `-P2 p2`, `-P2 p3` and `-P2 p4` |
 
 Selected convolutions support fused clipping or SiLU. Pointwise convolution also supports a fused residual add. The [descriptor ABI](docs/npu_config_zh.md) specifies which combinations each bitstream accepts.
 
@@ -168,6 +168,8 @@ The target device is the **Gowin GW2AR-LV18QN88C8/I7**. Select a hardware config
 | `sdk/fpga-build.ps1 -P2 p0` | Same 20 opcodes with wider activation reuse, grouped DMA reads and queued same-page writes |
 | `sdk/fpga-build.ps1 -P2 p1` | [P1 memory optimizations](docs/npu_p1_memory_zh.md) with native BL4, coalesced reads, double buffering and DMA queues. Retains Flash XIP |
 | `sdk/fpga-build.ps1 -P2 p2` | [P2 window operations](docs/npu_p2_window_zh.md) with cached VALID pooling and native 2× bilinear resize. Retains Flash XIP |
+| `sdk/fpga-build.ps1 -P2 p3` | [P3 streaming operations](docs/npu_p3_stream_zh.md) with burst reads for LUT, clipping and concatenation, interleaved GAP sums and nearest-neighbor row reuse |
+| `sdk/fpga-build.ps1 -P2 p4` | [P4 dense 3×3 convolution](docs/npu_p4_dense_zh.md) with input row reuse, contiguous tap reads and overlapping weight loads |
 
 See the [configuration matrix](docs/npu_config_zh.md) for the intermediate YOLO, P1, and P2 builds.
 
@@ -222,8 +224,14 @@ The final command compares saved board data with the reference and writes `work/
 | [`TN_P2=p0 bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) | The P0 operator suite and detector graph against the C11 model |
 | [`TN_P2=p1 bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) | 47 lists including vector tails, channel wrap, PW prefetch and DMA traffic checks |
 | [`TN_P2=p2 bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) | 67 lists covering all 21 opcodes, including odd dimensions, row limits and native bilinear equivalence |
+| [`TN_P2=p3 bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) | 83 lists covering block boundaries, independent concatenation streams, GAP limits and nearest-neighbor fallback |
+| [`TN_P2=p4 bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) | 103 lists covering line length limits, padding, stride, tile boundaries and wide weight refills |
 
 ### Recorded FPGA and simulation results
+
+The [P4 build](docs/npu_p4_dense_zh.md) uses the 2 KiB routing buffer for dense 3×3 input rows. On the Tang Nano 20K at 54 MHz, [ResNet8](evaluation/npu/reports/npu_p4_dense_public_board.csv) takes **16.859 ms**, down from 20.727 ms on P3. P4 keeps all 21 opcodes, interleaved global pooling, nearest-neighbor row reuse and Flash XIP. Standalone clipping, LUT and concatenation return to the scalar path. The [operator measurements](evaluation/npu/reports/npu_p4_dense_compare.csv) quantify the trade-off.
+
+The [P3 build](docs/npu_p3_stream_zh.md) accelerates five standalone operators selected from the largest cycle gaps in the P2 comparison. On the same 16×16×16 inputs, [FPGA measurements](evaluation/npu/reports/npu_p3_stream_compare.csv) show 2.12× to 4.93× speedups over P2 at 54 MHz. The routed SoC retains Flash XIP and uses all 46 block RAMs.
 
 The [P2 window build](docs/npu_p2_window_zh.md) adds native 2× bilinear resize and processes stride-2 VALID pooling in the existing activation banks. [All 67 FPGA cases](evaluation/npu/reports/npu_p2_window_board.csv) passed at 54 MHz. With the same 16×16×16 input, [two board runs per case](evaluation/npu/reports/npu_p2_window_probes.csv) measured 16.51× speedup for bilinear resize, 7.91× for 2×2 average pooling and 7.86× for 3×3 max pooling relative to P1. Use `--target p2_p2` to enable the ONNX compiler's asymmetric linear resize mapping.
 
@@ -233,7 +241,7 @@ The [P1 memory build](docs/npu_p1_memory_zh.md) retains Flash XIP. The routed So
 
 The [P0 regression](evaluation/npu/reports/npu_p0_board.csv) covers 42 command lists and all 20 opcodes. The simulator checked **172 tensors totaling 3,281,220 bytes**. The board returned **126,796 bytes** that matched the C model. DMA read and write counts agreed for all 42 lists. The [UART log](evaluation/npu/reports/npu_p0_uart.txt) records the bitstream and firmware hashes.
 
-The simulator captures each layer before the next command can overwrite it. For `ped035`, the board reads the three final detection heads after all 128 commands finish. This test uses a deterministic synthetic input. See the [P2 and Ethos-U55-32 comparison](docs/npu_vs_u55_32_zh.md) for FPGA measurements of four vision networks, hybrid keyword spotting and 20 operator tests alongside Vela estimates.
+The simulator captures each layer before the next command can overwrite it. For `ped035`, the board reads the three final detection heads after all 128 commands finish. This test uses a deterministic synthetic input. See the [P3 and Ethos-U55-32 comparison](docs/npu_vs_u55_32_zh.md) for FPGA measurements of four vision networks, hybrid keyword spotting and 20 operator tests alongside Vela estimates.
 
 ### Design limits
 
@@ -283,10 +291,12 @@ Browse the [documentation directory](docs/) and [architecture diagrams](docs/fig
 | [P0 optimizations](docs/npu_p0_zh.md) | Chinese | Feature switches, streaming RTL comparison, FPGA cost and measured latency |
 | [P1 memory optimizations](docs/npu_p1_memory_zh.md) | Chinese | BL4 controller, DMA scheduling, routed FPGA resources, RTL and board results |
 | [P2 window operations](docs/npu_p2_window_zh.md) | Chinese | Shared row buffers, operator limits, C and ONNX tests, and measured FPGA performance |
+| [P3 streaming operations](docs/npu_p3_stream_zh.md) | Chinese | Hard Swish, GAP, ReLU6, concatenation and nearest-neighbor resize with P2 and U55-32 comparisons |
+| [P4 dense 3×3 convolution](docs/npu_p4_dense_zh.md) | Chinese | ResNet8 layer timings, line buffer limits, FPGA results and reproduction steps |
 | [PyTorch and ONNX toolchain](docs/npu_toolchain_zh.md) | Chinese | Export, calibration, INT8 compilation, and validation |
 | [Hybrid CPU/NPU runtime](docs/npu_hybrid_zh.md) | Chinese | Graph partitioning, CPU kernels, shared buffers, and TNHY plans |
 | [Public model porting](docs/npu_u55_models_zh.md) · [SDK application](sdk/app/u55_models/README.md) | Chinese | Quantized TFLite models, Vela checks, conversion, and FPGA inference |
-| [TinyNPU P2 vs. Arm Ethos-U55-32](docs/npu_vs_u55_32_zh.md) | Chinese | P2 board timings for five models and 20 operator tests, hardware and model coverage, and U55-32 Vela estimates |
+| [TinyNPU P3 vs. Arm Ethos-U55-32](docs/npu_vs_u55_32_zh.md) | Chinese | P3 board timings for five models and 20 operator tests, hardware and model coverage, and U55-32 Vela estimates |
 | [Evaluation archive](evaluation/npu/reports/README.md) | Chinese | CSV results, raw UART records, and experiment reports |
 
 ## License

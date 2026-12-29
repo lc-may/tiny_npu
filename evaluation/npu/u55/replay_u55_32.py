@@ -27,7 +27,7 @@ def operators(folder, build, windows_only):
     for name, cmd, params, image, _ in full_tests():
         if windows_only and name not in ("max3_s2", "avg2_s2", "bilinear2"):
             continue
-        if build == "p2" and name == "bilinear2":
+        if build in ("p2", "p3", "p4") and name == "bilinear2":
             cmd = descriptor(21, 16, 16, 16, 16, out=(32, 32))
         paths.append(folder / (name + ".cmd"))
         write_vectors(folder, name, cmd, params, image)
@@ -145,12 +145,18 @@ def main(build="p1"):
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument("--windows", action="store_true", help="Run only the P2 window probes")
         mode.add_argument("--p2", action="store_true", help="Run all 20 probes and five KWS samples on P2")
+        mode.add_argument("--p3", action="store_true", help="Run all 20 probes and five KWS samples on P3")
+        mode.add_argument("--p4", action="store_true", help="Run all 20 probes and five KWS samples on P4")
     args = parser.parse_args()
     windows_only = build == "p1" and args.windows
     if build == "p1" and (windows_only or args.p2):
         build = "p2"
+    elif build == "p1" and args.p3:
+        build = "p3"
+    elif build == "p1" and args.p4:
+        build = "p4"
     if args.prepare_board and build == "p0":
-        parser.error("Board suites require -P2 p1 or -P2 p2")
+        parser.error("Board suites require -P2 p1, p2, p3 or p4")
     with TemporaryDirectory(prefix=f"u55-{build}-") as temp:
         # Keep the smaller P2 window regression and its UART evidence separate.
         suite = "u55_32_p2_all" if build == "p2" and not windows_only else "u55_32_" + build

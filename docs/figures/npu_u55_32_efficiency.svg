@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1020" height="502" viewBox="0 0 1020 502" role="img" aria-labelledby="title desc">
   <title id="title">四个视觉模型的有效 MAC 吞吐占峰值比例</title>
-  <desc id="desc">每组从上到下为 TinyNPU P2 的 FPGA 实测、U55-32 Deep 和 High End 的 Vela 估算。</desc>
+  <desc id="desc">每组从上到下为 TinyNPU P3 的 FPGA 实测、U55-32 Deep 和 High End 的 Vela 估算。</desc>
   <rect width="1020" height="502" rx="12" fill="#f8fafc"/>
   <g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#162c41" font-size="16">
     <text x="28" y="39" font-size="23" font-weight="bold">有效 MAC 吞吐占 INT8 峰值的比例</text>
     <text x="989" y="38" text-anchor="end" fill="#476175">32 MAC / 周期　·　Batch 1　·　越高越好</text>
-    <rect x="28" y="62" width="15" height="15" rx="3" fill="#007969"/><text x="51" y="76">TinyNPU P2 · 实板</text>
+    <rect x="28" y="62" width="15" height="15" rx="3" fill="#007969"/><text x="51" y="76">TinyNPU P3 · 实板</text>
     <rect x="338" y="62" width="15" height="15" rx="3" fill="#3664ae"/><text x="361" y="76">U55-32 Deep · 估算</text>
     <rect x="665" y="62" width="15" height="15" rx="3" fill="#7648a0"/><text x="688" y="76">U55-32 High End · 估算</text>
     <path d="M218 118v326" stroke="#dce4ea"/><text x="218" y="109" text-anchor="middle" fill="#476175">0%</text>
@@ -16,22 +16,22 @@
     <path d="M818 118v326" stroke="#dce4ea"/><text x="818" y="109" text-anchor="middle" fill="#476175">50%</text>
     <path d="M938 118v326" stroke="#dce4ea"/><text x="938" y="109" text-anchor="middle" fill="#476175">60%</text>
     <text x="28" y="161" font-weight="600">VWW</text>
-    <rect x="218" y="126" width="294.83" height="16" rx="2" fill="#007969"/><text x="520.83" y="140" font-size="16">24.6%</text>
+    <rect x="218" y="126" width="296.98" height="16" rx="2" fill="#007969"/><text x="522.98" y="140" font-size="16">24.7%</text>
     <rect x="218" y="148" width="408.11" height="16" rx="2" fill="#3664ae"/><text x="634.11" y="162" font-size="16">34.0%</text>
     <rect x="218" y="170" width="410.69" height="16" rx="2" fill="#7648a0"/><text x="636.69" y="184" font-size="16">34.2%</text>
     <text x="28" y="243" font-weight="600">ResNet8</text>
-    <rect x="218" y="208" width="417.64" height="16" rx="2" fill="#007969"/><text x="643.64" y="222" font-size="16">34.8%</text>
+    <rect x="218" y="208" width="418.86" height="16" rx="2" fill="#007969"/><text x="644.86" y="222" font-size="16">34.9%</text>
     <rect x="218" y="230" width="663.92" height="16" rx="2" fill="#3664ae"/><text x="889.92" y="244" font-size="16">55.3%</text>
     <rect x="218" y="252" width="664.76" height="16" rx="2" fill="#7648a0"/><text x="890.76" y="266" font-size="16">55.4%</text>
     <text x="28" y="325" font-weight="600">MobileNetV2</text>
-    <rect x="218" y="290" width="364.46" height="16" rx="2" fill="#007969"/><text x="590.46" y="304" font-size="16">30.4%</text>
+    <rect x="218" y="290" width="364.85" height="16" rx="2" fill="#007969"/><text x="590.85" y="304" font-size="16">30.4%</text>
     <rect x="218" y="312" width="458.44" height="16" rx="2" fill="#3664ae"/><text x="684.44" y="326" font-size="16">38.2%</text>
     <rect x="218" y="334" width="491.21" height="16" rx="2" fill="#7648a0"/><text x="717.21" y="348" font-size="16">40.9%</text>
     <text x="28" y="407" font-weight="600">EfficientNet-Lite0</text>
-    <rect x="218" y="372" width="424.61" height="16" rx="2" fill="#007969"/><text x="650.61" y="386" font-size="16">35.4%</text>
+    <rect x="218" y="372" width="425.03" height="16" rx="2" fill="#007969"/><text x="651.03" y="386" font-size="16">35.4%</text>
     <rect x="218" y="394" width="476.28" height="16" rx="2" fill="#3664ae"/><text x="702.28" y="408" font-size="16">39.7%</text>
     <rect x="218" y="416" width="504.26" height="16" rx="2" fill="#7648a0"/><text x="730.26" y="430" font-size="16">42.0%</text>
     <path d="M28 457h964" stroke="#cfdbe4"/>
-    <text x="28" y="485" fill="#476175">原图卷积、深度卷积和全连接的 MAC 总数 ÷（32 × NPU 总周期）。P2 取同一输入的两次板测均值。</text>
+    <text x="28" y="485" fill="#476175">原图卷积、深度卷积和全连接的 MAC 总数 ÷（32 × NPU 总周期）。P3 取同一输入的两次板测均值。</text>
   </g>
 </svg>

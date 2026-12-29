@@ -1,4 +1,4 @@
-"""Deterministic packed P2 vectors. All numerical results come from the C11 model."""
+"""Deterministic packed TinyNPU vectors. All numerical results come from the C11 model."""
 import argparse
 import csv
 import json
@@ -12,12 +12,15 @@ from sdk.app.u55_models.tools.common import P1_ROOT, REPO_ROOT, packet, write_ve
 
 BASE, A, B, C = 0x30000000, 0x30390000, 0x304D0000, 0x30610000
 PARAM2, LIST, SCRATCH = 0x30630000, 0x30750000, 0x30760000
-P2 = os.environ.get("TN_P2") == "p2"
-P1 = P2 or os.environ.get("TN_P2") == "p1"
-P0 = P1 or bool(os.environ.get("TN_P0")) or os.environ.get("TN_P2") == "p0"
+VARIANT = os.environ.get("TN_P2", "full_pipe")
+P4 = VARIANT == "p4"
+P3 = P4 or VARIANT == "p3"
+P2 = P3 or VARIANT == "p2"
+P1 = P2 or VARIANT == "p1"
+P0 = P1 or bool(os.environ.get("TN_P0")) or VARIANT == "p0"
 P0_CASES = P0 or os.environ.get("TN_P0_CASES") == "1"
-FOLDER = P1_ROOT / ("tn_model_p2" if P2 else "tn_model_p1" if P1 else "tn_model_p0" if P0 else
-                    "tn_model_p0_base" if P0_CASES else "tn_model")
+BUILD = VARIANT if P1 else "p0" if P0 else "full_pipe"
+FOLDER = P1_ROOT / ("tn_model_" + BUILD if P0 else "tn_model_p0_base" if P0_CASES else "tn_model")
 PED = REPO_ROOT / "evaluation/npu/yolo/ped035"
 DESC = struct.Struct("<6I6H4B6bH4I")
 CLIP, ADD, SILU = 256, 512, 1024
@@ -148,6 +151,36 @@ def vectors():
                desc(21, 7, 9, 8, 8, out=(14, 18), y=SCRATCH))
         yield "p2_equivalence", cmd, data(7*9*8), b"", b"", b""
 
+    if P3:
+        # Non-power-of-two channels, independent source tails, exact and
+        # partial 256-word packets, LUT16 channel wrap and the UP2 fallback.
+        for w, ci in [(1, 4), (31, 264), (32, 256)]:
+            yield simple(f"p3_up_{w}_{ci}", 8, h=2, w=w, ci=ci, out=(4, 2*w))
+        for w, ci, co in [(17, 12, 32), (1, 4, 1280), (128, 8, 12)]:
+            yield simple(f"p3_cat_{w}_{ci}", 9, h=3, w=w, ci=ci, co=co, rhs=data(3*w*(co-ci)))
+        yield simple("p3_clip", 5, h=1, w=129, ci=8, image=bytes(range(256))*4 + bytes(8))
+        yield simple("p3_lut", 18, h=1, w=128, ci=8, image=bytes(range(256))*4, params=data(256))
+        yield simple("p3_lut16", 18, h=7, w=13, ci=16, scales=(16, 0, 0, 0), params=data(4096))
+        for h, w, ci in [(1, 1, 4), (9, 11, 12), (8, 16, 64), (17, 43, 12), (9, 15, 68), (16, 16, 16)]:
+            yield simple(f"p3_gap_{h}_{w}_{ci}", 6, h=h, w=w, ci=ci, out=(1, 1),
+                         zeros=(-128, 0, 0, -128))
+        yield simple("p3_gap_min", 6, h=224, w=224, ci=4, out=(1, 1),
+                     zeros=(127, 0, 0, 127), image=b"\x80" * (224*224*4))
+
+    if P4:
+        # Include asymmetric SAME, partial pixel groups, mid-row tile transitions,
+        # the exact line limit, oversized fallback, and wrap at input row 4.
+        for h, w, ci, co, step in (
+                (1, 1, 4, 4, 1), (1, 1, 512, 8, 1), (5, 1, 512, 4, 1),
+                (7, 11, 12, 8, 1), (7, 12, 12, 8, 2), (12, 7, 8, 16, 2),
+                (13, 127, 4, 4, 1), (13, 128, 4, 4, 2), (7, 129, 4, 4, 1),
+                (32, 32, 16, 16, 1), (32, 32, 16, 32, 2), (16, 16, 32, 32, 1),
+                (16, 16, 32, 64, 2), (8, 8, 64, 64, 1),
+                (16, 16, 64, 64, 1), (8, 10, 128, 12, 2),
+                (3, 5, 224, 8, 1), (3, 5, 228, 12, 1),
+                (3, 5, 452, 12, 1), (1, 1, 256, 8, 1)):
+            yield mac(f"p4_dense_{h}x{w}_{ci}_{co}_s{step}", 14, h, w, ci, co, step)
+
 
 def generate(runner):
     FOLDER.mkdir(parents=True, exist_ok=True)
@@ -202,7 +235,7 @@ def generate(runner):
     assert codes == set(range(1, 22 if P2 else 21))
     plan = dict(cases=cases)
     if P2:
-        plan["target"] = "p2_p2"
+        plan["target"] = "p2_" + BUILD
     (FOLDER / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
     print(f"PASS C model: {len(cases)} lists, {len(codes)} opcodes, "
           f"{sum(c['count'] for c in cases)} tensors, {4*sum(c['write_words'] for c in cases)} bytes")
@@ -220,7 +253,7 @@ def compare(board):
                                         case["read_words"], case["write_words"]):
             raise ValueError(f"{name}: RTL counts differ from standalone C")
         if board:
-            folder = FOLDER / ("board-p2_p2" if P2 else "board-p2_p1" if P1 else "board-p2_p0" if P0 else "board-p2_full_pipe")
+            folder = FOLDER / ("board-p2_" + BUILD)
             raw = (folder / (name + "-npu.raw")).read_bytes()
             stats = json.loads((folder / (name + "-npu.json")).read_text())
             if raw != (FOLDER / (name + ".gold")).read_bytes() or (
