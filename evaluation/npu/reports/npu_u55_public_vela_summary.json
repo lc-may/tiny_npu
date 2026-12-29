@@ -1,0 +1,683 @@
+{
+  "vela_version": "5.3.0",
+  "config_args": [
+    "--config",
+    "Arm/vela.ini",
+    "--system-config",
+    "Ethos_U55_High_End_Embedded",
+    "--memory-mode",
+    "Shared_Sram",
+    "--accelerator-config",
+    "ethos-u55-32",
+    "--optimise",
+    "Performance",
+    "--show-cpu-operations"
+  ],
+  "reference_config_path": "/home/leo/fpga-tools/tn-u55-5.3.0/lib/python3.12/site-packages/ethosu/config_files/Arm/vela.ini",
+  "reference_config_sha256": "dc547268ed200a32a7c35229df01da7b0dfe4e14f3726cd06ff0b8a5968700ab",
+  "scope": "Vela compilation and generated FlatBuffer graph inspection; no Ethos-U hardware execution.",
+  "results": [
+    {
+      "model": "vww",
+      "stem": "vww_96_int8",
+      "path": "work/u55/vww_96_int8.tflite",
+      "source_repo": "mlcommons/tiny",
+      "source_revision": "4addd0fa08d216e20637637874e084895f289da4",
+      "source_file": "benchmark/training/visual_wake_words/trained_models/vww_96_int8.tflite",
+      "source_hash_type": "git_blob_sha1",
+      "source_hash": "f3bd64d8328992e4da5c698dd59fdb64e3f1eb0c",
+      "source_bytes": 333288,
+      "source_url": "https://github.com/mlcommons/tiny/blob/4addd0fa08d216e20637637874e084895f289da4/benchmark/training/visual_wake_words/trained_models/vww_96_int8.tflite",
+      "input_bytes": 333288,
+      "input_sha256": "597a384c8c2c8a1276f04702f25013b7838f2f814f1ca7c174d295b73e3d6b7b",
+      "source_verified": true,
+      "original": {
+        "operator_count": 31,
+        "operators": [
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "AVERAGE_POOL_2D",
+          "RESHAPE",
+          "FULLY_CONNECTED",
+          "SOFTMAX"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "input_1_int8",
+            "shape": [
+              1,
+              96,
+              96,
+              3
+            ],
+            "dtype": "INT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Identity_int8",
+            "shape": [
+              1,
+              2
+            ],
+            "dtype": "INT8"
+          }
+        ]
+      },
+      "command": "/home/leo/fpga-tools/tn-u55-5.3.0/bin/vela --config Arm/vela.ini --system-config Ethos_U55_High_End_Embedded --memory-mode Shared_Sram --accelerator-config ethos-u55-32 --optimise Performance --show-cpu-operations --output-dir /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/u55_public_run/vela/vww /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/u55/vww_96_int8.tflite",
+      "returncode": 0,
+      "seconds": 2.276,
+      "log": "evaluation/npu/reports/npu_u55_public_vela_vww.txt",
+      "status": "PASS",
+      "compiled_path": "work/u55_public_run/vela/vww/vww_96_int8_vela.tflite",
+      "compiled_bytes": 84400,
+      "compiled_sha256": "490a73cc53404646f568b0552a61717836ff203ad5cf32997c2562ef33520966",
+      "compiled": {
+        "operator_count": 1,
+        "operators": [
+          "ethos-u"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "input_1_int8",
+            "shape": [
+              1,
+              96,
+              96,
+              3
+            ],
+            "dtype": "INT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Identity_int8",
+            "shape": [
+              1,
+              2
+            ],
+            "dtype": "INT8"
+          }
+        ]
+      },
+      "npu_subgraphs": 1,
+      "cpu_ops": 0,
+      "cpu_types": {},
+      "vela_report": {
+        "accelerator": "Ethos_U55_32",
+        "system": "Ethos_U55_High_End_Embedded",
+        "memory_mode": "Shared_Sram",
+        "clock": "500 MHz",
+        "sram": "72.73 KiB",
+        "flash": "75.14 KiB",
+        "vela_internal_cpu_ops": "0",
+        "vela_internal_npu_ops": "84"
+      },
+      "work_log": "work/u55_public_run/vela/vww/vela.log"
+    },
+    {
+      "model": "resnet8",
+      "stem": "pretrainedResnet_quant",
+      "path": "work/u55/pretrainedResnet_quant.tflite",
+      "source_repo": "mlcommons/tiny",
+      "source_revision": "4addd0fa08d216e20637637874e084895f289da4",
+      "source_file": "benchmark/training/image_classification/trained_models/pretrainedResnet_quant.tflite",
+      "source_hash_type": "git_blob_sha1",
+      "source_hash": "0e2f5df6b930c58bd0727ce63e3f01a18aa600f1",
+      "source_bytes": 98496,
+      "source_url": "https://github.com/mlcommons/tiny/blob/4addd0fa08d216e20637637874e084895f289da4/benchmark/training/image_classification/trained_models/pretrainedResnet_quant.tflite",
+      "input_bytes": 98496,
+      "input_sha256": "3c002613d1b2475eb51dd78dfb85a546c8ae658dee71cf6ade43b022fe205415",
+      "source_verified": true,
+      "original": {
+        "operator_count": 16,
+        "operators": [
+          "CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "AVERAGE_POOL_2D",
+          "RESHAPE",
+          "FULLY_CONNECTED",
+          "SOFTMAX"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "input_1_int8",
+            "shape": [
+              1,
+              32,
+              32,
+              3
+            ],
+            "dtype": "INT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Identity_int8",
+            "shape": [
+              1,
+              10
+            ],
+            "dtype": "INT8"
+          }
+        ]
+      },
+      "command": "/home/leo/fpga-tools/tn-u55-5.3.0/bin/vela --config Arm/vela.ini --system-config Ethos_U55_High_End_Embedded --memory-mode Shared_Sram --accelerator-config ethos-u55-32 --optimise Performance --show-cpu-operations --output-dir /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/u55_public_run/vela/resnet8 /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/u55/pretrainedResnet_quant.tflite",
+      "returncode": 0,
+      "seconds": 1.857,
+      "log": "evaluation/npu/reports/npu_u55_public_vela_resnet8.txt",
+      "status": "PASS",
+      "compiled_path": "work/u55_public_run/vela/resnet8/pretrainedResnet_quant_vela.tflite",
+      "compiled_bytes": 84240,
+      "compiled_sha256": "3e3183646bfc83a67b951ddbe7ec30b2c4bfcd144e6897ad8944dcf40cea7b05",
+      "compiled": {
+        "operator_count": 1,
+        "operators": [
+          "ethos-u"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "input_1_int8",
+            "shape": [
+              1,
+              32,
+              32,
+              3
+            ],
+            "dtype": "INT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Identity_int8",
+            "shape": [
+              1,
+              10
+            ],
+            "dtype": "INT8"
+          }
+        ]
+      },
+      "npu_subgraphs": 1,
+      "cpu_ops": 0,
+      "cpu_types": {},
+      "vela_report": {
+        "accelerator": "Ethos_U55_32",
+        "system": "Ethos_U55_High_End_Embedded",
+        "memory_mode": "Shared_Sram",
+        "clock": "500 MHz",
+        "sram": "63.69 KiB",
+        "flash": "77.31 KiB",
+        "vela_internal_cpu_ops": "0",
+        "vela_internal_npu_ops": "49"
+      },
+      "work_log": "work/u55_public_run/vela/resnet8/vela.log"
+    },
+    {
+      "model": "kws",
+      "stem": "kws_ref_model",
+      "path": "work/u55/kws_ref_model.tflite",
+      "source_repo": "mlcommons/tiny",
+      "source_revision": "4addd0fa08d216e20637637874e084895f289da4",
+      "source_file": "benchmark/training/keyword_spotting/trained_models/kws_ref_model.tflite",
+      "source_hash_type": "git_blob_sha1",
+      "source_hash": "d23a6fafc122f0e7027ed1946a7eede66d0cf8ab",
+      "source_bytes": 53936,
+      "source_url": "https://github.com/mlcommons/tiny/blob/4addd0fa08d216e20637637874e084895f289da4/benchmark/training/keyword_spotting/trained_models/kws_ref_model.tflite",
+      "input_bytes": 53936,
+      "input_sha256": "aeea436800704fce17b17292e4412630ad856e9d777c044c64ef748a880bd0ae",
+      "source_verified": true,
+      "original": {
+        "operator_count": 13,
+        "operators": [
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "AVERAGE_POOL_2D",
+          "RESHAPE",
+          "FULLY_CONNECTED",
+          "SOFTMAX"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "input_1",
+            "shape": [
+              1,
+              49,
+              10,
+              1
+            ],
+            "dtype": "INT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Identity",
+            "shape": [
+              1,
+              12
+            ],
+            "dtype": "INT8"
+          }
+        ]
+      },
+      "command": "/home/leo/fpga-tools/tn-u55-5.3.0/bin/vela --config Arm/vela.ini --system-config Ethos_U55_High_End_Embedded --memory-mode Shared_Sram --accelerator-config ethos-u55-32 --optimise Performance --show-cpu-operations --output-dir /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/u55_public_run/vela/kws /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/u55/kws_ref_model.tflite",
+      "returncode": 0,
+      "seconds": 1.451,
+      "log": "evaluation/npu/reports/npu_u55_public_vela_kws.txt",
+      "status": "PASS",
+      "compiled_path": "work/u55_public_run/vela/kws/kws_ref_model_vela.tflite",
+      "compiled_bytes": 35664,
+      "compiled_sha256": "277a77df3df602fbcadec2473045de41570807b27f13b80f78f3a182d2d2a42a",
+      "compiled": {
+        "operator_count": 1,
+        "operators": [
+          "ethos-u"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "input_1",
+            "shape": [
+              1,
+              49,
+              10,
+              1
+            ],
+            "dtype": "INT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Identity",
+            "shape": [
+              1,
+              12
+            ],
+            "dtype": "INT8"
+          }
+        ]
+      },
+      "npu_subgraphs": 1,
+      "cpu_ops": 0,
+      "cpu_types": {},
+      "vela_report": {
+        "accelerator": "Ethos_U55_32",
+        "system": "Ethos_U55_High_End_Embedded",
+        "memory_mode": "Shared_Sram",
+        "clock": "500 MHz",
+        "sram": "21.78 KiB",
+        "flash": "30.28 KiB",
+        "vela_internal_cpu_ops": "0",
+        "vela_internal_npu_ops": "48"
+      },
+      "work_log": "work/u55_public_run/vela/kws/vela.log"
+    },
+    {
+      "model": "mbv2",
+      "stem": "tf2_mobilenet_v2_1.0_224_ptq",
+      "path": "work/u55/tf2_mobilenet_v2_1.0_224_ptq.tflite",
+      "source_repo": "google-coral/test_data",
+      "source_revision": "104342d2d3480b3e66203073dac24f4e2dbb4c41",
+      "source_file": "tf2_mobilenet_v2_1.0_224_ptq.tflite",
+      "source_hash_type": "git_blob_sha1",
+      "source_hash": "adc0326f06ade4b8d2a571a72d2486a260f987d4",
+      "source_bytes": 4070174,
+      "source_url": "https://github.com/google-coral/test_data/blob/104342d2d3480b3e66203073dac24f4e2dbb4c41/tf2_mobilenet_v2_1.0_224_ptq.tflite",
+      "input_bytes": 4070174,
+      "input_sha256": "5d3137241276e79c86d14a74fe43581398ae0e815191d3dba45495b810840e8c",
+      "source_verified": true,
+      "original": {
+        "operator_count": 68,
+        "operators": [
+          "QUANTIZE",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "MEAN",
+          "CONV_2D",
+          "RESHAPE",
+          "SOFTMAX",
+          "QUANTIZE"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "input",
+            "shape": [
+              1,
+              224,
+              224,
+              3
+            ],
+            "dtype": "UINT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Identity",
+            "shape": [
+              1,
+              1001
+            ],
+            "dtype": "UINT8"
+          }
+        ]
+      },
+      "command": "/home/leo/fpga-tools/tn-u55-5.3.0/bin/vela --config Arm/vela.ini --system-config Ethos_U55_High_End_Embedded --memory-mode Shared_Sram --accelerator-config ethos-u55-32 --optimise Performance --show-cpu-operations --output-dir /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/u55_public_run/vela/mbv2 /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/u55/tf2_mobilenet_v2_1.0_224_ptq.tflite",
+      "returncode": 0,
+      "seconds": 3.111,
+      "log": "evaluation/npu/reports/npu_u55_public_vela_mbv2.txt",
+      "status": "PASS",
+      "compiled_path": "work/u55_public_run/vela/mbv2/tf2_mobilenet_v2_1.0_224_ptq_vela.tflite",
+      "compiled_bytes": 3480640,
+      "compiled_sha256": "4c865f02195722521e60098b4a4965c801974c1892ef91de6a3f18ea581235a4",
+      "compiled": {
+        "operator_count": 1,
+        "operators": [
+          "ethos-u"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "input",
+            "shape": [
+              1,
+              224,
+              224,
+              3
+            ],
+            "dtype": "UINT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Identity",
+            "shape": [
+              1,
+              1001
+            ],
+            "dtype": "UINT8"
+          }
+        ]
+      },
+      "npu_subgraphs": 1,
+      "cpu_ops": 0,
+      "cpu_types": {},
+      "vela_report": {
+        "accelerator": "Ethos_U55_32",
+        "system": "Ethos_U55_High_End_Embedded",
+        "memory_mode": "Shared_Sram",
+        "clock": "500 MHz",
+        "sram": "1474.22 KiB",
+        "flash": "3385.38 KiB",
+        "vela_internal_cpu_ops": "0",
+        "vela_internal_npu_ops": "130"
+      },
+      "work_log": "work/u55_public_run/vela/mbv2/vela.log"
+    },
+    {
+      "model": "lite0",
+      "stem": "lite0",
+      "path": "work/p1/lite0.tflite",
+      "source_repo": "litert-community/MediaPipe-ImageClassifier-EfficientNet-Lite0",
+      "source_revision": "a41ac2f251fb8f9e1f0d8cc12eea427d1c379cbc",
+      "source_file": "efficientnet_lite0_int8.tflite",
+      "source_hash_type": "sha256",
+      "source_hash": "bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16",
+      "source_bytes": null,
+      "source_url": "https://huggingface.co/litert-community/MediaPipe-ImageClassifier-EfficientNet-Lite0/blob/a41ac2f251fb8f9e1f0d8cc12eea427d1c379cbc/efficientnet_lite0_int8.tflite",
+      "input_bytes": 5434517,
+      "input_sha256": "bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16",
+      "source_verified": true,
+      "original": {
+        "operator_count": 64,
+        "operators": [
+          "QUANTIZE",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "ADD",
+          "CONV_2D",
+          "DEPTHWISE_CONV_2D",
+          "CONV_2D",
+          "CONV_2D",
+          "AVERAGE_POOL_2D",
+          "RESHAPE",
+          "FULLY_CONNECTED",
+          "SOFTMAX",
+          "QUANTIZE"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "images",
+            "shape": [
+              1,
+              224,
+              224,
+              3
+            ],
+            "dtype": "UINT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Softmax",
+            "shape": [
+              1,
+              1000
+            ],
+            "dtype": "UINT8"
+          }
+        ]
+      },
+      "command": "/home/leo/fpga-tools/tn-u55-5.3.0/bin/vela --config Arm/vela.ini --system-config Ethos_U55_High_End_Embedded --memory-mode Shared_Sram --accelerator-config ethos-u55-32 --optimise Performance --show-cpu-operations --output-dir /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/u55_public_run/vela/lite0 /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/lite0.tflite",
+      "returncode": 0,
+      "seconds": 3.593,
+      "log": "evaluation/npu/reports/npu_u55_public_vela_lite0.txt",
+      "status": "PASS",
+      "compiled_path": "work/u55_public_run/vela/lite0/lite0_vela.tflite",
+      "compiled_bytes": 4470400,
+      "compiled_sha256": "b491b403e024f6b6243bbf64f830466a3820136240df4a807a55212dc5b288a9",
+      "compiled": {
+        "operator_count": 1,
+        "operators": [
+          "ethos-u"
+        ],
+        "tflite_subgraphs": 1,
+        "inputs": [
+          {
+            "name": "images",
+            "shape": [
+              1,
+              224,
+              224,
+              3
+            ],
+            "dtype": "UINT8"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "Softmax",
+            "shape": [
+              1,
+              1000
+            ],
+            "dtype": "UINT8"
+          }
+        ]
+      },
+      "npu_subgraphs": 1,
+      "cpu_ops": 0,
+      "cpu_types": {},
+      "vela_report": {
+        "accelerator": "Ethos_U55_32",
+        "system": "Ethos_U55_High_End_Embedded",
+        "memory_mode": "Shared_Sram",
+        "clock": "500 MHz",
+        "sram": "1474.22 KiB",
+        "flash": "4352.47 KiB",
+        "vela_internal_cpu_ops": "0",
+        "vela_internal_npu_ops": "123"
+      },
+      "work_log": "work/u55_public_run/vela/lite0/vela.log"
+    }
+  ]
+}

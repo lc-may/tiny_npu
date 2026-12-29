@@ -1,0 +1,56 @@
+COM27 SRAM p2_full_pipe BOOT=True
+fs_sha256=C44D18AC89E721F7A7C1451638A57A3E0D8A71D558BB60393192A5BCDD7807CC repeat=2
+firmware_sha256=c1e878d62f8b3f457c07d8d53d59e9e4d3e5b491c5e814bb3e6e32b0586a77d6
+YOLO1 baud=500000 device=GW2AR-18C
+W tst_000000_Stop_7.hybrid.params addr=0x30000000 bytes=30096 crc=ACE6FE61 PASS
+W tst_000000_Stop_7.hybrid.rgbx addr=0x30390000 bytes=1960 crc=809F551E PASS
+W tst_000000_Stop_7.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000000_Stop_7-npu rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442825 fetch=1543 exec=441270 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241786 cpu_ticks=465938
+head stride=1 bytes=12 crc=88EB2F60
+tst_000000_Stop_7-npu matched=12 bytes PASS
+W tst_000000_Stop_7.hybrid.rgbx addr=0x30390000 bytes=1960 crc=809F551E PASS
+W tst_000000_Stop_7.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000000_Stop_7-npu-r2 rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442811 fetch=1540 exec=441259 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241804 cpu_ticks=465954
+head stride=1 bytes=12 crc=88EB2F60
+tst_000000_Stop_7-npu-r2 matched=12 bytes PASS
+W tst_000001_Left_2.hybrid.rgbx addr=0x30390000 bytes=1960 crc=58A37073 PASS
+W tst_000001_Left_2.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000001_Left_2-npu rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442778 fetch=1542 exec=441224 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241778 cpu_ticks=465890
+head stride=1 bytes=12 crc=49338EE9
+tst_000001_Left_2-npu matched=12 bytes PASS
+W tst_000001_Left_2.hybrid.rgbx addr=0x30390000 bytes=1960 crc=58A37073 PASS
+W tst_000001_Left_2.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000001_Left_2-npu-r2 rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442780 fetch=1540 exec=441228 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241750 cpu_ticks=465861
+head stride=1 bytes=12 crc=49338EE9
+tst_000001_Left_2-npu-r2 matched=12 bytes PASS
+W tst_000002_Right_6.hybrid.rgbx addr=0x30390000 bytes=1960 crc=66944C47 PASS
+W tst_000002_Right_6.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000002_Right_6-npu rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442773 fetch=1543 exec=441218 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241775 cpu_ticks=465888
+head stride=1 bytes=12 crc=A64B4320
+tst_000002_Right_6-npu matched=12 bytes PASS
+W tst_000002_Right_6.hybrid.rgbx addr=0x30390000 bytes=1960 crc=66944C47 PASS
+W tst_000002_Right_6.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000002_Right_6-npu-r2 rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442778 fetch=1543 exec=441223 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241809 cpu_ticks=465920
+head stride=1 bytes=12 crc=A64B4320
+tst_000002_Right_6-npu-r2 matched=12 bytes PASS
+W tst_000003_Up_8.hybrid.rgbx addr=0x30390000 bytes=1960 crc=958E77CC PASS
+W tst_000003_Up_8.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000003_Up_8-npu rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442831 fetch=1542 exec=441277 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241747 cpu_ticks=465898
+head stride=1 bytes=12 crc=5020EE83
+tst_000003_Up_8-npu matched=12 bytes PASS
+W tst_000003_Up_8.hybrid.rgbx addr=0x30390000 bytes=1960 crc=958E77CC PASS
+W tst_000003_Up_8.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000003_Up_8-npu-r2 rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442828 fetch=1545 exec=441271 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241745 cpu_ticks=465902
+head stride=1 bytes=12 crc=5020EE83
+tst_000003_Up_8-npu-r2 matched=12 bytes PASS
+W tst_000004_On_5.hybrid.rgbx addr=0x30390000 bytes=1960 crc=0B784B55 PASS
+W tst_000004_On_5.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000004_On_5-npu rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442762 fetch=1543 exec=441207 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241785 cpu_ticks=465898
+head stride=1 bytes=12 crc=D0B9A2DC
+tst_000004_On_5-npu matched=12 bytes PASS
+W tst_000004_On_5.hybrid.rgbx addr=0x30390000 bytes=1960 crc=0B784B55 PASS
+W tst_000004_On_5.hybrid addr=0x30750000 bytes=960 crc=1B2F3380 PASS
+tst_000004_On_5-npu-r2 rc=0 stages_completed=2 stage_index=1 npu_commands=12 cpu_stages=1 npu_status=2 cycles=442739 fetch=1542 exec=441185 reads=26799 writes=18022 hz=54000000 cpu_kernel_ticks=241741 cpu_ticks=465850
+head stride=1 bytes=12 crc=D0B9A2DC
+tst_000004_On_5-npu-r2 matched=12 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

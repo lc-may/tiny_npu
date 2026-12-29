@@ -1,0 +1,22 @@
+Built 15 lists, 1085 operators in /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/npu_ops/vectors
+PASS dual-clock bridge: 200 transactions
+dv/tb_tn_bridge.sv:64: $finish called at 74268000 (1ps)
+Sipeed NESTang e23949a0a77381b94960cbc4e97a7c5e5ba8d222 -> /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/sipeed
+PASS mailbox: chained DMA, busy doorbell ignored, counts and status
+PASS fused PW+SiLU 256/256 and invalid flag, opcode and zero point
+PASS P1 invalid pool, LUT, DW5, MUL and parameter bank descriptors
+PASS P2 invalid DENSE3 channel, weights, shape and fusion descriptors
+PASS P2 invalid Softmax shape, table and output quantization
+PASS SiLU 256/256 and invalid slice, concat, quantization, slot and list bounds
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/vww__FudanPed00001.cmd: 30 tensors, 231816 bytes, 1390775 clocks, R 137451 W 57954
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/vww__FudanPed00006.cmd: 30 tensors, 231816 bytes, 1390774 clocks, R 137451 W 57954
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/vww__PennPed00002.cmd: 30 tensors, 231816 bytes, 1390774 clocks, R 137451 W 57954
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/resnet8__FudanPed00001.cmd: 17 tensors, 120920 bytes, 1601697 clocks, R 203457 W 30230
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/resnet8__FudanPed00006.cmd: 17 tensors, 120920 bytes, 1601700 clocks, R 203457 W 30230
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/resnet8__PennPed00002.cmd: 17 tensors, 120920 bytes, 1601690 clocks, R 203457 W 30230
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/mbv2__FudanPed00001.cmd: 56 tensors, 6682680 bytes, 42927496 clocks, R 4085589 W 1670670
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/mbv2__FudanPed00006.cmd: 56 tensors, 6682680 bytes, 42927480 clocks, R 4085589 W 1670670
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/mbv2__PennPed00002.cmd: 56 tensors, 6682680 bytes, 42927480 clocks, R 4085589 W 1670670
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/lite0__FudanPed00001.cmd: 61 tensors, 6951088 bytes, 49843127 clocks, R 5307990 W 1737772
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/lite0__FudanPed00006.cmd: 61 tensors, 6951088 bytes, 49843127 clocks, R 5307990 W 1737772
+PASS /mnt/e/fpga/tangnano20k-ahb-apb-soc/work/p1/u55_public_classifiers/lite0__PennPed00002.cmd: 61 tensors, 6951088 bytes, 49843127 clocks, R 5307990 W 1737772

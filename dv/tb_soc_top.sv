@@ -26,9 +26,7 @@ module tb_soc_top;
     always #18.518 clk_27m = ~clk_27m;
 
     // DUT Instantiation
-    soc_top #(
-        .BOOT_HEX_FILE("sw/firmware.hex")
-    ) u_dut (
+    soc_top u_dut (
         .clk_27m  (clk_27m),
         .rst_n    (rst_n),
         .ext_haddr  (32'h0),

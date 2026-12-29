@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="602" viewBox="0 0 1200 602" role="img" aria-label="从 SystemVerilog 到 FPGA 配置位流">
+<title>从 SystemVerilog 到 FPGA 配置位流</title>
+<defs><marker id="ab" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#3061aa"/></marker><marker id="at" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#168574"/></marker><marker id="ao" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#c5811c"/></marker><marker id="an" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#879eb3"/></marker><marker id="av" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#805cc2"/></marker><marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#bc5653"/></marker><marker id="ad" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#15324d"/></marker></defs>
+<rect width="1200" height="602" rx="13" fill="#f9fbfd"/>
+<g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="18" y="17" width="338" height="566" rx="14" fill="#fff" stroke="#879eb3" stroke-width="1.4"/>
+<text x="36" y="48" text-anchor="start" font-size="19" font-weight="600" fill="#243e57">输入文件</text>
+<rect x="383" y="17" width="434" height="566" rx="14" fill="#fff" stroke="#3061aa" stroke-width="1.4"/>
+<text x="401" y="48" text-anchor="start" font-size="19" font-weight="600" fill="#143e77">Windows   /   Gowin EDA</text>
+<rect x="844" y="17" width="338" height="566" rx="14" fill="#fff" stroke="#168574" stroke-width="1.4"/>
+<text x="862" y="48" text-anchor="start" font-size="19" font-weight="600" fill="#095e54">产物与下载</text>
+<rect x="40" y="79" width="294" height="78" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="187" y="114" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">SystemVerilog</text>
+<text x="187" y="141" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">Ibex、总线、存储、外设</text>
+<rect x="40" y="184" width="294" height="77" rx="10" fill="#f2edff" stroke="#805cc2" stroke-width="1.6"/>
+<text x="187" y="218.5" text-anchor="middle" font-size="22" font-weight="650" fill="#533591">boot.hex</text>
+<text x="187" y="245.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">WSL  ·  RISC-V GCC</text>
+<rect x="40" y="315" width="294" height="78" rx="10" fill="#fff2dc" stroke="#c5811c" stroke-width="1.6"/>
+<text x="187" y="350" text-anchor="middle" font-size="22" font-weight="650" fill="#884910">合并后的 .cst</text>
+<text x="187" y="377" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">21 个引脚  ·  含 U2</text>
+<rect x="40" y="442" width="294" height="78" rx="10" fill="#fff2dc" stroke="#c5811c" stroke-width="1.6"/>
+<text x="187" y="477" text-anchor="middle" font-size="22" font-weight="650" fill="#884910">tangnano20k.sdc</text>
+<text x="187" y="504" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">27 MHz  ·  37.037 ns</text>
+<rect x="418" y="77" width="364" height="81" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="600" y="113.5" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">GowinSynthesis</text>
+<text x="600" y="140.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">解析、优化与器件映射</text>
+<rect x="418" y="196" width="364" height="65" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="600" y="235.5" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">综合网表  ·  .vg</text>
+<rect x="418" y="301" width="364" height="76" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="600" y="335" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">Place &amp; Route</text>
+<text x="600" y="362" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">布局、布线及物理实现</text>
+<rect x="418" y="416" width="364" height="61" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="600" y="453.5" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">静态时序分析  ·  STA</text>
+<rect x="418" y="514" width="364" height="51" rx="10" fill="#15324d" stroke="#15324d" stroke-width="1.6"/>
+<text x="600" y="546.5" text-anchor="middle" font-size="21" font-weight="650" fill="#ffffff">生成 FPGA 配置位流</text>
+<path d="M334 118 H418" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<path d="M334 222 H374 V142 H418" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#av)"/>
+<path d="M334 354 H418" fill="none" stroke="#c5811c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ao)"/>
+<path d="M334 481 H375 V446 H418" fill="none" stroke="#c5811c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ao)"/>
+<path d="M600 158 V196" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<path d="M600 261 V301" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<path d="M600 377 V416" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<path d="M600 477 V514" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<rect x="867" y="78" width="292" height="79" rx="10" fill="#f1f5f9" stroke="#879eb3" stroke-width="1.6"/>
+<text x="1013" y="113.5" text-anchor="middle" font-size="20" font-weight="650" fill="#243e57">GowinSynthesis 报告</text>
+<text x="1013" y="140.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">资源与综合日志</text>
+<rect x="867" y="196" width="292" height="63" rx="10" fill="#f1f5f9" stroke="#879eb3" stroke-width="1.6"/>
+<text x="1013" y="234.5" text-anchor="middle" font-size="20" font-weight="650" fill="#243e57">布局布线与引脚报告</text>
+<rect x="867" y="301" width="292" height="76" rx="10" fill="#f1f5f9" stroke="#879eb3" stroke-width="1.6"/>
+<text x="1013" y="335" text-anchor="middle" font-size="20" font-weight="650" fill="#243e57">时序报告  ·  .tr.html</text>
+<text x="1013" y="362" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">Setup / Hold</text>
+<rect x="867" y="417" width="292" height="60" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="1013" y="454" text-anchor="middle" font-size="21" font-weight="650" fill="#095e54">Gowin Programmer</text>
+<rect x="867" y="514" width="292" height="51" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="1013" y="546.5" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">.fs  与  .bin</text>
+<path d="M782 118 H867" fill="none" stroke="#879eb3" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#an)"/>
+<path d="M782 338 H823 V227 H867" fill="none" stroke="#879eb3" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#an)"/>
+<path d="M782 446 H838 V340 H867" fill="none" stroke="#879eb3" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#an)"/>
+<path d="M782 540 H867" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<path d="M1013 514 V477" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<text x="1060" y="501" text-anchor="middle" font-size="17" font-weight="600" fill="#095e54">用 .fs</text>
+</g></svg>

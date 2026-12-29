@@ -20,20 +20,20 @@ mkdir -p work
 
 # The firmware and the RTL must agree on every base address. This needs no simulator.
 map_bad=""
-for name in ROM SRAM UART SPI GPIO TIMER SYSCTRL; do
+for name in ROM SRAM SDRAM UART SPI GPIO TIMER SYSCTRL; do
     pkg=$(grep -E "localparam logic \[31:0\] ${name}_BASE " rtl/soc_pkg.sv |
           sed -E "s/.*32'h([0-9A-Fa-f_]+).*/\1/" | tr -d '_' | tr 'a-f' 'A-F')
-    hdr=$(grep -E "^#define ${name}_BASE " sw/soc_map.h | awk '{print $3}' |
+    hdr=$(grep -E "^#define ${name}_BASE " sdk/include/soc_map.h | awk '{print $3}' |
           sed 's/^0x//' | tr 'a-f' 'A-F')
     if [ -z "$pkg" ] || [ "$pkg" != "$hdr" ]; then
-        map_bad="$map_bad ${name}(rtl=${pkg:-none},sw=${hdr:-none})"
+        map_bad="$map_bad ${name}(rtl=${pkg:-none},sdk=${hdr:-none})"
     fi
 done
 if [ -z "$map_bad" ]; then
-    printf 'PASS  %-24s %s\n' "memory map rtl == sw" "7 base addresses match"
+    printf 'PASS  %-24s %s\n' "memory map rtl == sdk" "8 base addresses match"
     passed=$((passed + 1))
 else
-    printf 'FAIL  %-24s%s\n' "memory map rtl == sw" "$map_bad"
+    printf 'FAIL  %-24s%s\n' "memory map rtl == sdk" "$map_bad"
     failed=$((failed + 1))
 fi
 
@@ -127,16 +127,23 @@ if command -v verilator > /dev/null && command -v riscv64-unknown-elf-gcc > /dev
         failed=$((failed + 2))
     fi
 
-    # The checked-in image must match the source, or the bitstream runs old firmware.
-    make -C sw firmware_check.hex NAME=firmware_check > /dev/null 2>&1
-    if cmp -s sw/firmware_check.hex sw/firmware.hex; then
-        printf 'PASS  %-24s matches the firmware source\n' "sw/firmware.hex"
+    # Build the default FPGA image as well as the simulation variants.
+    log=work/firmware.log
+    if make -B -C sdk firmware > "$log" 2>&1 &&
+        python3 -c '
+from pathlib import Path
+image = Path("sdk/out/firmware.bin").read_bytes()
+words = Path("sdk/out/firmware.hex").read_text().splitlines()
+expected = [image[i:i+4][::-1].hex() for i in range(0, len(image), 4)]
+if not image or len(image) % 4 or words != expected:
+    raise SystemExit("Invalid ROM image or word order")
+' >> "$log" 2>&1; then
+        printf 'PASS  %-24s matches the firmware binary\n' "sdk/out/firmware.hex"
         passed=$((passed + 1))
     else
-        printf 'FAIL  %-24s out of date, run: make -C sw\n' "sw/firmware.hex"
+        printf 'FAIL  %-24s see %s\n' "sdk/out/firmware.hex" "$log"
         failed=$((failed + 1))
     fi
-    make -C sw clean NAME=firmware_check > /dev/null 2>&1
 else
     echo "SKIP  Ibex tests               verilator or riscv64-unknown-elf-gcc not found"
     skipped=$((skipped + 3))

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MobileNetV2 · 算子与指令检查</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f8;color:#172d44;font:15px/1.54 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1460px;margin:auto;padding:28px 3%}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3.3vw,37px);margin:.1em 0}h2{font-size:18px}h3{font-size:15px}a{color:#116353}header, .row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}small,.muted{font-size:13px;color:#546883}.tag{font-weight:700;font-size:13px;letter-spacing:.12em;color:#057366}
+nav{margin:21px 0;display:flex;flex-wrap:wrap;gap:15px;align-items:flex-end}
+label{display:grid;gap:5px;color:#38536c;font-size:13px}select,input,button{font:inherit;font-size:14px;color:#183750;padding:9px 13px;border:1px solid #b9cbda;background:#fff;border-radius:6px;min-height:40px;max-width:100%}button{cursor:pointer}button:hover,button:focus{border-color:#147462}#download{background:#183650;color:white}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 14px}
+#cards button{padding:15px 18px;text-align:left;border-radius:10px;line-height:1.6}
+#cards [aria-pressed=true]{background:#17364f;color:white;border-color:#17364f}
+#cards button b{display:block;font-size:clamp(19px,2vw,27px);margin:5px 0}
+#cards button strong{float:right}#cards span{display:inline-block;font-size:13px;opacity:.84}
+.content{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(340px,1fr);gap:14px;margin-top:20px}
+section,aside{background:#fff;border:1px solid #d9e3ec;border-radius:11px;overflow:hidden;min-width:0}
+section>.row,aside{padding:17px}aside h2{font-family:Consolas,monospace;overflow-wrap:anywhere}aside p{padding:9px 0}aside h3{margin:14px 0 6px}
+.scroll{overflow:auto;max-height:645px;scrollbar-width:thin}
+table{border-spacing:0;width:100%;white-space:nowrap;font-size:13px}th,td{text-align:right;padding:9px 10px;border-bottom:1px solid #e7edf3}th{font-weight:600;background:#e9f0f5;color:#3c556a;position:sticky;top:0;z-index:1}th:nth-child(2),td:nth-child(2),th:nth-child(3),td:nth-child(3){text-align:left}
+tbody tr{cursor:pointer}tbody tr:hover{background:#eff5f9}tr[data-hit=true]{background:#d9f2ea;box-shadow:inset 4px 0 #16836e}td:nth-child(2),code{font-family:Consolas,monospace}
+td:nth-child(3){color:#125870;font-weight:600}.bar{display:block;background:#4487ad;height:3px;margin:3px 0 0 auto;border-radius:2px}
+.tensor{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#e9f1fa;padding:9px 10px;border-radius:5px;margin-bottom:6px;font-size:13px}
+.tensor.out{background:#ddf5ec}.tensor.skip{background:#fff2d7}code{font-size:13px}
+#words{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+#words div{display:flex;justify-content:space-between;gap:6px;align-items:center;border-bottom:1px solid #e5edf4;padding:6px 0;font-size:12px}
+#words code{color:#075f57;font-weight:600}footer{font-size:13px;line-height:1.7;color:#4a6175;margin:15px 0}#prev,#next{padding:3px 10px;min-height:31px}
+@media(max-width:1000px){.content{grid-template-columns:1fr}.scroll{max-height:370px}}
+@media(max-width:650px){#cards{grid-template-columns:1fr;gap:6px}#cards button{padding:10px 14px}#cards button b{display:inline-block;margin:0 10px;font-size:16px}#cards span{display:block}main{padding:18px 12px}nav{gap:8px;margin:12px 0}#words{grid-template-columns:1fr}aside{padding:12px}td,th{padding:7px}}
+</style>
+<main>
+<header><div><div class="tag">TANG NANO 20K　 /　 INT8　 /　 ABI v1</div>
+<h1>MobileNetV2 算子与指令检查</h1><p class="muted">5 种形状 · 3 种调度策略 · 可查看每条指令的输入、输出和 16 个字段</p></div>
+<a href="../../../docs/npu_design_zh.md">当前设计说明 ↗</a></header>
+<nav>
+<label>输入尺寸 / α / 类别<select id="model"></select></label>
+<label>读写合计带宽（MB/s）<select id="bw"><option value="17.8">17.8　独占仿真</option><option value="9">9.0　争用情景</option><option value="54">54.0　假想升级</option></select></label>
+<label>计算效率 <span><input id="eff" type="range" min="30" max="100" step="5" value="65" style="vertical-align:middle;padding:0"><output id="pct">65%</output></span></label>
+<button id="download">导出本方案 .cmd</button>
+</nav>
+<div id="cards"></div>
+<p class="muted">点击方案查看下方指令。时间范围从层内充分重叠到完全串行，包含取指。预测仅覆盖推理，所有指令使用合成量化参数。</p>
+<div class="content">
+<section><div class="row"><h2 id="status">执行顺序</h2><label>筛选算子<select id="filter" aria-label="筛选算子"></select></label></div>
+<div class="scroll"><table><thead><tr><th>序号</th><th>层名</th><th>算子与后处理</th><th>MMAC</th><th>流量 B</th><th>重叠 ms</th></tr></thead><tbody id="grid"></tbody></table></div>
+</section>
+<aside><div class="row"><h2 id="title"></h2><div><button id="prev" aria-label="上一条">←</button> <button id="next" aria-label="下一条">→</button></div></div>
+<div id="detail"></div>
+<h3>描述符 · 16 × 32 bit</h3><div id="words"></div>
+</aside></div>
+<footer>此历史估算采用 27 MHz、4×4 INT8 乘加阵列。页面时间是架构估算，未计首次装载、图像输入或软件调度。流量列只计数据，方案总量含每条 64 B 指令。导出的二进制文件不含模型权重。现有位流的实际能力和时钟见<a href="../../../docs/npu_verification_zh.md">当前验证指南</a>。</footer>
+</main>
+<script>
+const plans=__PROGRAMS__;
+const $=id=>document.getElementById(id), names=['全部','CONV3','PW','DW','ADD','RELU6','GAP','FC'];
+const titles=['全显式','融合 ReLU6','融合 ReLU6 与残差'];
+const fields=['指令','输入','右支','输出','权重','量化表','输入 HW','通道','输出 HW','填充','零点','截断','倍率 X','右移 X','倍率 R','右移 R'];
+const models=[...new Set(plans.map(p=>p.model))];
+function option(v,t){return '<option value="'+v+'">'+t+'</option>'}
+$('model').innerHTML=models.map(m=>option(m,m.replace('_a',' / ').replace('_c',' / '))).join('');
+$('model').value=models[4];$('filter').innerHTML=names.map(n=>option(n,n)).join('');
+let mode=2, selected=8, rows=[], indices=[];
+const hex=x=>x.toString(16).toUpperCase().padStart(8,'0');
+const fmt=x=>x.toLocaleString('en-US');
+const timing=r=>{
+ const b=+$('bw').value,c=r[11]/(27000*($('eff').value/100)),t=r[10]/(1000*b),f=64/(1000*b)+1/27000;
+ return [Math.max(c,t)+f,c+t+f]
+};
+function refresh(reset=false) {
+ const set=plans.filter(p=>p.model===$('model').value);
+ $('pct').textContent=$('eff').value+'%';
+ $('cards').innerHTML=set.map((p,i)=>{
+   const [a,b]=p.rows.reduce((s,r)=>timing(r).map((t,j)=>s[j]+t),[0,0]);
+   return '<button data-mode="'+i+'" aria-pressed="'+(i===mode)+'"><strong>'+p.commands+' 条</strong>'+titles[i]+'<b>'+a.toFixed(2)+' – '+b.toFixed(2)+' ms</b><span>'+fmt(p.total_B)+' B / 帧　·　指令 '+fmt(p.list_B)+' B</span></button>';
+ }).join('');
+ rows=set[mode].rows;
+ indices=rows.map((r,i)=>i).filter(i=>$('filter').value==='全部'||[rows[i][1],rows[i][2]].includes($('filter').value));
+ if(reset||!indices.includes(selected))selected=indices[0];
+ $('status').textContent='执行顺序　'+indices.length+' / '+rows.length;
+ const max=Math.max(...rows.map(r=>r[10]));
+ $('grid').innerHTML=indices.map(i=>{
+   const r=rows[i];
+   return '<tr tabindex="0" data-index="'+i+'"><td>'+i+'</td><td>'+r[0]+'</td><td>'+r[1]+(r[2]==='none'?'':' + '+r[2])+'</td><td>'+(r[9]/1e6).toFixed(3)+'</td><td>'+fmt(r[10])+'<span class="bar" style="width:'+r[10]*100/max+'%"></span></td><td>'+timing(r)[0].toFixed(3)+'</td></tr>';
+ }).join('');
+ show(false);
+}
+function show(scroll){
+ const r=rows[selected],d=r[12];
+ for(const tr of $('grid').rows){tr.dataset.hit=+tr.dataset.index===selected;if(scroll&&tr.dataset.hit==='true')tr.scrollIntoView({block:'nearest'})}
+ const i=indices.indexOf(selected);$('prev').disabled=i<=0;$('next').disabled=i===indices.length-1;
+ $('title').textContent='#'+selected+'  '+r[0];
+ function tensor(cls,role,id,shape,address) {
+  return '<div class="tensor '+cls+'"><b>'+role+' T'+id+'</b><span>'+shape.replaceAll('x','×')+'</span><code>0x'+hex(address)+'</code></div>';
+ }
+ const order={hold_W:'固定权重块',hold_A:'固定激活块',stream:'顺序处理','-':'逐元素'};
+ $('detail').innerHTML='<p>'+r[1]+(r[2]==='none'?'':' + '+r[2])+'　·　'+order[r[8]]+'</p>'+
+ tensor('','输入',r[3],r[6],d[1])+(r[4]===null?'':tensor('skip','残差',r[4],r[7],d[2]))+tensor('out','输出',r[5],r[7],d[3])+
+ '<p class="muted">'+fmt(r[11])+' 计算拍　/　'+fmt(r[10])+' B 数据<br>描述符位于 0x'+hex(0x30750000+64*selected)+'</p>';
+ $('words').innerHTML=d.map((v,i)=>'<div><span>'+String(i).padStart(2,'0')+' '+fields[i]+'</span><code>'+hex(v)+'</code></div>').join('');
+}
+$('cards').onclick=e=>{const el=e.target.closest('button');if(el){mode=+el.dataset.mode;refresh(true);$('grid').closest('.scroll').scrollTop=0}};
+$('grid').onclick=e=>{const tr=e.target.closest('tr');if(tr){selected=+tr.dataset.index;show(false)}};
+$('grid').onkeydown=e=>{if(e.key==='Enter')e.target.click()};
+$('prev').onclick=()=>{selected=indices[indices.indexOf(selected)-1];show(true)};
+$('next').onclick=()=>{selected=indices[indices.indexOf(selected)+1];show(true)};
+$('filter').onchange=$('model').onchange=()=>{refresh(true);$('grid').closest('.scroll').scrollTop=0};
+$('bw').onchange=$('eff').oninput=()=>refresh();
+$('download').onclick=()=>{
+ const bytes=new DataView(new ArrayBuffer(rows.length*64));
+ rows.forEach((r,i)=>r[12].forEach((w,j)=>bytes.setUint32(i*64+j*4,w,true)));
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([bytes]));
+ link.download=$('model').value+'_'+['explicit','clip','fused'][mode]+'.cmd';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+};
+refresh();
+</script></html>

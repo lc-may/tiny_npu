@@ -1,0 +1,80 @@
+TN v1 96x96 a0.35 synthetic INT8
+IDENTITY PASS 4x8
+QPARAM PASS 4x8
+PW cycles=331808 fetch=96 exec=331711 rd_words=5088 wr_words=27648 npu_hz=54000000 cpu_ticks=166117
+PW PASS bytes=110592 lo=57670 hi=17488 cpu_check_cycles=52916765
+NODES PASS count=54
+NODES PASS count=99
+FUSED54 cycles=2706399 fetch=5242 exec=2701103 rd_words=293518 wr_words=131777 npu_hz=54000000 cpu_ticks=1353397
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+EXPLICIT99 cycles=4207074 fetch=9631 exec=4197344 rd_words=417754 wr_words=256013 npu_hz=54000000 cpu_ticks=2103757
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+TN v1 224x224 a1.00 synthetic INT8
+MB224 index=0 op=1 cycles=2579744 fetch=96 exec=2579647 rd_words=401720 wr_words=100352 npu_hz=54000000 cpu_ticks=1290077
+MB224 index=1 op=3 cycles=1480484 fetch=96 exec=1480387 rd_words=100520 wr_words=100352 npu_hz=54000000 cpu_ticks=740437
+MB224 index=2 op=2 cycles=981361 fetch=96 exec=981264 rd_words=104752 wr_words=50176 npu_hz=54000000 cpu_ticks=490877
+MB224 index=3 op=2 cycles=3874435 fetch=96 exec=3874338 rd_words=58912 wr_words=301056 npu_hz=54000000 cpu_ticks=1937437
+MB224 index=4 op=3 cycles=1688436 fetch=96 exec=1688339 rd_words=301560 wr_words=75264 npu_hz=54000000 cpu_ticks=844437
+MB224 index=5 op=2 cycles=614922 fetch=96 exec=614825 rd_words=87576 wr_words=18816 npu_hz=54000000 cpu_ticks=307677
+MB224 index=6 op=2 cycles=1568132 fetch=96 exec=1568035 rd_words=25296 wr_words=112896 npu_hz=54000000 cpu_ticks=784277
+MB224 index=7 op=3 cycles=1731435 fetch=96 exec=1731338 rd_words=113652 wr_words=112896 npu_hz=54000000 cpu_ticks=865917
+MB224 index=8 op=2 cycles=1296101 fetch=96 exec=1296004 rd_words=157920 wr_words=18816 npu_hz=54000000 cpu_ticks=648277
+MB224 index=9 op=2 cycles=1568201 fetch=101 exec=1568099 rd_words=25296 wr_words=112896 npu_hz=54000000 cpu_ticks=784317
+MB224 index=10 op=3 cycles=663912 fetch=96 exec=663815 rd_words=113652 wr_words=28224 npu_hz=54000000 cpu_ticks=332157
+MB224 index=11 op=2 cycles=260184 fetch=96 exec=260087 rd_words=36960 wr_words=6272 npu_hz=54000000 cpu_ticks=130317
+MB224 index=12 op=2 cycles=563792 fetch=96 exec=563695 rd_words=10496 wr_words=37632 npu_hz=54000000 cpu_ticks=282117
+MB224 index=13 op=3 cycles=591439 fetch=96 exec=591342 rd_words=38640 wr_words=37632 npu_hz=54000000 cpu_ticks=295917
+MB224 index=14 op=2 cycles=483732 fetch=96 exec=483635 rd_words=60224 wr_words=6272 npu_hz=54000000 cpu_ticks=242077
+MB224 index=15 op=2 cycles=563855 fetch=96 exec=563758 rd_words=10496 wr_words=37632 npu_hz=54000000 cpu_ticks=282117
+MB224 index=16 op=3 cycles=591434 fetch=96 exec=591337 rd_words=38640 wr_words=37632 npu_hz=54000000 cpu_ticks=295917
+MB224 index=17 op=2 cycles=483543 fetch=96 exec=483446 rd_words=60224 wr_words=6272 npu_hz=54000000 cpu_ticks=241997
+MB224 index=18 op=2 cycles=563514 fetch=96 exec=563417 rd_words=10496 wr_words=37632 npu_hz=54000000 cpu_ticks=281957
+MB224 index=19 op=3 cycles=246300 fetch=100 exec=246199 rd_words=38640 wr_words=9408 npu_hz=54000000 cpu_ticks=123357
+MB224 index=20 op=2 cycles=149607 fetch=96 exec=149510 rd_words=19200 wr_words=3136 npu_hz=54000000 cpu_ticks=74997
+MB224 index=21 op=2 cycles=367221 fetch=101 exec=367119 rd_words=10432 wr_words=18816 npu_hz=54000000 cpu_ticks=183837
+MB224 index=22 op=3 cycles=341323 fetch=100 exec=341222 rd_words=20832 wr_words=18816 npu_hz=54000000 cpu_ticks=170877
+MB224 index=23 op=2 cycles=367667 fetch=96 exec=367570 rd_words=53632 wr_words=3136 npu_hz=54000000 cpu_ticks=184037
+MB224 index=24 op=2 cycles=367112 fetch=96 exec=367015 rd_words=10432 wr_words=18816 npu_hz=54000000 cpu_ticks=183757
+MB224 index=25 op=3 cycles=341387 fetch=100 exec=341286 rd_words=20832 wr_words=18816 npu_hz=54000000 cpu_ticks=170917
+MB224 index=26 op=2 cycles=367653 fetch=96 exec=367556 rd_words=53632 wr_words=3136 npu_hz=54000000 cpu_ticks=184037
+MB224 index=27 op=2 cycles=367291 fetch=96 exec=367194 rd_words=10432 wr_words=18816 npu_hz=54000000 cpu_ticks=183837
+MB224 index=28 op=3 cycles=341344 fetch=100 exec=341243 rd_words=20832 wr_words=18816 npu_hz=54000000 cpu_ticks=170877
+MB224 index=29 op=2 cycles=367730 fetch=96 exec=367633 rd_words=53632 wr_words=3136 npu_hz=54000000 cpu_ticks=184077
+MB224 index=30 op=2 cycles=367495 fetch=96 exec=367398 rd_words=10432 wr_words=18816 npu_hz=54000000 cpu_ticks=183957
+MB224 index=31 op=3 cycles=341382 fetch=100 exec=341281 rd_words=20832 wr_words=18816 npu_hz=54000000 cpu_ticks=170917
+MB224 index=32 op=2 cycles=417851 fetch=96 exec=417754 rd_words=66336 wr_words=4704 npu_hz=54000000 cpu_ticks=209117
+MB224 index=33 op=2 cycles=707483 fetch=96 exec=707386 rd_words=35808 wr_words=28224 npu_hz=54000000 cpu_ticks=353957
+MB224 index=34 op=3 cycles=532585 fetch=96 exec=532488 rd_words=31248 wr_words=28224 npu_hz=54000000 cpu_ticks=266517
+MB224 index=35 op=2 cycles=773813 fetch=96 exec=773716 rd_words=131712 wr_words=4704 npu_hz=54000000 cpu_ticks=387117
+MB224 index=36 op=2 cycles=711903 fetch=96 exec=711806 rd_words=35808 wr_words=28224 npu_hz=54000000 cpu_ticks=356157
+MB224 index=37 op=3 cycles=532613 fetch=96 exec=532516 rd_words=31248 wr_words=28224 npu_hz=54000000 cpu_ticks=266517
+MB224 index=38 op=2 cycles=774682 fetch=100 exec=774581 rd_words=131712 wr_words=4704 npu_hz=54000000 cpu_ticks=387557
+MB224 index=39 op=2 cycles=710396 fetch=96 exec=710299 rd_words=35808 wr_words=28224 npu_hz=54000000 cpu_ticks=355397
+MB224 index=40 op=3 cycles=236230 fetch=96 exec=236133 rd_words=31248 wr_words=7056 npu_hz=54000000 cpu_ticks=118317
+MB224 index=41 op=2 cycles=287077 fetch=96 exec=286980 rd_words=54096 wr_words=1960 npu_hz=54000000 cpu_ticks=143757
+MB224 index=42 op=2 cycles=467220 fetch=100 exec=467119 rd_words=43240 wr_words=11760 npu_hz=54000000 cpu_ticks=233837
+MB224 index=43 op=3 cycles=249819 fetch=96 exec=249722 rd_words=16800 wr_words=11760 npu_hz=54000000 cpu_ticks=125117
+MB224 index=44 op=2 cycles=677563 fetch=96 exec=677466 rd_words=169240 wr_words=1960 npu_hz=54000000 cpu_ticks=338997
+MB224 index=45 op=2 cycles=467959 fetch=100 exec=467858 rd_words=43240 wr_words=11760 npu_hz=54000000 cpu_ticks=234197
+MB224 index=46 op=3 cycles=249736 fetch=96 exec=249639 rd_words=16800 wr_words=11760 npu_hz=54000000 cpu_ticks=125077
+MB224 index=47 op=2 cycles=676847 fetch=96 exec=676750 rd_words=169240 wr_words=1960 npu_hz=54000000 cpu_ticks=338637
+MB224 index=48 op=2 cycles=467212 fetch=96 exec=467115 rd_words=43240 wr_words=11760 npu_hz=54000000 cpu_ticks=233797
+MB224 index=49 op=3 cycles=249740 fetch=96 exec=249643 rd_words=16800 wr_words=11760 npu_hz=54000000 cpu_ticks=125077
+MB224 index=50 op=2 cycles=1235742 fetch=96 exec=1235645 rd_words=322800 wr_words=3920 npu_hz=54000000 cpu_ticks=618077
+MB224 index=51 op=2 cycles=1300637 fetch=96 exec=1300540 rd_words=216400 wr_words=15680 npu_hz=54000000 cpu_ticks=650517
+MB224 index=52 op=6 cycles=142315 fetch=100 exec=142214 rd_words=15680 wr_words=320 npu_hz=54000000 cpu_ticks=71357
+MB224 index=53 op=7 cycles=861828 fetch=96 exec=861731 rd_words=323320 wr_words=250 npu_hz=54000000 cpu_ticks=431117
+NODES PASS count=54
+FULL54 cycles=39214821 fetch=5247 exec=39209520 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=19607637
+LOGITS PASS count=1000
+FULL54 cycles=39214838 fetch=5251 exec=39209533 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=19607637
+LOGITS PASS count=1000
+FULL54 cycles=39215251 fetch=5251 exec=39209946 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=19607837
+LOGITS PASS count=1000
+NPU PASS
+FreeRTOS V11.3.3 sram+npu
+Ztick
+tick
+224x224 NPU 726.200 ms, submit through wait 726.209 ms
+224x224 NPU 726.201 ms, submit through wait 726.209 ms
+224x224 NPU 726.208 ms, submit through wait 726.216 ms

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="676" viewBox="0 0 1200 676" role="img" aria-label="从 Ibex 的指令和数据端口到 AHB-Lite 及 APB4 从设备">
+<title>从 Ibex 的指令和数据端口到 AHB-Lite 及 APB4 从设备</title>
+<defs><marker id="ab" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#3061aa"/></marker><marker id="at" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#168574"/></marker><marker id="ao" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#c5811c"/></marker><marker id="an" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#879eb3"/></marker><marker id="av" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#805cc2"/></marker><marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#bc5653"/></marker><marker id="ad" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#15324d"/></marker></defs>
+<rect width="1200" height="676" rx="13" fill="#f9fbfd"/>
+<g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="20" y="16" width="1160" height="642" rx="14" fill="#fff" stroke="#879eb3" stroke-width="1.4"/>
+<text x="38" y="47" text-anchor="start" font-size="19" font-weight="600" fill="#243e57">fpga_top  /  u_soc     ·     27 MHz 单时钟域</text>
+<rect x="346" y="68" width="518" height="71" rx="10" fill="#15324d" stroke="#15324d" stroke-width="1.6"/>
+<text x="605" y="99.5" text-anchor="middle" font-size="22" font-weight="650" fill="#ffffff">Ibex   ·   RV32IMC</text>
+<text x="605" y="126.5" text-anchor="middle" font-size="18" font-weight="500" fill="#c8e4f8">u_cpu.u_ibex   /   Hart 0</text>
+<rect x="346" y="196" width="518" height="69" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="605" y="226.5" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">OBI → AHB-Lite</text>
+<text x="605" y="253.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">u_adapter    ·    数据优先，等待时锁定端口</text>
+<path d="M456 139 V196" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<path d="M754 139 V196" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<text x="512" y="174" text-anchor="middle" font-size="18" font-weight="600" fill="#143e77">取指 I</text>
+<text x="697" y="174" text-anchor="middle" font-size="18" font-weight="600" fill="#143e77">数据 D</text>
+<rect x="66" y="310" width="1068" height="53" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="600" y="343.5" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">32 位 AHB-Lite    /    u_ahb_interconnect</text>
+<path d="M605 265 V310" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<rect x="66" y="407" width="327" height="72" rx="10" fill="#f1f5f9" stroke="#879eb3" stroke-width="1.6"/>
+<text x="229.5" y="439" text-anchor="middle" font-size="22" font-weight="650" fill="#243e57">S0   ·   地址选择</text>
+<text x="229.5" y="466" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">HADDR[28]   /   xip_q</text>
+<rect x="419" y="407" width="215" height="72" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="526.5" y="439" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">S1   ·   SRAM</text>
+<text x="526.5" y="466" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">u_sram   ·   32 KiB</text>
+<rect x="662" y="407" width="472" height="72" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="898" y="439" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">S2   ·   AHB → APB4</text>
+<text x="898" y="466" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">u_bridge    /    PADDR、PSEL、PSTRB</text>
+<path d="M230 363 V407" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<path d="M526 363 V407" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<path d="M898 363 V407" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)" marker-start="url(#ab)"/>
+<path d="M230 479 V508 H140 V540" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<path d="M230 508 H317 V540" fill="none" stroke="#c5811c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ao)"/>
+<rect x="50" y="540" width="180" height="75" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="140" y="573.5" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">Boot ROM</text>
+<text x="140" y="600.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">u_rom   ·   32 KiB</text>
+<rect x="247" y="540" width="150" height="75" rx="10" fill="#fff2dc" stroke="#c5811c" stroke-width="1.6"/>
+<text x="322" y="573.5" text-anchor="middle" font-size="22" font-weight="650" fill="#884910">XIP</text>
+<text x="322" y="600.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">u_xip → U2</text>
+<path d="M898 479 V509 H511" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M898 509 H1066" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M511 509 V540" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<rect x="433" y="540" width="156" height="75" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="511" y="573.5" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">UART</text>
+<text x="511" y="600.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">u_uart</text>
+<path d="M696 509 V540" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<rect x="618" y="540" width="156" height="75" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="696" y="573.5" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">SPI</text>
+<text x="696" y="600.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">u_spi</text>
+<path d="M881 509 V540" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<rect x="803" y="540" width="156" height="75" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="881" y="573.5" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">GPIO</text>
+<text x="881" y="600.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">u_gpio</text>
+<path d="M1066 509 V540" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<rect x="988" y="540" width="156" height="75" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="1066" y="573.5" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">Timer</text>
+<text x="1066" y="600.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">u_timer</text>
+<path d="M511 615 V636 H35 V105 H346" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#av)"/>
+<path d="M1144 578 H1165 V105 H864" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#av)"/>
+<text x="193" y="91" text-anchor="middle" font-size="18" font-weight="600" fill="#533591">UART · Fast IRQ 0</text>
+<text x="1013" y="91" text-anchor="middle" font-size="18" font-weight="600" fill="#533591">MTIME · IRQ 7</text>
+<text x="193" y="202" text-anchor="middle" font-size="18" font-weight="600" fill="#243e57">两路请求共用一个主端口</text>
+<text x="193" y="231" text-anchor="middle" font-size="18" font-weight="600" fill="#243e57">读数据和响应沿原路返回</text>
+<text x="1010" y="202" text-anchor="middle" font-size="18" font-weight="600" fill="#243e57">未命中地址由默认从设备</text>
+<text x="1010" y="231" text-anchor="middle" font-size="18" font-weight="600" fill="#243e57">返回两周期 ERROR</text>
+</g></svg>

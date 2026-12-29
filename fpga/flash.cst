@@ -1,0 +1,13 @@
+// Tang Nano 20K, U2 configuration Flash, boards 3921/3922 and 3923.
+IO_LOC "flash_clk" 59;
+IO_PORT "flash_clk" IO_TYPE=LVCMOS33 DRIVE=8 PULL_MODE=DOWN;
+IO_LOC "flash_cs_n" 60;
+IO_PORT "flash_cs_n" IO_TYPE=LVCMOS33 DRIVE=8 PULL_MODE=UP;
+IO_LOC "flash_mosi" 61;
+IO_PORT "flash_mosi" IO_TYPE=LVCMOS33 DRIVE=8 PULL_MODE=NONE;
+IO_LOC "flash_miso" 62;
+IO_PORT "flash_miso" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "flash_wp_n" 57;
+IO_PORT "flash_wp_n" IO_TYPE=LVCMOS33 DRIVE=8 PULL_MODE=UP;
+IO_LOC "flash_hold_n" 63;
+IO_PORT "flash_hold_n" IO_TYPE=LVCMOS33 DRIVE=8 PULL_MODE=UP;

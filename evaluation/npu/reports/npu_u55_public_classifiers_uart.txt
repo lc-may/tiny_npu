@@ -1,0 +1,130 @@
+COM27 SRAM p2_full_pipe BOOT=True
+fs_sha256=C44D18AC89E721F7A7C1451638A57A3E0D8A71D558BB60393192A5BCDD7807CC repeat=2
+firmware_sha256=fe2a5766e1e14f29a3f24e7ed1848aa5c483ffe825d7144c3ca08e9defb84394
+YOLO1 baud=500000 device=GW2AR-18C
+W vww__FudanPed00001.cmd.params addr=0x30000000 bytes=242528 crc=39F257F5 PASS
+W vww__FudanPed00001.cmd.rgbx addr=0x30390000 bytes=36864 crc=DF8D4313 PASS
+W vww__FudanPed00001.cmd addr=0x30750000 bytes=1920 crc=7159852E PASS
+vww__FudanPed00001-npu rc=0 status=2 index=29 cycles=1390794 fetch=3878 exec=1386886 reads=137451 writes=57954 hz=54000000 cpu_ticks=695610
+head stride=1 bytes=4 crc=D322AB19
+vww__FudanPed00001-npu matched=4 bytes PASS
+W vww__FudanPed00001.cmd.rgbx addr=0x30390000 bytes=36864 crc=DF8D4313 PASS
+W vww__FudanPed00001.cmd addr=0x30750000 bytes=1920 crc=7159852E PASS
+vww__FudanPed00001-npu-r2 rc=0 status=2 index=29 cycles=1390825 fetch=3875 exec=1386920 reads=137451 writes=57954 hz=54000000 cpu_ticks=695651
+head stride=1 bytes=4 crc=D322AB19
+vww__FudanPed00001-npu-r2 matched=4 bytes PASS
+W vww__FudanPed00006.cmd.rgbx addr=0x30390000 bytes=36864 crc=1DFA2979 PASS
+W vww__FudanPed00006.cmd addr=0x30750000 bytes=1920 crc=7159852E PASS
+vww__FudanPed00006-npu rc=0 status=2 index=29 cycles=1390775 fetch=3877 exec=1386868 reads=137451 writes=57954 hz=54000000 cpu_ticks=695610
+head stride=1 bytes=4 crc=662BC016
+vww__FudanPed00006-npu matched=4 bytes PASS
+W vww__FudanPed00006.cmd.rgbx addr=0x30390000 bytes=36864 crc=1DFA2979 PASS
+W vww__FudanPed00006.cmd addr=0x30750000 bytes=1920 crc=7159852E PASS
+vww__FudanPed00006-npu-r2 rc=0 status=2 index=29 cycles=1390796 fetch=3880 exec=1386886 reads=137451 writes=57954 hz=54000000 cpu_ticks=695610
+head stride=1 bytes=4 crc=662BC016
+vww__FudanPed00006-npu-r2 matched=4 bytes PASS
+W vww__PennPed00002.cmd.rgbx addr=0x30390000 bytes=36864 crc=6A1EBE38 PASS
+W vww__PennPed00002.cmd addr=0x30750000 bytes=1920 crc=7159852E PASS
+vww__PennPed00002-npu rc=0 status=2 index=29 cycles=1390791 fetch=3875 exec=1386886 reads=137451 writes=57954 hz=54000000 cpu_ticks=695610
+head stride=1 bytes=4 crc=662BC016
+vww__PennPed00002-npu matched=4 bytes PASS
+W vww__PennPed00002.cmd.rgbx addr=0x30390000 bytes=36864 crc=6A1EBE38 PASS
+W vww__PennPed00002.cmd addr=0x30750000 bytes=1920 crc=7159852E PASS
+vww__PennPed00002-npu-r2 rc=0 status=2 index=29 cycles=1390775 fetch=3877 exec=1386868 reads=137451 writes=57954 hz=54000000 cpu_ticks=695610
+head stride=1 bytes=4 crc=662BC016
+vww__PennPed00002-npu-r2 matched=4 bytes PASS
+W resnet8__FudanPed00001.cmd.params addr=0x30000000 bytes=83696 crc=F13D7760 PASS
+W resnet8__FudanPed00001.cmd.rgbx addr=0x30390000 bytes=4096 crc=EA6C061A PASS
+W resnet8__FudanPed00001.cmd addr=0x30750000 bytes=1088 crc=C7AD430D PASS
+resnet8__FudanPed00001-npu rc=0 status=2 index=16 cycles=1601697 fetch=2197 exec=1599483 reads=203457 writes=30230 hz=54000000 cpu_ticks=801062
+head stride=1 bytes=12 crc=2372C588
+resnet8__FudanPed00001-npu matched=12 bytes PASS
+W resnet8__FudanPed00001.cmd.rgbx addr=0x30390000 bytes=4096 crc=EA6C061A PASS
+W resnet8__FudanPed00001.cmd addr=0x30750000 bytes=1088 crc=C7AD430D PASS
+resnet8__FudanPed00001-npu-r2 rc=0 status=2 index=16 cycles=1601699 fetch=2199 exec=1599483 reads=203457 writes=30230 hz=54000000 cpu_ticks=801062
+head stride=1 bytes=12 crc=2372C588
+resnet8__FudanPed00001-npu-r2 matched=12 bytes PASS
+W resnet8__FudanPed00006.cmd.rgbx addr=0x30390000 bytes=4096 crc=6A1AA9DC PASS
+W resnet8__FudanPed00006.cmd addr=0x30750000 bytes=1088 crc=C7AD430D PASS
+resnet8__FudanPed00006-npu rc=0 status=2 index=16 cycles=1601697 fetch=2197 exec=1599483 reads=203457 writes=30230 hz=54000000 cpu_ticks=801062
+head stride=1 bytes=12 crc=59B480CA
+resnet8__FudanPed00006-npu matched=12 bytes PASS
+W resnet8__FudanPed00006.cmd.rgbx addr=0x30390000 bytes=4096 crc=6A1AA9DC PASS
+W resnet8__FudanPed00006.cmd addr=0x30750000 bytes=1088 crc=C7AD430D PASS
+resnet8__FudanPed00006-npu-r2 rc=0 status=2 index=16 cycles=1601686 fetch=2200 exec=1599469 reads=203457 writes=30230 hz=54000000 cpu_ticks=801062
+head stride=1 bytes=12 crc=59B480CA
+resnet8__FudanPed00006-npu-r2 matched=12 bytes PASS
+W resnet8__PennPed00002.cmd.rgbx addr=0x30390000 bytes=4096 crc=E7878EED PASS
+W resnet8__PennPed00002.cmd addr=0x30750000 bytes=1088 crc=C7AD430D PASS
+resnet8__PennPed00002-npu rc=0 status=2 index=16 cycles=1601683 fetch=2199 exec=1599467 reads=203457 writes=30230 hz=54000000 cpu_ticks=801062
+head stride=1 bytes=12 crc=786661A5
+resnet8__PennPed00002-npu matched=12 bytes PASS
+W resnet8__PennPed00002.cmd.rgbx addr=0x30390000 bytes=4096 crc=E7878EED PASS
+W resnet8__PennPed00002.cmd addr=0x30750000 bytes=1088 crc=C7AD430D PASS
+resnet8__PennPed00002-npu-r2 rc=0 status=2 index=16 cycles=1601705 fetch=2200 exec=1599488 reads=203457 writes=30230 hz=54000000 cpu_ticks=801062
+head stride=1 bytes=12 crc=786661A5
+resnet8__PennPed00002-npu-r2 matched=12 bytes PASS
+W mbv2__FudanPed00001.cmd.params addr=0x30000000 bytes=3692624 crc=C6AB94FE PASS
+W mbv2__FudanPed00001.cmd.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W mbv2__FudanPed00001.cmd addr=0x30750000 bytes=3584 crc=B2844D2F PASS
+mbv2__FudanPed00001-npu rc=0 status=2 index=55 cycles=42927482 fetch=7239 exec=42920187 reads=4085589 writes=1670670 hz=54000000 cpu_ticks=21463955
+head stride=1 bytes=1004 crc=7C06EE1E
+mbv2__FudanPed00001-npu matched=1004 bytes PASS
+W mbv2__FudanPed00001.cmd.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W mbv2__FudanPed00001.cmd addr=0x30750000 bytes=3584 crc=B2844D2F PASS
+mbv2__FudanPed00001-npu-r2 rc=0 status=2 index=55 cycles=42927211 fetch=7233 exec=42919922 reads=4085589 writes=1670670 hz=54000000 cpu_ticks=21463832
+head stride=1 bytes=1004 crc=7C06EE1E
+mbv2__FudanPed00001-npu-r2 matched=1004 bytes PASS
+W mbv2__FudanPed00006.cmd.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W mbv2__FudanPed00006.cmd addr=0x30750000 bytes=3584 crc=B2844D2F PASS
+mbv2__FudanPed00006-npu rc=0 status=2 index=55 cycles=42927210 fetch=7233 exec=42919921 reads=4085589 writes=1670670 hz=54000000 cpu_ticks=21463832
+head stride=1 bytes=1004 crc=82FFE051
+mbv2__FudanPed00006-npu matched=1004 bytes PASS
+W mbv2__FudanPed00006.cmd.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W mbv2__FudanPed00006.cmd addr=0x30750000 bytes=3584 crc=B2844D2F PASS
+mbv2__FudanPed00006-npu-r2 rc=0 status=2 index=55 cycles=42927480 fetch=7237 exec=42920187 reads=4085589 writes=1670670 hz=54000000 cpu_ticks=21463955
+head stride=1 bytes=1004 crc=82FFE051
+mbv2__FudanPed00006-npu-r2 matched=1004 bytes PASS
+W mbv2__PennPed00002.cmd.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W mbv2__PennPed00002.cmd addr=0x30750000 bytes=3584 crc=B2844D2F PASS
+mbv2__PennPed00002-npu rc=0 status=2 index=55 cycles=42927212 fetch=7233 exec=42919923 reads=4085589 writes=1670670 hz=54000000 cpu_ticks=21463832
+head stride=1 bytes=1004 crc=E09715BA
+mbv2__PennPed00002-npu matched=1004 bytes PASS
+W mbv2__PennPed00002.cmd.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W mbv2__PennPed00002.cmd addr=0x30750000 bytes=3584 crc=B2844D2F PASS
+mbv2__PennPed00002-npu-r2 rc=0 status=2 index=55 cycles=42927220 fetch=7236 exec=42919928 reads=4085589 writes=1670670 hz=54000000 cpu_ticks=21463832
+head stride=1 bytes=1004 crc=E09715BA
+mbv2__PennPed00002-npu-r2 matched=1004 bytes PASS
+W lite0__FudanPed00001.cmd.params addr=0x30000000 bytes=3710336 crc=1CB5CB21 PASS
+W lite0__FudanPed00001.cmd.params2 addr=0x30630000 bytes=1163776 crc=A0B3E103 PASS
+W lite0__FudanPed00001.cmd.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W lite0__FudanPed00001.cmd addr=0x30750000 bytes=3904 crc=3CDAE12A PASS
+lite0__FudanPed00001-npu rc=0 status=2 index=60 cycles=49842859 fetch=7859 exec=49834939 reads=5307990 writes=1737772 hz=54000000 cpu_ticks=24921649
+head stride=1 bytes=1000 crc=DB77D9FE
+lite0__FudanPed00001-npu matched=1000 bytes PASS
+W lite0__FudanPed00001.cmd.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W lite0__FudanPed00001.cmd addr=0x30750000 bytes=3904 crc=3CDAE12A PASS
+lite0__FudanPed00001-npu-r2 rc=0 status=2 index=60 cycles=49843127 fetch=7863 exec=49835203 reads=5307990 writes=1737772 hz=54000000 cpu_ticks=24921772
+head stride=1 bytes=1000 crc=DB77D9FE
+lite0__FudanPed00001-npu-r2 matched=1000 bytes PASS
+W lite0__FudanPed00006.cmd.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W lite0__FudanPed00006.cmd addr=0x30750000 bytes=3904 crc=3CDAE12A PASS
+lite0__FudanPed00006-npu rc=0 status=2 index=60 cycles=49842859 fetch=7859 exec=49834939 reads=5307990 writes=1737772 hz=54000000 cpu_ticks=24921649
+head stride=1 bytes=1000 crc=7CDE7971
+lite0__FudanPed00006-npu matched=1000 bytes PASS
+W lite0__FudanPed00006.cmd.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W lite0__FudanPed00006.cmd addr=0x30750000 bytes=3904 crc=3CDAE12A PASS
+lite0__FudanPed00006-npu-r2 rc=0 status=2 index=60 cycles=49843127 fetch=7863 exec=49835203 reads=5307990 writes=1737772 hz=54000000 cpu_ticks=24921772
+head stride=1 bytes=1000 crc=7CDE7971
+lite0__FudanPed00006-npu-r2 matched=1000 bytes PASS
+W lite0__PennPed00002.cmd.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W lite0__PennPed00002.cmd addr=0x30750000 bytes=3904 crc=3CDAE12A PASS
+lite0__PennPed00002-npu rc=0 status=2 index=60 cycles=49842858 fetch=7859 exec=49834938 reads=5307990 writes=1737772 hz=54000000 cpu_ticks=24921649
+head stride=1 bytes=1000 crc=68DF951E
+lite0__PennPed00002-npu matched=1000 bytes PASS
+W lite0__PennPed00002.cmd.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W lite0__PennPed00002.cmd addr=0x30750000 bytes=3904 crc=3CDAE12A PASS
+lite0__PennPed00002-npu-r2 rc=0 status=2 index=60 cycles=49842857 fetch=7859 exec=49834937 reads=5307990 writes=1737772 hz=54000000 cpu_ticks=24921649
+head stride=1 bytes=1000 crc=68DF951E
+lite0__PennPed00002-npu-r2 matched=1000 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

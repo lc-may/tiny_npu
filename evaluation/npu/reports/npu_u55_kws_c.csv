@@ -1,0 +1,6 @@
+sample,model,source,label,source_file,source_commit,source_blob,commands,checked_bytes,original_input_bytes,uploaded_input_bytes,params,litert_top1,c_top1,max_lsb,mae
+tst_000000_Stop_7,kws_ref_model,public_mlperf_tiny_mfcc,7,tst_000000_Stop_7.bin,cf7c2f2634608a7c0ea7458ab7cb3379f2863424,78c0d2457fe9d26d3461efa2283b05273b43bd74,12,72088,490,5000,30096,7,7,0,0.0
+tst_000001_Left_2,kws_ref_model,public_mlperf_tiny_mfcc,2,tst_000001_Left_2.bin,cf7c2f2634608a7c0ea7458ab7cb3379f2863424,10f2c2a1c327755179a874d2432dfe16b5d863c4,12,72088,490,5000,30096,2,2,1,0.08333333333333333
+tst_000002_Right_6,kws_ref_model,public_mlperf_tiny_mfcc,6,tst_000002_Right_6.bin,cf7c2f2634608a7c0ea7458ab7cb3379f2863424,bf51d3860ac0f564f2fcd79ea9a5af09411355d2,12,72088,490,5000,30096,6,6,0,0.0
+tst_000003_Up_8,kws_ref_model,public_mlperf_tiny_mfcc,8,tst_000003_Up_8.bin,cf7c2f2634608a7c0ea7458ab7cb3379f2863424,e04575aeed4236be46a479345207c9c897ee5496,12,72088,490,5000,30096,8,8,0,0.0
+tst_000004_On_5,kws_ref_model,public_mlperf_tiny_mfcc,5,tst_000004_On_5.bin,cf7c2f2634608a7c0ea7458ab7cb3379f2863424,17b3e208bf64edbd086de780e0c20d5368ab8c2b,12,72088,490,5000,30096,5,5,0,0.0

@@ -1,0 +1,686 @@
+COM27 SRAM route_reg BOOT=True
+fs_sha256=A4176D2E0E55967112359B44571DE8CD3C2AF653A0585F306C10069F3D54B42D repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W ped.cmd.params addr=0x30000000 bytes=382448 crc=B345DDBA PASS
+W FudanPed00001.png4 addr=0x30100000 bytes=497496 crc=FCCB5036 PASS
+W FudanPed00001.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+FudanPed00001-profile index=0 cycles=1355657 fetch=100 exec=1355556 reads=200860 writes=50176
+FudanPed00001-profile index=1 cycles=805160 fetch=96 exec=805063 reads=50260 writes=50176
+FudanPed00001-profile index=2 cycles=493978 fetch=96 exec=493881 reads=50904 writes=25088
+FudanPed00001-profile index=3 cycles=1997776 fetch=96 exec=1997679 reads=26768 writes=150528
+FudanPed00001-profile index=4 cycles=862345 fetch=96 exec=862248 reads=150780 writes=37632
+FudanPed00001-profile index=5 cycles=202181 fetch=96 exec=202084 reads=38832 writes=6272
+FudanPed00001-profile index=6 cycles=499700 fetch=96 exec=499603 reads=6752 writes=37632
+FudanPed00001-profile index=7 cycles=608880 fetch=96 exec=608783 reads=37884 writes=37632
+FudanPed00001-profile index=8 cycles=345036 fetch=100 exec=344935 reads=45104 writes=6272
+FudanPed00001-profile index=9 cycles=499690 fetch=96 exec=499593 reads=6752 writes=37632
+FudanPed00001-profile index=10 cycles=218774 fetch=96 exec=218677 reads=37884 writes=9408
+FudanPed00001-profile index=11 cycles=79136 fetch=100 exec=79035 reads=10128 writes=3136
+FudanPed00001-profile index=12 cycles=266174 fetch=96 exec=266077 reads=3808 writes=18816
+FudanPed00001-profile index=13 cycles=312233 fetch=96 exec=312136 reads=19320 writes=18816
+FudanPed00001-profile index=14 cycles=191644 fetch=96 exec=191547 reads=24112 writes=3136
+FudanPed00001-profile index=15 cycles=266166 fetch=96 exec=266069 reads=3808 writes=18816
+FudanPed00001-profile index=16 cycles=312323 fetch=96 exec=312226 reads=19320 writes=18816
+FudanPed00001-profile index=17 cycles=191605 fetch=96 exec=191508 reads=24112 writes=3136
+FudanPed00001-profile index=18 cycles=266168 fetch=96 exec=266071 reads=3808 writes=18816
+FudanPed00001-profile index=19 cycles=121269 fetch=100 exec=121168 reads=19320 writes=4704
+FudanPed00001-profile index=20 cycles=41010 fetch=96 exec=40913 reads=6000 writes=1176
+FudanPed00001-profile index=21 cycles=109023 fetch=96 exec=108926 reads=2472 writes=7056
+FudanPed00001-profile index=22 cycles=129353 fetch=96 exec=129256 reads=7812 writes=7056
+FudanPed00001-profile index=23 cycles=81611 fetch=96 exec=81514 reads=10104 writes=1176
+FudanPed00001-profile index=24 cycles=109021 fetch=96 exec=108924 reads=2472 writes=7056
+FudanPed00001-profile index=25 cycles=129368 fetch=96 exec=129271 reads=7812 writes=7056
+FudanPed00001-profile index=26 cycles=81627 fetch=96 exec=81530 reads=10104 writes=1176
+FudanPed00001-profile index=27 cycles=109013 fetch=96 exec=108916 reads=2472 writes=7056
+FudanPed00001-profile index=28 cycles=129363 fetch=96 exec=129266 reads=7812 writes=7056
+FudanPed00001-profile index=29 cycles=81608 fetch=96 exec=81511 reads=10104 writes=1176
+FudanPed00001-profile index=30 cycles=109014 fetch=96 exec=108917 reads=2472 writes=7056
+FudanPed00001-profile index=31 cycles=129361 fetch=96 exec=129264 reads=7812 writes=7056
+FudanPed00001-profile index=32 cycles=67704 fetch=96 exec=67607 reads=9552 writes=1568
+FudanPed00001-profile index=33 cycles=155143 fetch=100 exec=155042 reads=3680 writes=9408
+FudanPed00001-profile index=34 cycles=173759 fetch=100 exec=173658 reads=10416 writes=9408
+FudanPed00001-profile index=35 cycles=122815 fetch=100 exec=122714 reads=15872 writes=1568
+FudanPed00001-profile index=36 cycles=155164 fetch=96 exec=155067 reads=3680 writes=9408
+FudanPed00001-profile index=37 cycles=173895 fetch=96 exec=173798 reads=10416 writes=9408
+FudanPed00001-profile index=38 cycles=122786 fetch=96 exec=122689 reads=15872 writes=1568
+FudanPed00001-profile index=39 cycles=155159 fetch=96 exec=155062 reads=3680 writes=9408
+FudanPed00001-profile index=40 cycles=67436 fetch=100 exec=67335 reads=10416 writes=2352
+FudanPed00001-profile index=41 cycles=37067 fetch=96 exec=36970 reads=5208 writes=686
+FudanPed00001-profile index=42 cycles=93534 fetch=96 exec=93437 reads=6398 writes=4116
+FudanPed00001-profile index=43 cycles=82307 fetch=96 exec=82210 reads=5880 writes=4116
+FudanPed00001-profile index=44 cycles=84414 fetch=96 exec=84317 reads=14546 writes=686
+FudanPed00001-profile index=45 cycles=93612 fetch=100 exec=93511 reads=6398 writes=4116
+FudanPed00001-profile index=46 cycles=82287 fetch=96 exec=82190 reads=5880 writes=4116
+FudanPed00001-profile index=47 cycles=84438 fetch=96 exec=84341 reads=14546 writes=686
+FudanPed00001-profile index=48 cycles=93616 fetch=96 exec=93519 reads=6398 writes=4116
+FudanPed00001-profile index=49 cycles=82302 fetch=96 exec=82205 reads=5880 writes=4116
+FudanPed00001-profile index=50 cycles=128659 fetch=96 exec=128562 reads=23604 writes=1372
+FudanPed00001-profile index=51 cycles=52386 fetch=100 exec=52285 reads=3248 writes=3136
+FudanPed00001-profile index=52 cycles=29258 fetch=96 exec=29161 reads=1920 writes=1568
+FudanPed00001-profile index=53 cycles=28403 fetch=96 exec=28306 reads=3356 writes=784
+FudanPed00001-profile index=54 cycles=11193 fetch=101 exec=11091 reads=1392 writes=392
+FudanPed00001-profile index=55 cycles=62896 fetch=96 exec=62799 reads=6728 writes=392
+FudanPed00001-profile index=56 cycles=62892 fetch=96 exec=62795 reads=6728 writes=392
+FudanPed00001-profile index=57 cycles=62890 fetch=96 exec=62793 reads=6728 writes=392
+FudanPed00001-profile index=58 cycles=10527 fetch=96 exec=10430 reads=784 writes=784
+FudanPed00001-profile index=59 cycles=15655 fetch=96 exec=15558 reads=1176 writes=1176
+FudanPed00001-profile index=60 cycles=20791 fetch=96 exec=20694 reads=1568 writes=1568
+FudanPed00001-profile index=61 cycles=30962 fetch=100 exec=30861 reads=3808 writes=784
+FudanPed00001-profile index=62 cycles=11185 fetch=100 exec=11084 reads=1392 writes=392
+FudanPed00001-profile index=63 cycles=21118 fetch=96 exec=21021 reads=1568 writes=1568
+FudanPed00001-profile index=64 cycles=41751 fetch=96 exec=41654 reads=3136 writes=3136
+FudanPed00001-profile index=65 cycles=23237 fetch=96 exec=23140 reads=3440 writes=784
+FudanPed00001-profile index=66 cycles=23245 fetch=96 exec=23148 reads=3440 writes=784
+FudanPed00001-profile index=67 cycles=13370 fetch=96 exec=13273 reads=896 writes=784
+FudanPed00001-profile index=68 cycles=49571 fetch=96 exec=49474 reads=7648 writes=784
+FudanPed00001-profile index=69 cycles=21052 fetch=101 exec=20950 reads=1568 writes=1568
+FudanPed00001-profile index=70 cycles=29244 fetch=96 exec=29147 reads=1920 writes=1568
+FudanPed00001-profile index=71 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+FudanPed00001-profile index=72 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+FudanPed00001-profile index=73 cycles=84145 fetch=96 exec=84048 reads=6272 writes=6272
+FudanPed00001-profile index=74 cycles=40739 fetch=100 exec=40638 reads=6448 writes=1568
+FudanPed00001-profile index=75 cycles=40727 fetch=96 exec=40630 reads=6448 writes=1568
+FudanPed00001-profile index=76 cycles=26254 fetch=96 exec=26157 reads=1608 writes=1568
+FudanPed00001-profile index=77 cycles=103247 fetch=96 exec=103150 reads=14120 writes=1568
+FudanPed00001-profile index=78 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+FudanPed00001-profile index=79 cycles=52380 fetch=96 exec=52283 reads=3248 writes=3136
+FudanPed00001-profile index=80 cycles=50326 fetch=100 exec=50225 reads=7972 writes=784
+FudanPed00001-profile index=81 cycles=21049 fetch=100 exec=20948 reads=1568 writes=1568
+FudanPed00001-profile index=82 cycles=16653 fetch=100 exec=16552 reads=1744 writes=784
+FudanPed00001-profile index=83 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+FudanPed00001-profile index=84 cycles=13380 fetch=96 exec=13283 reads=896 writes=784
+FudanPed00001-profile index=85 cycles=49595 fetch=96 exec=49498 reads=7648 writes=784
+FudanPed00001-profile index=86 cycles=21121 fetch=96 exec=21024 reads=1568 writes=1568
+FudanPed00001-profile index=87 cycles=29262 fetch=96 exec=29165 reads=1920 writes=1568
+FudanPed00001-profile index=88 cycles=34203 fetch=100 exec=34102 reads=5600 writes=392
+FudanPed00001-profile index=89 cycles=10527 fetch=101 exec=10425 reads=784 writes=784
+FudanPed00001-profile index=90 cycles=11186 fetch=101 exec=11084 reads=1392 writes=392
+FudanPed00001-profile index=91 cycles=11182 fetch=96 exec=11085 reads=1392 writes=392
+FudanPed00001-profile index=92 cycles=8180 fetch=96 exec=8083 reads=744 writes=392
+FudanPed00001-profile index=93 cycles=33678 fetch=96 exec=33581 reads=5288 writes=392
+FudanPed00001-profile index=94 cycles=10524 fetch=96 exec=10427 reads=784 writes=784
+FudanPed00001-profile index=95 cycles=20502 fetch=96 exec=20405 reads=2000 writes=784
+FudanPed00001-profile index=96 cycles=63069 fetch=96 exec=62972 reads=3276 writes=3920
+FudanPed00001-profile index=97 cycles=19807 fetch=96 exec=19710 reads=1788 writes=980
+FudanPed00001-profile index=98 cycles=7689 fetch=96 exec=7592 reads=1164 writes=245
+head stride=8 bytes=15680 crc=1BB8F67B
+head stride=16 bytes=3920 crc=6D6300EF
+head stride=32 bytes=980 crc=DB5FA633
+FudanPed00001-profile matched=20580 bytes PASS
+C FudanPed00001.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+FudanPed00001-silu rc=0 status=2 index=98 cycles=14711666 fetch=9628 exec=14701939 reads=1194162 writes=763567 hz=54000000 cpu_ticks=7356037
+head stride=8 bytes=15680 crc=1BB8F67B
+head stride=16 bytes=3920 crc=6D6300EF
+head stride=32 bytes=980 crc=DB5FA633
+FudanPed00001-silu matched=20580 bytes PASS
+C FudanPed00001.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+FudanPed00001-silu-r2 rc=0 status=2 index=98 cycles=14711676 fetch=9632 exec=14701945 reads=1194162 writes=763567 hz=54000000 cpu_ticks=7356037
+head stride=8 bytes=15680 crc=1BB8F67B
+head stride=16 bytes=3920 crc=6D6300EF
+head stride=32 bytes=980 crc=DB5FA633
+FudanPed00001-silu-r2 matched=20580 bytes PASS
+C FudanPed00001.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+FudanPed00001-profile-r2 index=0 cycles=1355657 fetch=100 exec=1355556 reads=200860 writes=50176
+FudanPed00001-profile-r2 index=1 cycles=805160 fetch=96 exec=805063 reads=50260 writes=50176
+FudanPed00001-profile-r2 index=2 cycles=493978 fetch=96 exec=493881 reads=50904 writes=25088
+FudanPed00001-profile-r2 index=3 cycles=1997776 fetch=96 exec=1997679 reads=26768 writes=150528
+FudanPed00001-profile-r2 index=4 cycles=862345 fetch=96 exec=862248 reads=150780 writes=37632
+FudanPed00001-profile-r2 index=5 cycles=202181 fetch=96 exec=202084 reads=38832 writes=6272
+FudanPed00001-profile-r2 index=6 cycles=499700 fetch=96 exec=499603 reads=6752 writes=37632
+FudanPed00001-profile-r2 index=7 cycles=608880 fetch=96 exec=608783 reads=37884 writes=37632
+FudanPed00001-profile-r2 index=8 cycles=345036 fetch=100 exec=344935 reads=45104 writes=6272
+FudanPed00001-profile-r2 index=9 cycles=499690 fetch=96 exec=499593 reads=6752 writes=37632
+FudanPed00001-profile-r2 index=10 cycles=218774 fetch=96 exec=218677 reads=37884 writes=9408
+FudanPed00001-profile-r2 index=11 cycles=79136 fetch=100 exec=79035 reads=10128 writes=3136
+FudanPed00001-profile-r2 index=12 cycles=266174 fetch=96 exec=266077 reads=3808 writes=18816
+FudanPed00001-profile-r2 index=13 cycles=312233 fetch=96 exec=312136 reads=19320 writes=18816
+FudanPed00001-profile-r2 index=14 cycles=191644 fetch=96 exec=191547 reads=24112 writes=3136
+FudanPed00001-profile-r2 index=15 cycles=266166 fetch=96 exec=266069 reads=3808 writes=18816
+FudanPed00001-profile-r2 index=16 cycles=312323 fetch=96 exec=312226 reads=19320 writes=18816
+FudanPed00001-profile-r2 index=17 cycles=191605 fetch=96 exec=191508 reads=24112 writes=3136
+FudanPed00001-profile-r2 index=18 cycles=266168 fetch=96 exec=266071 reads=3808 writes=18816
+FudanPed00001-profile-r2 index=19 cycles=121269 fetch=100 exec=121168 reads=19320 writes=4704
+FudanPed00001-profile-r2 index=20 cycles=41010 fetch=96 exec=40913 reads=6000 writes=1176
+FudanPed00001-profile-r2 index=21 cycles=109023 fetch=96 exec=108926 reads=2472 writes=7056
+FudanPed00001-profile-r2 index=22 cycles=129353 fetch=96 exec=129256 reads=7812 writes=7056
+FudanPed00001-profile-r2 index=23 cycles=81611 fetch=96 exec=81514 reads=10104 writes=1176
+FudanPed00001-profile-r2 index=24 cycles=109021 fetch=96 exec=108924 reads=2472 writes=7056
+FudanPed00001-profile-r2 index=25 cycles=129368 fetch=96 exec=129271 reads=7812 writes=7056
+FudanPed00001-profile-r2 index=26 cycles=81627 fetch=96 exec=81530 reads=10104 writes=1176
+FudanPed00001-profile-r2 index=27 cycles=109013 fetch=96 exec=108916 reads=2472 writes=7056
+FudanPed00001-profile-r2 index=28 cycles=129363 fetch=96 exec=129266 reads=7812 writes=7056
+FudanPed00001-profile-r2 index=29 cycles=81608 fetch=96 exec=81511 reads=10104 writes=1176
+FudanPed00001-profile-r2 index=30 cycles=109014 fetch=96 exec=108917 reads=2472 writes=7056
+FudanPed00001-profile-r2 index=31 cycles=129361 fetch=96 exec=129264 reads=7812 writes=7056
+FudanPed00001-profile-r2 index=32 cycles=67704 fetch=96 exec=67607 reads=9552 writes=1568
+FudanPed00001-profile-r2 index=33 cycles=155143 fetch=100 exec=155042 reads=3680 writes=9408
+FudanPed00001-profile-r2 index=34 cycles=173759 fetch=100 exec=173658 reads=10416 writes=9408
+FudanPed00001-profile-r2 index=35 cycles=122815 fetch=100 exec=122714 reads=15872 writes=1568
+FudanPed00001-profile-r2 index=36 cycles=155164 fetch=96 exec=155067 reads=3680 writes=9408
+FudanPed00001-profile-r2 index=37 cycles=173895 fetch=96 exec=173798 reads=10416 writes=9408
+FudanPed00001-profile-r2 index=38 cycles=122786 fetch=96 exec=122689 reads=15872 writes=1568
+FudanPed00001-profile-r2 index=39 cycles=155159 fetch=96 exec=155062 reads=3680 writes=9408
+FudanPed00001-profile-r2 index=40 cycles=67436 fetch=100 exec=67335 reads=10416 writes=2352
+FudanPed00001-profile-r2 index=41 cycles=37067 fetch=96 exec=36970 reads=5208 writes=686
+FudanPed00001-profile-r2 index=42 cycles=93534 fetch=96 exec=93437 reads=6398 writes=4116
+FudanPed00001-profile-r2 index=43 cycles=82307 fetch=96 exec=82210 reads=5880 writes=4116
+FudanPed00001-profile-r2 index=44 cycles=84414 fetch=96 exec=84317 reads=14546 writes=686
+FudanPed00001-profile-r2 index=45 cycles=93612 fetch=100 exec=93511 reads=6398 writes=4116
+FudanPed00001-profile-r2 index=46 cycles=82287 fetch=96 exec=82190 reads=5880 writes=4116
+FudanPed00001-profile-r2 index=47 cycles=84438 fetch=96 exec=84341 reads=14546 writes=686
+FudanPed00001-profile-r2 index=48 cycles=93616 fetch=96 exec=93519 reads=6398 writes=4116
+FudanPed00001-profile-r2 index=49 cycles=82302 fetch=96 exec=82205 reads=5880 writes=4116
+FudanPed00001-profile-r2 index=50 cycles=128659 fetch=96 exec=128562 reads=23604 writes=1372
+FudanPed00001-profile-r2 index=51 cycles=52386 fetch=100 exec=52285 reads=3248 writes=3136
+FudanPed00001-profile-r2 index=52 cycles=29258 fetch=96 exec=29161 reads=1920 writes=1568
+FudanPed00001-profile-r2 index=53 cycles=28403 fetch=96 exec=28306 reads=3356 writes=784
+FudanPed00001-profile-r2 index=54 cycles=11193 fetch=101 exec=11091 reads=1392 writes=392
+FudanPed00001-profile-r2 index=55 cycles=62896 fetch=96 exec=62799 reads=6728 writes=392
+FudanPed00001-profile-r2 index=56 cycles=62892 fetch=96 exec=62795 reads=6728 writes=392
+FudanPed00001-profile-r2 index=57 cycles=62890 fetch=96 exec=62793 reads=6728 writes=392
+FudanPed00001-profile-r2 index=58 cycles=10527 fetch=96 exec=10430 reads=784 writes=784
+FudanPed00001-profile-r2 index=59 cycles=15655 fetch=96 exec=15558 reads=1176 writes=1176
+FudanPed00001-profile-r2 index=60 cycles=20791 fetch=96 exec=20694 reads=1568 writes=1568
+FudanPed00001-profile-r2 index=61 cycles=30962 fetch=100 exec=30861 reads=3808 writes=784
+FudanPed00001-profile-r2 index=62 cycles=11185 fetch=100 exec=11084 reads=1392 writes=392
+FudanPed00001-profile-r2 index=63 cycles=21118 fetch=96 exec=21021 reads=1568 writes=1568
+FudanPed00001-profile-r2 index=64 cycles=41751 fetch=96 exec=41654 reads=3136 writes=3136
+FudanPed00001-profile-r2 index=65 cycles=23237 fetch=96 exec=23140 reads=3440 writes=784
+FudanPed00001-profile-r2 index=66 cycles=23245 fetch=96 exec=23148 reads=3440 writes=784
+FudanPed00001-profile-r2 index=67 cycles=13370 fetch=96 exec=13273 reads=896 writes=784
+FudanPed00001-profile-r2 index=68 cycles=49571 fetch=96 exec=49474 reads=7648 writes=784
+FudanPed00001-profile-r2 index=69 cycles=21052 fetch=101 exec=20950 reads=1568 writes=1568
+FudanPed00001-profile-r2 index=70 cycles=29244 fetch=96 exec=29147 reads=1920 writes=1568
+FudanPed00001-profile-r2 index=71 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+FudanPed00001-profile-r2 index=72 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+FudanPed00001-profile-r2 index=73 cycles=84145 fetch=96 exec=84048 reads=6272 writes=6272
+FudanPed00001-profile-r2 index=74 cycles=40739 fetch=100 exec=40638 reads=6448 writes=1568
+FudanPed00001-profile-r2 index=75 cycles=40727 fetch=96 exec=40630 reads=6448 writes=1568
+FudanPed00001-profile-r2 index=76 cycles=26254 fetch=96 exec=26157 reads=1608 writes=1568
+FudanPed00001-profile-r2 index=77 cycles=103247 fetch=96 exec=103150 reads=14120 writes=1568
+FudanPed00001-profile-r2 index=78 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+FudanPed00001-profile-r2 index=79 cycles=52380 fetch=96 exec=52283 reads=3248 writes=3136
+FudanPed00001-profile-r2 index=80 cycles=50326 fetch=100 exec=50225 reads=7972 writes=784
+FudanPed00001-profile-r2 index=81 cycles=21049 fetch=100 exec=20948 reads=1568 writes=1568
+FudanPed00001-profile-r2 index=82 cycles=16653 fetch=100 exec=16552 reads=1744 writes=784
+FudanPed00001-profile-r2 index=83 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+FudanPed00001-profile-r2 index=84 cycles=13380 fetch=96 exec=13283 reads=896 writes=784
+FudanPed00001-profile-r2 index=85 cycles=49595 fetch=96 exec=49498 reads=7648 writes=784
+FudanPed00001-profile-r2 index=86 cycles=21121 fetch=96 exec=21024 reads=1568 writes=1568
+FudanPed00001-profile-r2 index=87 cycles=29262 fetch=96 exec=29165 reads=1920 writes=1568
+FudanPed00001-profile-r2 index=88 cycles=34203 fetch=100 exec=34102 reads=5600 writes=392
+FudanPed00001-profile-r2 index=89 cycles=10527 fetch=101 exec=10425 reads=784 writes=784
+FudanPed00001-profile-r2 index=90 cycles=11186 fetch=101 exec=11084 reads=1392 writes=392
+FudanPed00001-profile-r2 index=91 cycles=11182 fetch=96 exec=11085 reads=1392 writes=392
+FudanPed00001-profile-r2 index=92 cycles=8180 fetch=96 exec=8083 reads=744 writes=392
+FudanPed00001-profile-r2 index=93 cycles=33678 fetch=96 exec=33581 reads=5288 writes=392
+FudanPed00001-profile-r2 index=94 cycles=10524 fetch=96 exec=10427 reads=784 writes=784
+FudanPed00001-profile-r2 index=95 cycles=20502 fetch=96 exec=20405 reads=2000 writes=784
+FudanPed00001-profile-r2 index=96 cycles=63069 fetch=96 exec=62972 reads=3276 writes=3920
+FudanPed00001-profile-r2 index=97 cycles=19807 fetch=96 exec=19710 reads=1788 writes=980
+FudanPed00001-profile-r2 index=98 cycles=7689 fetch=96 exec=7592 reads=1164 writes=245
+head stride=8 bytes=15680 crc=1BB8F67B
+head stride=16 bytes=3920 crc=6D6300EF
+head stride=32 bytes=980 crc=DB5FA633
+FudanPed00001-profile-r2 matched=20580 bytes PASS
+C FudanPed00001.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W FudanPed00006.png4 addr=0x30179758 bytes=293536 crc=A3888576 PASS
+W FudanPed00006.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+FudanPed00006-profile index=0 cycles=1355652 fetch=96 exec=1355555 reads=200860 writes=50176
+FudanPed00006-profile index=1 cycles=805160 fetch=96 exec=805063 reads=50260 writes=50176
+FudanPed00006-profile index=2 cycles=493978 fetch=96 exec=493881 reads=50904 writes=25088
+FudanPed00006-profile index=3 cycles=1997776 fetch=96 exec=1997679 reads=26768 writes=150528
+FudanPed00006-profile index=4 cycles=862345 fetch=96 exec=862248 reads=150780 writes=37632
+FudanPed00006-profile index=5 cycles=202181 fetch=96 exec=202084 reads=38832 writes=6272
+FudanPed00006-profile index=6 cycles=499700 fetch=96 exec=499603 reads=6752 writes=37632
+FudanPed00006-profile index=7 cycles=608880 fetch=96 exec=608783 reads=37884 writes=37632
+FudanPed00006-profile index=8 cycles=345036 fetch=100 exec=344935 reads=45104 writes=6272
+FudanPed00006-profile index=9 cycles=499690 fetch=96 exec=499593 reads=6752 writes=37632
+FudanPed00006-profile index=10 cycles=218774 fetch=96 exec=218677 reads=37884 writes=9408
+FudanPed00006-profile index=11 cycles=79136 fetch=100 exec=79035 reads=10128 writes=3136
+FudanPed00006-profile index=12 cycles=266174 fetch=96 exec=266077 reads=3808 writes=18816
+FudanPed00006-profile index=13 cycles=312233 fetch=96 exec=312136 reads=19320 writes=18816
+FudanPed00006-profile index=14 cycles=191644 fetch=96 exec=191547 reads=24112 writes=3136
+FudanPed00006-profile index=15 cycles=266166 fetch=96 exec=266069 reads=3808 writes=18816
+FudanPed00006-profile index=16 cycles=312323 fetch=96 exec=312226 reads=19320 writes=18816
+FudanPed00006-profile index=17 cycles=191605 fetch=96 exec=191508 reads=24112 writes=3136
+FudanPed00006-profile index=18 cycles=266168 fetch=96 exec=266071 reads=3808 writes=18816
+FudanPed00006-profile index=19 cycles=121269 fetch=100 exec=121168 reads=19320 writes=4704
+FudanPed00006-profile index=20 cycles=41010 fetch=96 exec=40913 reads=6000 writes=1176
+FudanPed00006-profile index=21 cycles=109023 fetch=96 exec=108926 reads=2472 writes=7056
+FudanPed00006-profile index=22 cycles=129353 fetch=96 exec=129256 reads=7812 writes=7056
+FudanPed00006-profile index=23 cycles=81611 fetch=96 exec=81514 reads=10104 writes=1176
+FudanPed00006-profile index=24 cycles=109021 fetch=96 exec=108924 reads=2472 writes=7056
+FudanPed00006-profile index=25 cycles=129368 fetch=96 exec=129271 reads=7812 writes=7056
+FudanPed00006-profile index=26 cycles=81627 fetch=96 exec=81530 reads=10104 writes=1176
+FudanPed00006-profile index=27 cycles=109013 fetch=96 exec=108916 reads=2472 writes=7056
+FudanPed00006-profile index=28 cycles=129363 fetch=96 exec=129266 reads=7812 writes=7056
+FudanPed00006-profile index=29 cycles=81608 fetch=96 exec=81511 reads=10104 writes=1176
+FudanPed00006-profile index=30 cycles=109014 fetch=96 exec=108917 reads=2472 writes=7056
+FudanPed00006-profile index=31 cycles=129361 fetch=96 exec=129264 reads=7812 writes=7056
+FudanPed00006-profile index=32 cycles=67704 fetch=96 exec=67607 reads=9552 writes=1568
+FudanPed00006-profile index=33 cycles=155143 fetch=100 exec=155042 reads=3680 writes=9408
+FudanPed00006-profile index=34 cycles=173759 fetch=100 exec=173658 reads=10416 writes=9408
+FudanPed00006-profile index=35 cycles=122815 fetch=100 exec=122714 reads=15872 writes=1568
+FudanPed00006-profile index=36 cycles=155164 fetch=96 exec=155067 reads=3680 writes=9408
+FudanPed00006-profile index=37 cycles=173895 fetch=96 exec=173798 reads=10416 writes=9408
+FudanPed00006-profile index=38 cycles=122786 fetch=96 exec=122689 reads=15872 writes=1568
+FudanPed00006-profile index=39 cycles=155159 fetch=96 exec=155062 reads=3680 writes=9408
+FudanPed00006-profile index=40 cycles=67436 fetch=100 exec=67335 reads=10416 writes=2352
+FudanPed00006-profile index=41 cycles=37067 fetch=96 exec=36970 reads=5208 writes=686
+FudanPed00006-profile index=42 cycles=93534 fetch=96 exec=93437 reads=6398 writes=4116
+FudanPed00006-profile index=43 cycles=82307 fetch=96 exec=82210 reads=5880 writes=4116
+FudanPed00006-profile index=44 cycles=84414 fetch=96 exec=84317 reads=14546 writes=686
+FudanPed00006-profile index=45 cycles=93612 fetch=100 exec=93511 reads=6398 writes=4116
+FudanPed00006-profile index=46 cycles=82287 fetch=96 exec=82190 reads=5880 writes=4116
+FudanPed00006-profile index=47 cycles=84438 fetch=96 exec=84341 reads=14546 writes=686
+FudanPed00006-profile index=48 cycles=93616 fetch=96 exec=93519 reads=6398 writes=4116
+FudanPed00006-profile index=49 cycles=82302 fetch=96 exec=82205 reads=5880 writes=4116
+FudanPed00006-profile index=50 cycles=128659 fetch=96 exec=128562 reads=23604 writes=1372
+FudanPed00006-profile index=51 cycles=52386 fetch=100 exec=52285 reads=3248 writes=3136
+FudanPed00006-profile index=52 cycles=29258 fetch=96 exec=29161 reads=1920 writes=1568
+FudanPed00006-profile index=53 cycles=28403 fetch=96 exec=28306 reads=3356 writes=784
+FudanPed00006-profile index=54 cycles=11193 fetch=101 exec=11091 reads=1392 writes=392
+FudanPed00006-profile index=55 cycles=62896 fetch=96 exec=62799 reads=6728 writes=392
+FudanPed00006-profile index=56 cycles=62892 fetch=96 exec=62795 reads=6728 writes=392
+FudanPed00006-profile index=57 cycles=62890 fetch=96 exec=62793 reads=6728 writes=392
+FudanPed00006-profile index=58 cycles=10527 fetch=96 exec=10430 reads=784 writes=784
+FudanPed00006-profile index=59 cycles=15655 fetch=96 exec=15558 reads=1176 writes=1176
+FudanPed00006-profile index=60 cycles=20791 fetch=96 exec=20694 reads=1568 writes=1568
+FudanPed00006-profile index=61 cycles=30962 fetch=100 exec=30861 reads=3808 writes=784
+FudanPed00006-profile index=62 cycles=11185 fetch=100 exec=11084 reads=1392 writes=392
+FudanPed00006-profile index=63 cycles=21118 fetch=96 exec=21021 reads=1568 writes=1568
+FudanPed00006-profile index=64 cycles=41751 fetch=96 exec=41654 reads=3136 writes=3136
+FudanPed00006-profile index=65 cycles=23237 fetch=96 exec=23140 reads=3440 writes=784
+FudanPed00006-profile index=66 cycles=23245 fetch=96 exec=23148 reads=3440 writes=784
+FudanPed00006-profile index=67 cycles=13370 fetch=96 exec=13273 reads=896 writes=784
+FudanPed00006-profile index=68 cycles=49571 fetch=96 exec=49474 reads=7648 writes=784
+FudanPed00006-profile index=69 cycles=21052 fetch=101 exec=20950 reads=1568 writes=1568
+FudanPed00006-profile index=70 cycles=29244 fetch=96 exec=29147 reads=1920 writes=1568
+FudanPed00006-profile index=71 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+FudanPed00006-profile index=72 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+FudanPed00006-profile index=73 cycles=84145 fetch=96 exec=84048 reads=6272 writes=6272
+FudanPed00006-profile index=74 cycles=40739 fetch=100 exec=40638 reads=6448 writes=1568
+FudanPed00006-profile index=75 cycles=40727 fetch=96 exec=40630 reads=6448 writes=1568
+FudanPed00006-profile index=76 cycles=26254 fetch=96 exec=26157 reads=1608 writes=1568
+FudanPed00006-profile index=77 cycles=103247 fetch=96 exec=103150 reads=14120 writes=1568
+FudanPed00006-profile index=78 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+FudanPed00006-profile index=79 cycles=52380 fetch=96 exec=52283 reads=3248 writes=3136
+FudanPed00006-profile index=80 cycles=50326 fetch=100 exec=50225 reads=7972 writes=784
+FudanPed00006-profile index=81 cycles=21049 fetch=100 exec=20948 reads=1568 writes=1568
+FudanPed00006-profile index=82 cycles=16653 fetch=100 exec=16552 reads=1744 writes=784
+FudanPed00006-profile index=83 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+FudanPed00006-profile index=84 cycles=13380 fetch=96 exec=13283 reads=896 writes=784
+FudanPed00006-profile index=85 cycles=49595 fetch=96 exec=49498 reads=7648 writes=784
+FudanPed00006-profile index=86 cycles=21121 fetch=96 exec=21024 reads=1568 writes=1568
+FudanPed00006-profile index=87 cycles=29262 fetch=96 exec=29165 reads=1920 writes=1568
+FudanPed00006-profile index=88 cycles=34203 fetch=100 exec=34102 reads=5600 writes=392
+FudanPed00006-profile index=89 cycles=10527 fetch=101 exec=10425 reads=784 writes=784
+FudanPed00006-profile index=90 cycles=11186 fetch=101 exec=11084 reads=1392 writes=392
+FudanPed00006-profile index=91 cycles=11182 fetch=96 exec=11085 reads=1392 writes=392
+FudanPed00006-profile index=92 cycles=8180 fetch=96 exec=8083 reads=744 writes=392
+FudanPed00006-profile index=93 cycles=33678 fetch=96 exec=33581 reads=5288 writes=392
+FudanPed00006-profile index=94 cycles=10524 fetch=96 exec=10427 reads=784 writes=784
+FudanPed00006-profile index=95 cycles=20502 fetch=96 exec=20405 reads=2000 writes=784
+FudanPed00006-profile index=96 cycles=63069 fetch=96 exec=62972 reads=3276 writes=3920
+FudanPed00006-profile index=97 cycles=19807 fetch=96 exec=19710 reads=1788 writes=980
+FudanPed00006-profile index=98 cycles=7689 fetch=96 exec=7592 reads=1164 writes=245
+head stride=8 bytes=15680 crc=AE7894C6
+head stride=16 bytes=3920 crc=FAAF90F1
+head stride=32 bytes=980 crc=0BE5B698
+FudanPed00006-profile matched=20580 bytes PASS
+C FudanPed00006.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+FudanPed00006-silu rc=0 status=2 index=98 cycles=14711666 fetch=9628 exec=14701939 reads=1194162 writes=763567 hz=54000000 cpu_ticks=7356037
+head stride=8 bytes=15680 crc=AE7894C6
+head stride=16 bytes=3920 crc=FAAF90F1
+head stride=32 bytes=980 crc=0BE5B698
+FudanPed00006-silu matched=20580 bytes PASS
+C FudanPed00006.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+FudanPed00006-silu-r2 rc=0 status=2 index=98 cycles=14711674 fetch=9628 exec=14701947 reads=1194162 writes=763567 hz=54000000 cpu_ticks=7356037
+head stride=8 bytes=15680 crc=AE7894C6
+head stride=16 bytes=3920 crc=FAAF90F1
+head stride=32 bytes=980 crc=0BE5B698
+FudanPed00006-silu-r2 matched=20580 bytes PASS
+C FudanPed00006.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+FudanPed00006-profile-r2 index=0 cycles=1355652 fetch=96 exec=1355555 reads=200860 writes=50176
+FudanPed00006-profile-r2 index=1 cycles=805160 fetch=96 exec=805063 reads=50260 writes=50176
+FudanPed00006-profile-r2 index=2 cycles=493978 fetch=96 exec=493881 reads=50904 writes=25088
+FudanPed00006-profile-r2 index=3 cycles=1997776 fetch=96 exec=1997679 reads=26768 writes=150528
+FudanPed00006-profile-r2 index=4 cycles=862345 fetch=96 exec=862248 reads=150780 writes=37632
+FudanPed00006-profile-r2 index=5 cycles=202181 fetch=96 exec=202084 reads=38832 writes=6272
+FudanPed00006-profile-r2 index=6 cycles=499700 fetch=96 exec=499603 reads=6752 writes=37632
+FudanPed00006-profile-r2 index=7 cycles=608880 fetch=96 exec=608783 reads=37884 writes=37632
+FudanPed00006-profile-r2 index=8 cycles=345036 fetch=100 exec=344935 reads=45104 writes=6272
+FudanPed00006-profile-r2 index=9 cycles=499690 fetch=96 exec=499593 reads=6752 writes=37632
+FudanPed00006-profile-r2 index=10 cycles=218774 fetch=96 exec=218677 reads=37884 writes=9408
+FudanPed00006-profile-r2 index=11 cycles=79136 fetch=100 exec=79035 reads=10128 writes=3136
+FudanPed00006-profile-r2 index=12 cycles=266174 fetch=96 exec=266077 reads=3808 writes=18816
+FudanPed00006-profile-r2 index=13 cycles=312233 fetch=96 exec=312136 reads=19320 writes=18816
+FudanPed00006-profile-r2 index=14 cycles=191644 fetch=96 exec=191547 reads=24112 writes=3136
+FudanPed00006-profile-r2 index=15 cycles=266166 fetch=96 exec=266069 reads=3808 writes=18816
+FudanPed00006-profile-r2 index=16 cycles=312323 fetch=96 exec=312226 reads=19320 writes=18816
+FudanPed00006-profile-r2 index=17 cycles=191605 fetch=96 exec=191508 reads=24112 writes=3136
+FudanPed00006-profile-r2 index=18 cycles=266168 fetch=96 exec=266071 reads=3808 writes=18816
+FudanPed00006-profile-r2 index=19 cycles=121269 fetch=100 exec=121168 reads=19320 writes=4704
+FudanPed00006-profile-r2 index=20 cycles=41010 fetch=96 exec=40913 reads=6000 writes=1176
+FudanPed00006-profile-r2 index=21 cycles=109023 fetch=96 exec=108926 reads=2472 writes=7056
+FudanPed00006-profile-r2 index=22 cycles=129353 fetch=96 exec=129256 reads=7812 writes=7056
+FudanPed00006-profile-r2 index=23 cycles=81611 fetch=96 exec=81514 reads=10104 writes=1176
+FudanPed00006-profile-r2 index=24 cycles=109021 fetch=96 exec=108924 reads=2472 writes=7056
+FudanPed00006-profile-r2 index=25 cycles=129368 fetch=96 exec=129271 reads=7812 writes=7056
+FudanPed00006-profile-r2 index=26 cycles=81627 fetch=96 exec=81530 reads=10104 writes=1176
+FudanPed00006-profile-r2 index=27 cycles=109013 fetch=96 exec=108916 reads=2472 writes=7056
+FudanPed00006-profile-r2 index=28 cycles=129363 fetch=96 exec=129266 reads=7812 writes=7056
+FudanPed00006-profile-r2 index=29 cycles=81608 fetch=96 exec=81511 reads=10104 writes=1176
+FudanPed00006-profile-r2 index=30 cycles=109014 fetch=96 exec=108917 reads=2472 writes=7056
+FudanPed00006-profile-r2 index=31 cycles=129361 fetch=96 exec=129264 reads=7812 writes=7056
+FudanPed00006-profile-r2 index=32 cycles=67704 fetch=96 exec=67607 reads=9552 writes=1568
+FudanPed00006-profile-r2 index=33 cycles=155143 fetch=100 exec=155042 reads=3680 writes=9408
+FudanPed00006-profile-r2 index=34 cycles=173759 fetch=100 exec=173658 reads=10416 writes=9408
+FudanPed00006-profile-r2 index=35 cycles=122815 fetch=100 exec=122714 reads=15872 writes=1568
+FudanPed00006-profile-r2 index=36 cycles=155164 fetch=96 exec=155067 reads=3680 writes=9408
+FudanPed00006-profile-r2 index=37 cycles=173895 fetch=96 exec=173798 reads=10416 writes=9408
+FudanPed00006-profile-r2 index=38 cycles=122786 fetch=96 exec=122689 reads=15872 writes=1568
+FudanPed00006-profile-r2 index=39 cycles=155159 fetch=96 exec=155062 reads=3680 writes=9408
+FudanPed00006-profile-r2 index=40 cycles=67436 fetch=100 exec=67335 reads=10416 writes=2352
+FudanPed00006-profile-r2 index=41 cycles=37067 fetch=96 exec=36970 reads=5208 writes=686
+FudanPed00006-profile-r2 index=42 cycles=93534 fetch=96 exec=93437 reads=6398 writes=4116
+FudanPed00006-profile-r2 index=43 cycles=82307 fetch=96 exec=82210 reads=5880 writes=4116
+FudanPed00006-profile-r2 index=44 cycles=84414 fetch=96 exec=84317 reads=14546 writes=686
+FudanPed00006-profile-r2 index=45 cycles=93612 fetch=100 exec=93511 reads=6398 writes=4116
+FudanPed00006-profile-r2 index=46 cycles=82287 fetch=96 exec=82190 reads=5880 writes=4116
+FudanPed00006-profile-r2 index=47 cycles=84438 fetch=96 exec=84341 reads=14546 writes=686
+FudanPed00006-profile-r2 index=48 cycles=93616 fetch=96 exec=93519 reads=6398 writes=4116
+FudanPed00006-profile-r2 index=49 cycles=82302 fetch=96 exec=82205 reads=5880 writes=4116
+FudanPed00006-profile-r2 index=50 cycles=128659 fetch=96 exec=128562 reads=23604 writes=1372
+FudanPed00006-profile-r2 index=51 cycles=52386 fetch=100 exec=52285 reads=3248 writes=3136
+FudanPed00006-profile-r2 index=52 cycles=29258 fetch=96 exec=29161 reads=1920 writes=1568
+FudanPed00006-profile-r2 index=53 cycles=28403 fetch=96 exec=28306 reads=3356 writes=784
+FudanPed00006-profile-r2 index=54 cycles=11193 fetch=101 exec=11091 reads=1392 writes=392
+FudanPed00006-profile-r2 index=55 cycles=62896 fetch=96 exec=62799 reads=6728 writes=392
+FudanPed00006-profile-r2 index=56 cycles=62892 fetch=96 exec=62795 reads=6728 writes=392
+FudanPed00006-profile-r2 index=57 cycles=62890 fetch=96 exec=62793 reads=6728 writes=392
+FudanPed00006-profile-r2 index=58 cycles=10527 fetch=96 exec=10430 reads=784 writes=784
+FudanPed00006-profile-r2 index=59 cycles=15655 fetch=96 exec=15558 reads=1176 writes=1176
+FudanPed00006-profile-r2 index=60 cycles=20791 fetch=96 exec=20694 reads=1568 writes=1568
+FudanPed00006-profile-r2 index=61 cycles=30962 fetch=100 exec=30861 reads=3808 writes=784
+FudanPed00006-profile-r2 index=62 cycles=11185 fetch=100 exec=11084 reads=1392 writes=392
+FudanPed00006-profile-r2 index=63 cycles=21118 fetch=96 exec=21021 reads=1568 writes=1568
+FudanPed00006-profile-r2 index=64 cycles=41751 fetch=96 exec=41654 reads=3136 writes=3136
+FudanPed00006-profile-r2 index=65 cycles=23237 fetch=96 exec=23140 reads=3440 writes=784
+FudanPed00006-profile-r2 index=66 cycles=23245 fetch=96 exec=23148 reads=3440 writes=784
+FudanPed00006-profile-r2 index=67 cycles=13370 fetch=96 exec=13273 reads=896 writes=784
+FudanPed00006-profile-r2 index=68 cycles=49571 fetch=96 exec=49474 reads=7648 writes=784
+FudanPed00006-profile-r2 index=69 cycles=21052 fetch=101 exec=20950 reads=1568 writes=1568
+FudanPed00006-profile-r2 index=70 cycles=29244 fetch=96 exec=29147 reads=1920 writes=1568
+FudanPed00006-profile-r2 index=71 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+FudanPed00006-profile-r2 index=72 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+FudanPed00006-profile-r2 index=73 cycles=84145 fetch=96 exec=84048 reads=6272 writes=6272
+FudanPed00006-profile-r2 index=74 cycles=40739 fetch=100 exec=40638 reads=6448 writes=1568
+FudanPed00006-profile-r2 index=75 cycles=40727 fetch=96 exec=40630 reads=6448 writes=1568
+FudanPed00006-profile-r2 index=76 cycles=26254 fetch=96 exec=26157 reads=1608 writes=1568
+FudanPed00006-profile-r2 index=77 cycles=103247 fetch=96 exec=103150 reads=14120 writes=1568
+FudanPed00006-profile-r2 index=78 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+FudanPed00006-profile-r2 index=79 cycles=52380 fetch=96 exec=52283 reads=3248 writes=3136
+FudanPed00006-profile-r2 index=80 cycles=50326 fetch=100 exec=50225 reads=7972 writes=784
+FudanPed00006-profile-r2 index=81 cycles=21049 fetch=100 exec=20948 reads=1568 writes=1568
+FudanPed00006-profile-r2 index=82 cycles=16653 fetch=100 exec=16552 reads=1744 writes=784
+FudanPed00006-profile-r2 index=83 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+FudanPed00006-profile-r2 index=84 cycles=13380 fetch=96 exec=13283 reads=896 writes=784
+FudanPed00006-profile-r2 index=85 cycles=49595 fetch=96 exec=49498 reads=7648 writes=784
+FudanPed00006-profile-r2 index=86 cycles=21121 fetch=96 exec=21024 reads=1568 writes=1568
+FudanPed00006-profile-r2 index=87 cycles=29262 fetch=96 exec=29165 reads=1920 writes=1568
+FudanPed00006-profile-r2 index=88 cycles=34203 fetch=100 exec=34102 reads=5600 writes=392
+FudanPed00006-profile-r2 index=89 cycles=10527 fetch=101 exec=10425 reads=784 writes=784
+FudanPed00006-profile-r2 index=90 cycles=11186 fetch=101 exec=11084 reads=1392 writes=392
+FudanPed00006-profile-r2 index=91 cycles=11182 fetch=96 exec=11085 reads=1392 writes=392
+FudanPed00006-profile-r2 index=92 cycles=8180 fetch=96 exec=8083 reads=744 writes=392
+FudanPed00006-profile-r2 index=93 cycles=33678 fetch=96 exec=33581 reads=5288 writes=392
+FudanPed00006-profile-r2 index=94 cycles=10524 fetch=96 exec=10427 reads=784 writes=784
+FudanPed00006-profile-r2 index=95 cycles=20502 fetch=96 exec=20405 reads=2000 writes=784
+FudanPed00006-profile-r2 index=96 cycles=63069 fetch=96 exec=62972 reads=3276 writes=3920
+FudanPed00006-profile-r2 index=97 cycles=19807 fetch=96 exec=19710 reads=1788 writes=980
+FudanPed00006-profile-r2 index=98 cycles=7689 fetch=96 exec=7592 reads=1164 writes=245
+head stride=8 bytes=15680 crc=AE7894C6
+head stride=16 bytes=3920 crc=FAAF90F1
+head stride=32 bytes=980 crc=0BE5B698
+FudanPed00006-profile-r2 matched=20580 bytes PASS
+C FudanPed00006.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W PennPed00002.png4 addr=0x301C11F8 bytes=443976 crc=B966FB09 PASS
+W PennPed00002.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+PennPed00002-profile index=0 cycles=1355652 fetch=96 exec=1355555 reads=200860 writes=50176
+PennPed00002-profile index=1 cycles=805160 fetch=96 exec=805063 reads=50260 writes=50176
+PennPed00002-profile index=2 cycles=493978 fetch=96 exec=493881 reads=50904 writes=25088
+PennPed00002-profile index=3 cycles=1997776 fetch=96 exec=1997679 reads=26768 writes=150528
+PennPed00002-profile index=4 cycles=862345 fetch=96 exec=862248 reads=150780 writes=37632
+PennPed00002-profile index=5 cycles=202181 fetch=96 exec=202084 reads=38832 writes=6272
+PennPed00002-profile index=6 cycles=499700 fetch=96 exec=499603 reads=6752 writes=37632
+PennPed00002-profile index=7 cycles=608880 fetch=96 exec=608783 reads=37884 writes=37632
+PennPed00002-profile index=8 cycles=345036 fetch=100 exec=344935 reads=45104 writes=6272
+PennPed00002-profile index=9 cycles=499690 fetch=96 exec=499593 reads=6752 writes=37632
+PennPed00002-profile index=10 cycles=218774 fetch=96 exec=218677 reads=37884 writes=9408
+PennPed00002-profile index=11 cycles=79136 fetch=100 exec=79035 reads=10128 writes=3136
+PennPed00002-profile index=12 cycles=266174 fetch=96 exec=266077 reads=3808 writes=18816
+PennPed00002-profile index=13 cycles=312233 fetch=96 exec=312136 reads=19320 writes=18816
+PennPed00002-profile index=14 cycles=191644 fetch=96 exec=191547 reads=24112 writes=3136
+PennPed00002-profile index=15 cycles=266166 fetch=96 exec=266069 reads=3808 writes=18816
+PennPed00002-profile index=16 cycles=312323 fetch=96 exec=312226 reads=19320 writes=18816
+PennPed00002-profile index=17 cycles=191605 fetch=96 exec=191508 reads=24112 writes=3136
+PennPed00002-profile index=18 cycles=266168 fetch=96 exec=266071 reads=3808 writes=18816
+PennPed00002-profile index=19 cycles=121269 fetch=100 exec=121168 reads=19320 writes=4704
+PennPed00002-profile index=20 cycles=41010 fetch=96 exec=40913 reads=6000 writes=1176
+PennPed00002-profile index=21 cycles=109023 fetch=96 exec=108926 reads=2472 writes=7056
+PennPed00002-profile index=22 cycles=129353 fetch=96 exec=129256 reads=7812 writes=7056
+PennPed00002-profile index=23 cycles=81611 fetch=96 exec=81514 reads=10104 writes=1176
+PennPed00002-profile index=24 cycles=109021 fetch=96 exec=108924 reads=2472 writes=7056
+PennPed00002-profile index=25 cycles=129368 fetch=96 exec=129271 reads=7812 writes=7056
+PennPed00002-profile index=26 cycles=81627 fetch=96 exec=81530 reads=10104 writes=1176
+PennPed00002-profile index=27 cycles=109013 fetch=96 exec=108916 reads=2472 writes=7056
+PennPed00002-profile index=28 cycles=129363 fetch=96 exec=129266 reads=7812 writes=7056
+PennPed00002-profile index=29 cycles=81608 fetch=96 exec=81511 reads=10104 writes=1176
+PennPed00002-profile index=30 cycles=109014 fetch=96 exec=108917 reads=2472 writes=7056
+PennPed00002-profile index=31 cycles=129361 fetch=96 exec=129264 reads=7812 writes=7056
+PennPed00002-profile index=32 cycles=67704 fetch=96 exec=67607 reads=9552 writes=1568
+PennPed00002-profile index=33 cycles=155143 fetch=100 exec=155042 reads=3680 writes=9408
+PennPed00002-profile index=34 cycles=173759 fetch=100 exec=173658 reads=10416 writes=9408
+PennPed00002-profile index=35 cycles=122815 fetch=100 exec=122714 reads=15872 writes=1568
+PennPed00002-profile index=36 cycles=155164 fetch=96 exec=155067 reads=3680 writes=9408
+PennPed00002-profile index=37 cycles=173895 fetch=96 exec=173798 reads=10416 writes=9408
+PennPed00002-profile index=38 cycles=122786 fetch=96 exec=122689 reads=15872 writes=1568
+PennPed00002-profile index=39 cycles=155159 fetch=96 exec=155062 reads=3680 writes=9408
+PennPed00002-profile index=40 cycles=67436 fetch=100 exec=67335 reads=10416 writes=2352
+PennPed00002-profile index=41 cycles=37067 fetch=96 exec=36970 reads=5208 writes=686
+PennPed00002-profile index=42 cycles=93534 fetch=96 exec=93437 reads=6398 writes=4116
+PennPed00002-profile index=43 cycles=82307 fetch=96 exec=82210 reads=5880 writes=4116
+PennPed00002-profile index=44 cycles=84414 fetch=96 exec=84317 reads=14546 writes=686
+PennPed00002-profile index=45 cycles=93612 fetch=100 exec=93511 reads=6398 writes=4116
+PennPed00002-profile index=46 cycles=82287 fetch=96 exec=82190 reads=5880 writes=4116
+PennPed00002-profile index=47 cycles=84438 fetch=96 exec=84341 reads=14546 writes=686
+PennPed00002-profile index=48 cycles=93616 fetch=96 exec=93519 reads=6398 writes=4116
+PennPed00002-profile index=49 cycles=82302 fetch=96 exec=82205 reads=5880 writes=4116
+PennPed00002-profile index=50 cycles=128659 fetch=96 exec=128562 reads=23604 writes=1372
+PennPed00002-profile index=51 cycles=52386 fetch=100 exec=52285 reads=3248 writes=3136
+PennPed00002-profile index=52 cycles=29258 fetch=96 exec=29161 reads=1920 writes=1568
+PennPed00002-profile index=53 cycles=28403 fetch=96 exec=28306 reads=3356 writes=784
+PennPed00002-profile index=54 cycles=11193 fetch=101 exec=11091 reads=1392 writes=392
+PennPed00002-profile index=55 cycles=62896 fetch=96 exec=62799 reads=6728 writes=392
+PennPed00002-profile index=56 cycles=62892 fetch=96 exec=62795 reads=6728 writes=392
+PennPed00002-profile index=57 cycles=62890 fetch=96 exec=62793 reads=6728 writes=392
+PennPed00002-profile index=58 cycles=10527 fetch=96 exec=10430 reads=784 writes=784
+PennPed00002-profile index=59 cycles=15655 fetch=96 exec=15558 reads=1176 writes=1176
+PennPed00002-profile index=60 cycles=20791 fetch=96 exec=20694 reads=1568 writes=1568
+PennPed00002-profile index=61 cycles=30962 fetch=100 exec=30861 reads=3808 writes=784
+PennPed00002-profile index=62 cycles=11185 fetch=100 exec=11084 reads=1392 writes=392
+PennPed00002-profile index=63 cycles=21118 fetch=96 exec=21021 reads=1568 writes=1568
+PennPed00002-profile index=64 cycles=41751 fetch=96 exec=41654 reads=3136 writes=3136
+PennPed00002-profile index=65 cycles=23237 fetch=96 exec=23140 reads=3440 writes=784
+PennPed00002-profile index=66 cycles=23245 fetch=96 exec=23148 reads=3440 writes=784
+PennPed00002-profile index=67 cycles=13370 fetch=96 exec=13273 reads=896 writes=784
+PennPed00002-profile index=68 cycles=49571 fetch=96 exec=49474 reads=7648 writes=784
+PennPed00002-profile index=69 cycles=21052 fetch=101 exec=20950 reads=1568 writes=1568
+PennPed00002-profile index=70 cycles=29244 fetch=96 exec=29147 reads=1920 writes=1568
+PennPed00002-profile index=71 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+PennPed00002-profile index=72 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+PennPed00002-profile index=73 cycles=84145 fetch=96 exec=84048 reads=6272 writes=6272
+PennPed00002-profile index=74 cycles=40739 fetch=100 exec=40638 reads=6448 writes=1568
+PennPed00002-profile index=75 cycles=40727 fetch=96 exec=40630 reads=6448 writes=1568
+PennPed00002-profile index=76 cycles=26254 fetch=96 exec=26157 reads=1608 writes=1568
+PennPed00002-profile index=77 cycles=103247 fetch=96 exec=103150 reads=14120 writes=1568
+PennPed00002-profile index=78 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+PennPed00002-profile index=79 cycles=52380 fetch=96 exec=52283 reads=3248 writes=3136
+PennPed00002-profile index=80 cycles=50326 fetch=100 exec=50225 reads=7972 writes=784
+PennPed00002-profile index=81 cycles=21049 fetch=100 exec=20948 reads=1568 writes=1568
+PennPed00002-profile index=82 cycles=16653 fetch=100 exec=16552 reads=1744 writes=784
+PennPed00002-profile index=83 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+PennPed00002-profile index=84 cycles=13380 fetch=96 exec=13283 reads=896 writes=784
+PennPed00002-profile index=85 cycles=49595 fetch=96 exec=49498 reads=7648 writes=784
+PennPed00002-profile index=86 cycles=21121 fetch=96 exec=21024 reads=1568 writes=1568
+PennPed00002-profile index=87 cycles=29262 fetch=96 exec=29165 reads=1920 writes=1568
+PennPed00002-profile index=88 cycles=34203 fetch=100 exec=34102 reads=5600 writes=392
+PennPed00002-profile index=89 cycles=10527 fetch=101 exec=10425 reads=784 writes=784
+PennPed00002-profile index=90 cycles=11186 fetch=101 exec=11084 reads=1392 writes=392
+PennPed00002-profile index=91 cycles=11182 fetch=96 exec=11085 reads=1392 writes=392
+PennPed00002-profile index=92 cycles=8180 fetch=96 exec=8083 reads=744 writes=392
+PennPed00002-profile index=93 cycles=33678 fetch=96 exec=33581 reads=5288 writes=392
+PennPed00002-profile index=94 cycles=10524 fetch=96 exec=10427 reads=784 writes=784
+PennPed00002-profile index=95 cycles=20502 fetch=96 exec=20405 reads=2000 writes=784
+PennPed00002-profile index=96 cycles=63069 fetch=96 exec=62972 reads=3276 writes=3920
+PennPed00002-profile index=97 cycles=19807 fetch=96 exec=19710 reads=1788 writes=980
+PennPed00002-profile index=98 cycles=7689 fetch=96 exec=7592 reads=1164 writes=245
+head stride=8 bytes=15680 crc=CAF2E6A5
+head stride=16 bytes=3920 crc=F5B0294E
+head stride=32 bytes=980 crc=C2BA2404
+PennPed00002-profile matched=20580 bytes PASS
+C PennPed00002.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+PennPed00002-silu rc=0 status=2 index=98 cycles=14711666 fetch=9628 exec=14701939 reads=1194162 writes=763567 hz=54000000 cpu_ticks=7356037
+head stride=8 bytes=15680 crc=CAF2E6A5
+head stride=16 bytes=3920 crc=F5B0294E
+head stride=32 bytes=980 crc=C2BA2404
+PennPed00002-silu matched=20580 bytes PASS
+C PennPed00002.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+PennPed00002-silu-r2 rc=0 status=2 index=98 cycles=14711672 fetch=9632 exec=14701941 reads=1194162 writes=763567 hz=54000000 cpu_ticks=7356037
+head stride=8 bytes=15680 crc=CAF2E6A5
+head stride=16 bytes=3920 crc=F5B0294E
+head stride=32 bytes=980 crc=C2BA2404
+PennPed00002-silu-r2 matched=20580 bytes PASS
+C PennPed00002.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W silu.cmd addr=0x30750000 bytes=6336 crc=DFDC6F1C PASS
+PennPed00002-profile-r2 index=0 cycles=1355656 fetch=96 exec=1355559 reads=200860 writes=50176
+PennPed00002-profile-r2 index=1 cycles=805160 fetch=96 exec=805063 reads=50260 writes=50176
+PennPed00002-profile-r2 index=2 cycles=493978 fetch=96 exec=493881 reads=50904 writes=25088
+PennPed00002-profile-r2 index=3 cycles=1997776 fetch=96 exec=1997679 reads=26768 writes=150528
+PennPed00002-profile-r2 index=4 cycles=862345 fetch=96 exec=862248 reads=150780 writes=37632
+PennPed00002-profile-r2 index=5 cycles=202181 fetch=96 exec=202084 reads=38832 writes=6272
+PennPed00002-profile-r2 index=6 cycles=499700 fetch=96 exec=499603 reads=6752 writes=37632
+PennPed00002-profile-r2 index=7 cycles=608880 fetch=96 exec=608783 reads=37884 writes=37632
+PennPed00002-profile-r2 index=8 cycles=345036 fetch=100 exec=344935 reads=45104 writes=6272
+PennPed00002-profile-r2 index=9 cycles=499690 fetch=96 exec=499593 reads=6752 writes=37632
+PennPed00002-profile-r2 index=10 cycles=218774 fetch=96 exec=218677 reads=37884 writes=9408
+PennPed00002-profile-r2 index=11 cycles=79136 fetch=100 exec=79035 reads=10128 writes=3136
+PennPed00002-profile-r2 index=12 cycles=266174 fetch=96 exec=266077 reads=3808 writes=18816
+PennPed00002-profile-r2 index=13 cycles=312233 fetch=96 exec=312136 reads=19320 writes=18816
+PennPed00002-profile-r2 index=14 cycles=191644 fetch=96 exec=191547 reads=24112 writes=3136
+PennPed00002-profile-r2 index=15 cycles=266166 fetch=96 exec=266069 reads=3808 writes=18816
+PennPed00002-profile-r2 index=16 cycles=312323 fetch=96 exec=312226 reads=19320 writes=18816
+PennPed00002-profile-r2 index=17 cycles=191605 fetch=96 exec=191508 reads=24112 writes=3136
+PennPed00002-profile-r2 index=18 cycles=266168 fetch=96 exec=266071 reads=3808 writes=18816
+PennPed00002-profile-r2 index=19 cycles=121269 fetch=100 exec=121168 reads=19320 writes=4704
+PennPed00002-profile-r2 index=20 cycles=41010 fetch=96 exec=40913 reads=6000 writes=1176
+PennPed00002-profile-r2 index=21 cycles=109023 fetch=96 exec=108926 reads=2472 writes=7056
+PennPed00002-profile-r2 index=22 cycles=129353 fetch=96 exec=129256 reads=7812 writes=7056
+PennPed00002-profile-r2 index=23 cycles=81611 fetch=96 exec=81514 reads=10104 writes=1176
+PennPed00002-profile-r2 index=24 cycles=109021 fetch=96 exec=108924 reads=2472 writes=7056
+PennPed00002-profile-r2 index=25 cycles=129368 fetch=96 exec=129271 reads=7812 writes=7056
+PennPed00002-profile-r2 index=26 cycles=81627 fetch=96 exec=81530 reads=10104 writes=1176
+PennPed00002-profile-r2 index=27 cycles=109013 fetch=96 exec=108916 reads=2472 writes=7056
+PennPed00002-profile-r2 index=28 cycles=129363 fetch=96 exec=129266 reads=7812 writes=7056
+PennPed00002-profile-r2 index=29 cycles=81608 fetch=96 exec=81511 reads=10104 writes=1176
+PennPed00002-profile-r2 index=30 cycles=109014 fetch=96 exec=108917 reads=2472 writes=7056
+PennPed00002-profile-r2 index=31 cycles=129361 fetch=96 exec=129264 reads=7812 writes=7056
+PennPed00002-profile-r2 index=32 cycles=67704 fetch=96 exec=67607 reads=9552 writes=1568
+PennPed00002-profile-r2 index=33 cycles=155143 fetch=100 exec=155042 reads=3680 writes=9408
+PennPed00002-profile-r2 index=34 cycles=173759 fetch=100 exec=173658 reads=10416 writes=9408
+PennPed00002-profile-r2 index=35 cycles=122815 fetch=100 exec=122714 reads=15872 writes=1568
+PennPed00002-profile-r2 index=36 cycles=155164 fetch=96 exec=155067 reads=3680 writes=9408
+PennPed00002-profile-r2 index=37 cycles=173895 fetch=96 exec=173798 reads=10416 writes=9408
+PennPed00002-profile-r2 index=38 cycles=122786 fetch=96 exec=122689 reads=15872 writes=1568
+PennPed00002-profile-r2 index=39 cycles=155159 fetch=96 exec=155062 reads=3680 writes=9408
+PennPed00002-profile-r2 index=40 cycles=67436 fetch=100 exec=67335 reads=10416 writes=2352
+PennPed00002-profile-r2 index=41 cycles=37067 fetch=96 exec=36970 reads=5208 writes=686
+PennPed00002-profile-r2 index=42 cycles=93534 fetch=96 exec=93437 reads=6398 writes=4116
+PennPed00002-profile-r2 index=43 cycles=82307 fetch=96 exec=82210 reads=5880 writes=4116
+PennPed00002-profile-r2 index=44 cycles=84414 fetch=96 exec=84317 reads=14546 writes=686
+PennPed00002-profile-r2 index=45 cycles=93612 fetch=100 exec=93511 reads=6398 writes=4116
+PennPed00002-profile-r2 index=46 cycles=82287 fetch=96 exec=82190 reads=5880 writes=4116
+PennPed00002-profile-r2 index=47 cycles=84438 fetch=96 exec=84341 reads=14546 writes=686
+PennPed00002-profile-r2 index=48 cycles=93616 fetch=96 exec=93519 reads=6398 writes=4116
+PennPed00002-profile-r2 index=49 cycles=82302 fetch=96 exec=82205 reads=5880 writes=4116
+PennPed00002-profile-r2 index=50 cycles=128659 fetch=96 exec=128562 reads=23604 writes=1372
+PennPed00002-profile-r2 index=51 cycles=52386 fetch=100 exec=52285 reads=3248 writes=3136
+PennPed00002-profile-r2 index=52 cycles=29258 fetch=96 exec=29161 reads=1920 writes=1568
+PennPed00002-profile-r2 index=53 cycles=28403 fetch=96 exec=28306 reads=3356 writes=784
+PennPed00002-profile-r2 index=54 cycles=11193 fetch=101 exec=11091 reads=1392 writes=392
+PennPed00002-profile-r2 index=55 cycles=62896 fetch=96 exec=62799 reads=6728 writes=392
+PennPed00002-profile-r2 index=56 cycles=62892 fetch=96 exec=62795 reads=6728 writes=392
+PennPed00002-profile-r2 index=57 cycles=62890 fetch=96 exec=62793 reads=6728 writes=392
+PennPed00002-profile-r2 index=58 cycles=10527 fetch=96 exec=10430 reads=784 writes=784
+PennPed00002-profile-r2 index=59 cycles=15655 fetch=96 exec=15558 reads=1176 writes=1176
+PennPed00002-profile-r2 index=60 cycles=20791 fetch=96 exec=20694 reads=1568 writes=1568
+PennPed00002-profile-r2 index=61 cycles=30962 fetch=100 exec=30861 reads=3808 writes=784
+PennPed00002-profile-r2 index=62 cycles=11185 fetch=100 exec=11084 reads=1392 writes=392
+PennPed00002-profile-r2 index=63 cycles=21118 fetch=96 exec=21021 reads=1568 writes=1568
+PennPed00002-profile-r2 index=64 cycles=41751 fetch=96 exec=41654 reads=3136 writes=3136
+PennPed00002-profile-r2 index=65 cycles=23237 fetch=96 exec=23140 reads=3440 writes=784
+PennPed00002-profile-r2 index=66 cycles=23245 fetch=96 exec=23148 reads=3440 writes=784
+PennPed00002-profile-r2 index=67 cycles=13370 fetch=96 exec=13273 reads=896 writes=784
+PennPed00002-profile-r2 index=68 cycles=49571 fetch=96 exec=49474 reads=7648 writes=784
+PennPed00002-profile-r2 index=69 cycles=21052 fetch=101 exec=20950 reads=1568 writes=1568
+PennPed00002-profile-r2 index=70 cycles=29244 fetch=96 exec=29147 reads=1920 writes=1568
+PennPed00002-profile-r2 index=71 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+PennPed00002-profile-r2 index=72 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+PennPed00002-profile-r2 index=73 cycles=84145 fetch=96 exec=84048 reads=6272 writes=6272
+PennPed00002-profile-r2 index=74 cycles=40739 fetch=100 exec=40638 reads=6448 writes=1568
+PennPed00002-profile-r2 index=75 cycles=40727 fetch=96 exec=40630 reads=6448 writes=1568
+PennPed00002-profile-r2 index=76 cycles=26254 fetch=96 exec=26157 reads=1608 writes=1568
+PennPed00002-profile-r2 index=77 cycles=103247 fetch=96 exec=103150 reads=14120 writes=1568
+PennPed00002-profile-r2 index=78 cycles=42828 fetch=96 exec=42731 reads=3136 writes=3136
+PennPed00002-profile-r2 index=79 cycles=52380 fetch=96 exec=52283 reads=3248 writes=3136
+PennPed00002-profile-r2 index=80 cycles=50326 fetch=100 exec=50225 reads=7972 writes=784
+PennPed00002-profile-r2 index=81 cycles=21049 fetch=100 exec=20948 reads=1568 writes=1568
+PennPed00002-profile-r2 index=82 cycles=16653 fetch=100 exec=16552 reads=1744 writes=784
+PennPed00002-profile-r2 index=83 cycles=16674 fetch=96 exec=16577 reads=1744 writes=784
+PennPed00002-profile-r2 index=84 cycles=13380 fetch=96 exec=13283 reads=896 writes=784
+PennPed00002-profile-r2 index=85 cycles=49595 fetch=96 exec=49498 reads=7648 writes=784
+PennPed00002-profile-r2 index=86 cycles=21121 fetch=96 exec=21024 reads=1568 writes=1568
+PennPed00002-profile-r2 index=87 cycles=29262 fetch=96 exec=29165 reads=1920 writes=1568
+PennPed00002-profile-r2 index=88 cycles=34203 fetch=100 exec=34102 reads=5600 writes=392
+PennPed00002-profile-r2 index=89 cycles=10527 fetch=101 exec=10425 reads=784 writes=784
+PennPed00002-profile-r2 index=90 cycles=11186 fetch=101 exec=11084 reads=1392 writes=392
+PennPed00002-profile-r2 index=91 cycles=11182 fetch=96 exec=11085 reads=1392 writes=392
+PennPed00002-profile-r2 index=92 cycles=8180 fetch=96 exec=8083 reads=744 writes=392
+PennPed00002-profile-r2 index=93 cycles=33678 fetch=96 exec=33581 reads=5288 writes=392
+PennPed00002-profile-r2 index=94 cycles=10524 fetch=96 exec=10427 reads=784 writes=784
+PennPed00002-profile-r2 index=95 cycles=20502 fetch=96 exec=20405 reads=2000 writes=784
+PennPed00002-profile-r2 index=96 cycles=63069 fetch=96 exec=62972 reads=3276 writes=3920
+PennPed00002-profile-r2 index=97 cycles=19807 fetch=96 exec=19710 reads=1788 writes=980
+PennPed00002-profile-r2 index=98 cycles=7689 fetch=96 exec=7592 reads=1164 writes=245
+head stride=8 bytes=15680 crc=CAF2E6A5
+head stride=16 bytes=3920 crc=F5B0294E
+head stride=32 bytes=980 crc=C2BA2404
+PennPed00002-profile-r2 matched=20580 bytes PASS
+C PennPed00002.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+C FudanPed00001.png4 addr=0x30100000 bytes=497496 crc=FCCB5036 PASS
+C FudanPed00006.png4 addr=0x30179758 bytes=293536 crc=A3888576 PASS
+C PennPed00002.png4 addr=0x301C11F8 bytes=443976 crc=B966FB09 PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

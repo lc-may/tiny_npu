@@ -1,0 +1,193 @@
+COM27 SRAM p1_full BOOT=True
+fs_sha256=6130A7E4D87CF08348D1BF6FCB71E578C30D30B75CC3F07505649F564C797E56 repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W abs.cmd.params addr=0x30000000 bytes=256 crc=C6E61E58 PASS
+W abs.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W abs.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+abs-npu rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=CEBDB49A
+abs-npu matched=256 bytes PASS
+W abs.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W abs.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+abs-npu-r2 rc=0 status=2 index=0 cycles=1888 fetch=100 exec=1787 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=CEBDB49A
+abs-npu-r2 matched=256 bytes PASS
+W neg.cmd.params addr=0x30000000 bytes=256 crc=AD6039B9 PASS
+W neg.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W neg.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+neg-npu rc=0 status=2 index=0 cycles=1889 fetch=100 exec=1788 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=D18230DC
+neg-npu matched=256 bytes PASS
+W neg.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W neg.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+neg-npu-r2 rc=0 status=2 index=0 cycles=1881 fetch=96 exec=1784 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=D18230DC
+neg-npu-r2 matched=256 bytes PASS
+W exp.cmd.params addr=0x30000000 bytes=256 crc=0E69A023 PASS
+W exp.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W exp.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+exp-npu rc=0 status=2 index=0 cycles=1879 fetch=96 exec=1782 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=BE947700
+exp-npu matched=256 bytes PASS
+W exp.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W exp.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+exp-npu-r2 rc=0 status=2 index=0 cycles=1883 fetch=96 exec=1786 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=BE947700
+exp-npu-r2 matched=256 bytes PASS
+W logistic.cmd.params addr=0x30000000 bytes=256 crc=6B137D0A PASS
+W logistic.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W logistic.cmd addr=0x30750000 bytes=64 crc=3E8D5AB8 PASS
+logistic-npu rc=0 status=2 index=0 cycles=1888 fetch=100 exec=1787 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=2D004C36
+logistic-npu matched=256 bytes PASS
+W logistic.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W logistic.cmd addr=0x30750000 bytes=64 crc=3E8D5AB8 PASS
+logistic-npu-r2 rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=2D004C36
+logistic-npu-r2 matched=256 bytes PASS
+W tanh.cmd.params addr=0x30000000 bytes=256 crc=B33FFAF0 PASS
+W tanh.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W tanh.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+tanh-npu rc=0 status=2 index=0 cycles=1879 fetch=96 exec=1782 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=CB407444
+tanh-npu matched=256 bytes PASS
+W tanh.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W tanh.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+tanh-npu-r2 rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=CB407444
+tanh-npu-r2 matched=256 bytes PASS
+W leaky_relu.cmd.params addr=0x30000000 bytes=256 crc=A3B1E7CF PASS
+W leaky_relu.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W leaky_relu.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+leaky_relu-npu rc=0 status=2 index=0 cycles=1884 fetch=100 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=20432123
+leaky_relu-npu matched=256 bytes PASS
+W leaky_relu.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W leaky_relu.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+leaky_relu-npu-r2 rc=0 status=2 index=0 cycles=1881 fetch=96 exec=1784 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=20432123
+leaky_relu-npu-r2 matched=256 bytes PASS
+W prelu.cmd.params addr=0x30000000 bytes=256 crc=A3B1E7CF PASS
+W prelu.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W prelu.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+prelu-npu rc=0 status=2 index=0 cycles=1883 fetch=100 exec=1782 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=20432123
+prelu-npu matched=256 bytes PASS
+W prelu.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W prelu.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+prelu-npu-r2 rc=0 status=2 index=0 cycles=1882 fetch=100 exec=1781 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=20432123
+prelu-npu-r2 matched=256 bytes PASS
+W relu.cmd.params addr=0x30000000 bytes=256 crc=ADE48673 PASS
+W relu.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W relu.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+relu-npu rc=0 status=2 index=0 cycles=1886 fetch=100 exec=1785 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=28E86686
+relu-npu matched=256 bytes PASS
+W relu.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W relu.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+relu-npu-r2 rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=28E86686
+relu-npu-r2 matched=256 bytes PASS
+W relu6.cmd.params addr=0x30000000 bytes=256 crc=B213AC9A PASS
+W relu6.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W relu6.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+relu6-npu rc=0 status=2 index=0 cycles=1881 fetch=96 exec=1784 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=17D4BBF9
+relu6-npu matched=256 bytes PASS
+W relu6.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W relu6.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+relu6-npu-r2 rc=0 status=2 index=0 cycles=1887 fetch=100 exec=1786 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=17D4BBF9
+relu6-npu-r2 matched=256 bytes PASS
+W relu_n1_to_1.cmd.params addr=0x30000000 bytes=256 crc=148C626D PASS
+W relu_n1_to_1.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W relu_n1_to_1.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+relu_n1_to_1-npu rc=0 status=2 index=0 cycles=1888 fetch=100 exec=1787 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=E1A5D1BB
+relu_n1_to_1-npu matched=256 bytes PASS
+W relu_n1_to_1.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W relu_n1_to_1.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+relu_n1_to_1-npu-r2 rc=0 status=2 index=0 cycles=1881 fetch=96 exec=1784 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=E1A5D1BB
+relu_n1_to_1-npu-r2 matched=256 bytes PASS
+W relu_0_to_1.cmd.params addr=0x30000000 bytes=256 crc=EA692AE4 PASS
+W relu_0_to_1.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W relu_0_to_1.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+relu_0_to_1-npu rc=0 status=2 index=0 cycles=1879 fetch=96 exec=1782 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=698F697E
+relu_0_to_1-npu matched=256 bytes PASS
+W relu_0_to_1.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W relu_0_to_1.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+relu_0_to_1-npu-r2 rc=0 status=2 index=0 cycles=1886 fetch=100 exec=1785 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=698F697E
+relu_0_to_1-npu-r2 matched=256 bytes PASS
+W gelu.cmd.params addr=0x30000000 bytes=256 crc=C610BD8D PASS
+W gelu.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W gelu.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+gelu-npu rc=0 status=2 index=0 cycles=1883 fetch=96 exec=1786 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=243A8420
+gelu-npu matched=256 bytes PASS
+W gelu.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W gelu.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+gelu-npu-r2 rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=243A8420
+gelu-npu-r2 matched=256 bytes PASS
+W hard_swish.cmd.params addr=0x30000000 bytes=256 crc=E798E6E0 PASS
+W hard_swish.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W hard_swish.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+hard_swish-npu rc=0 status=2 index=0 cycles=1881 fetch=96 exec=1784 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=F782EB05
+hard_swish-npu matched=256 bytes PASS
+W hard_swish.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W hard_swish.cmd addr=0x30750000 bytes=64 crc=0C3EC71B PASS
+hard_swish-npu-r2 rc=0 status=2 index=0 cycles=1884 fetch=100 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=F782EB05
+hard_swish-npu-r2 matched=256 bytes PASS
+W quantize.cmd.params addr=0x30000000 bytes=256 crc=01EF4471 PASS
+W quantize.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W quantize.cmd addr=0x30750000 bytes=64 crc=3B35CAD6 PASS
+quantize-npu rc=0 status=2 index=0 cycles=1881 fetch=96 exec=1784 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=4F0A8D1C
+quantize-npu matched=256 bytes PASS
+W quantize.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W quantize.cmd addr=0x30750000 bytes=64 crc=3B35CAD6 PASS
+quantize-npu-r2 rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=4F0A8D1C
+quantize-npu-r2 matched=256 bytes PASS
+W rsqrt.cmd.params addr=0x30000000 bytes=256 crc=6961C4DB PASS
+W rsqrt.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W rsqrt.cmd addr=0x30750000 bytes=64 crc=41873271 PASS
+rsqrt-npu rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=58A5350F
+rsqrt-npu matched=256 bytes PASS
+W rsqrt.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W rsqrt.cmd addr=0x30750000 bytes=64 crc=41873271 PASS
+rsqrt-npu-r2 rc=0 status=2 index=0 cycles=1881 fetch=96 exec=1784 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=58A5350F
+rsqrt-npu-r2 matched=256 bytes PASS
+W log.cmd.params addr=0x30000000 bytes=256 crc=C6C72DA6 PASS
+W log.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W log.cmd addr=0x30750000 bytes=64 crc=41873271 PASS
+log-npu rc=0 status=2 index=0 cycles=1884 fetch=100 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=0DABE985
+log-npu matched=256 bytes PASS
+W log.cmd.rgbx addr=0x30390000 bytes=256 crc=AC0D71D1 PASS
+W log.cmd addr=0x30750000 bytes=64 crc=41873271 PASS
+log-npu-r2 rc=0 status=2 index=0 cycles=1881 fetch=96 exec=1784 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=0DABE985
+log-npu-r2 matched=256 bytes PASS
+W lut16.cmd.params addr=0x30000000 bytes=4096 crc=99385E6E PASS
+W lut16.cmd.rgbx addr=0x30390000 bytes=4096 crc=A4C94FEF PASS
+W lut16.cmd addr=0x30750000 bytes=64 crc=CDC17363 PASS
+lut16-npu rc=0 status=2 index=0 cycles=28481 fetch=96 exec=28384 reads=2048 writes=1024 hz=54000000 cpu_ticks=14437
+head stride=1 bytes=2048 crc=3187E429
+head stride=1 bytes=2048 crc=6BC2F09F
+lut16-npu matched=4096 bytes PASS
+W lut16.cmd.rgbx addr=0x30390000 bytes=4096 crc=A4C94FEF PASS
+W lut16.cmd addr=0x30750000 bytes=64 crc=CDC17363 PASS
+lut16-npu-r2 rc=0 status=2 index=0 cycles=28463 fetch=100 exec=28362 reads=2048 writes=1024 hz=54000000 cpu_ticks=14437
+head stride=1 bytes=2048 crc=3187E429
+head stride=1 bytes=2048 crc=6BC2F09F
+lut16-npu-r2 matched=4096 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

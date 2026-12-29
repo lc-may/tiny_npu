@@ -1,0 +1,30 @@
+// NPU and the staged Sipeed controller. External SDRAM pins are driven
+// by the CAS=2 memory model in tb_npu.cpp.
+module tb_tn_stream (
+    input wire clk, rst_n, sel, en, wr,
+    input wire [11:0] addr,
+    input wire [31:0] wd,
+    input wire [3:0] strb,
+    output wire [31:0] rd,
+    input wire dq_en, input wire [31:0] dq_in,
+    output wire [31:0] dq_out, output wire [10:0] a,
+    output wire [1:0] ba, output wire [2:0] cmd, output wire [3:0] mask
+);
+    wire dma_valid, dma_write, dma_ready, dma_done;
+    wire [20:0] dma_word;
+    wire [10:0] dma_count;
+    wire [9:0] dma_stride;
+    wire [31:0] dma_wdata, dma_rdata;
+    apb_tiny_npu core(.*);
+    wire [31:0] dq;
+    assign dq=dq_en ? dq_in : 32'bz;
+    assign dq_out=dq;
+    ahb_sdram mem (
+        .clk(clk), .rst_n(rst_n), .clk_sdram(~clk), .hsel(1'b0),
+        .hready(1'b1), .hwrite(1'b0), .htrans(2'd0), .hsize(3'd2), .haddr(23'd0),
+        .hwdata(32'd0), .hrdata(), .hreadyout(), .hresp(),
+        .O_sdram_clk(), .O_sdram_cke(), .O_sdram_cs_n(), .O_sdram_ras_n(cmd[2]),
+        .O_sdram_cas_n(cmd[1]), .O_sdram_wen_n(cmd[0]), .O_sdram_addr(a),
+        .O_sdram_ba(ba), .O_sdram_dqm(mask), .IO_sdram_dq(dq), .*
+    );
+endmodule

@@ -1,0 +1,151 @@
+{
+  "target": "p2_full_pipe",
+  "models": {
+    "vww": {
+      "model_sha256": "597a384c8c2c8a1276f04702f25013b7838f2f814f1ca7c174d295b73e3d6b7b",
+      "input_shape": [
+        1,
+        96,
+        96,
+        3
+      ],
+      "input_scale": 0.003921568859368563,
+      "input_zero": -128,
+      "output_shape": [
+        1,
+        2
+      ],
+      "output_scale": 0.00390625,
+      "output_zero": -128,
+      "internal_tensor": 88,
+      "output_address": 809041920,
+      "output_offset": 0,
+      "commands": 30,
+      "parameter_bytes": 242528,
+      "parameter2_bytes": 0,
+      "input_dtype": "int8",
+      "output_dtype": "int8",
+      "classes": 2,
+      "source": {
+        "name": "vww_96_int8",
+        "repo": "mlcommons/tiny",
+        "commit": "4addd0fa08d216e20637637874e084895f289da4",
+        "path": "benchmark/training/visual_wake_words/trained_models/vww_96_int8.tflite",
+        "sha": "f3bd64d8328992e4da5c698dd59fdb64e3f1eb0c",
+        "bytes": 333288
+      }
+    },
+    "resnet8": {
+      "model_sha256": "3c002613d1b2475eb51dd78dfb85a546c8ae658dee71cf6ade43b022fe205415",
+      "input_shape": [
+        1,
+        32,
+        32,
+        3
+      ],
+      "input_scale": 1.0,
+      "input_zero": -128,
+      "output_shape": [
+        1,
+        10
+      ],
+      "output_scale": 0.00390625,
+      "output_zero": -128,
+      "internal_tensor": 37,
+      "output_address": 810352640,
+      "output_offset": 0,
+      "commands": 17,
+      "parameter_bytes": 83696,
+      "parameter2_bytes": 0,
+      "input_dtype": "int8",
+      "output_dtype": "int8",
+      "classes": 10,
+      "source": {
+        "name": "pretrainedResnet_quant",
+        "repo": "mlcommons/tiny",
+        "commit": "4addd0fa08d216e20637637874e084895f289da4",
+        "path": "benchmark/training/image_classification/trained_models/pretrainedResnet_quant.tflite",
+        "sha": "0e2f5df6b930c58bd0727ce63e3f01a18aa600f1",
+        "bytes": 98496
+      }
+    },
+    "mbv2": {
+      "model_sha256": "5d3137241276e79c86d14a74fe43581398ae0e815191d3dba45495b810840e8c",
+      "input_shape": [
+        1,
+        224,
+        224,
+        3
+      ],
+      "input_scale": 0.007843137718737125,
+      "input_zero": 127,
+      "output_shape": [
+        1,
+        1001
+      ],
+      "output_scale": 0.00390625,
+      "output_zero": 0,
+      "internal_tensor": 175,
+      "output_address": 809041920,
+      "output_offset": 128,
+      "commands": 56,
+      "parameter_bytes": 3692624,
+      "parameter2_bytes": 0,
+      "input_dtype": "uint8",
+      "output_dtype": "uint8",
+      "classes": 1001,
+      "source": {
+        "name": "tf2_mobilenet_v2_1.0_224_ptq",
+        "repo": "google-coral/test_data",
+        "commit": "104342d2d3480b3e66203073dac24f4e2dbb4c41",
+        "path": "tf2_mobilenet_v2_1.0_224_ptq.tflite",
+        "sha": "adc0326f06ade4b8d2a571a72d2486a260f987d4",
+        "bytes": 4070174
+      }
+    },
+    "lite0": {
+      "model_sha256": "bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16",
+      "input_shape": [
+        1,
+        224,
+        224,
+        3
+      ],
+      "input_scale": 0.012566016986966133,
+      "input_zero": 131,
+      "output_shape": [
+        1,
+        1000
+      ],
+      "output_scale": 0.00390625,
+      "output_zero": 0,
+      "internal_tensor": 163,
+      "output_address": 809041920,
+      "output_offset": 128,
+      "commands": 61,
+      "parameter_bytes": 3710336,
+      "parameter2_bytes": 1163776,
+      "input_dtype": "uint8",
+      "output_dtype": "uint8",
+      "classes": 1000,
+      "source": {
+        "repo": "litert-community/MediaPipe-ImageClassifier-EfficientNet-Lite0",
+        "commit": "a41ac2f251fb8f9e1f0d8cc12eea427d1c379cbc",
+        "path": "efficientnet_lite0_int8.tflite",
+        "expected_sha256": "bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16"
+      }
+    }
+  },
+  "failures": {},
+  "comparison": "LiteRT BUILTIN_REF INT8, dequantized probability error",
+  "sample_scope": "Three shared Penn-Fudan photo inputs; smoke test only",
+  "photos": {
+    "url": "https://www.cis.upenn.edu/~jshi/ped_html/PennFudanPed.zip",
+    "zip_sha256": "9095a9613c95586f1c7f2a327d454833d16e0f5e17e5f83d35027ffd315b48e2",
+    "rgbx_sha256": {
+      "FudanPed00001": "c627cc5fe83c8076b8ade7d98cce43225b70fc863697d94f3c6f2073cef9d033",
+      "FudanPed00006": "cc85400d9e096c6ed34b05403a1b1cc63a7843b0d929769b9828172e18d16ab8",
+      "PennPed00002": "a976a26d47c52a5066eba1dc38f5d48de4ed92e5c0b11e18f5ee92c3f856cf38"
+    }
+  }
+}

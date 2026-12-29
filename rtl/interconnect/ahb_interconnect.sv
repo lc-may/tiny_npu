@@ -49,6 +49,13 @@ module ahb_interconnect
     input  wire        m1_hready,
     input  wire        m1_hresp,
 
+`ifdef TANG_SDRAM
+    // S3 shares the master's address, control and write data wires.
+    output wire        m3_hsel,
+    input  wire [31:0] m3_hrdata,
+    input  wire        m3_hready,
+    input  wire        m3_hresp,
+`endif
     // AHB Slave 2: AHB-to-APB Bridge (0x4000_0000 - 0x4FFF_FFFF)
     output wire        m2_hsel,
     output wire [31:0] m2_haddr,
@@ -65,6 +72,12 @@ module ahb_interconnect
     wire sel_imem = in_rom(s_haddr);
     wire sel_dmem = in_sram(s_haddr);
     wire sel_apb  = in_apb(s_haddr);
+`ifdef TANG_SDRAM
+    wire sel_sd   = in_sdram(s_haddr);
+    assign m3_hsel = sel_sd;
+`else
+    wire sel_sd = 1'b0;
+`endif
 
     assign m0_hsel = sel_imem;
     assign m1_hsel = sel_dmem;
@@ -90,12 +103,12 @@ module ahb_interconnect
     assign m2_hwdata = s_hwdata;
 
     // Registered slave select for data phase multiplexing
-    logic [2:0] sel_q;
+    logic [3:0] sel_q;
     always_ff @(posedge hclk or negedge hreset_n) begin
         if (!hreset_n) begin
-            sel_q <= 3'b000;
+            sel_q <= 4'b0000;
         end else if (s_hready) begin
-            sel_q <= {sel_apb, sel_dmem, sel_imem};
+            sel_q <= {sel_sd, sel_apb, sel_dmem, sel_imem};
         end
     end
 
@@ -104,7 +117,7 @@ module ahb_interconnect
     // The first ERROR cycle holds HREADY low, which gives the master one cycle to
     // cancel the transfer it has already placed on the bus. IDLE and BUSY need no
     // response beyond a zero-wait OKAY, so they never start ERROR.
-    wire unmapped = s_htrans[1] && !(sel_imem || sel_dmem || sel_apb);
+    wire unmapped = s_htrans[1] && !(sel_imem || sel_dmem || sel_apb || sel_sd);
 
     logic err_first_q;
     logic err_second_q;
@@ -121,17 +134,24 @@ module ahb_interconnect
     // Read Data and Ready multiplexing
     always_comb begin
         case (sel_q)
-            3'b001: begin
+`ifdef TANG_SDRAM
+            4'b1000: begin
+                s_hrdata = m3_hrdata;
+                s_hready = m3_hready;
+                s_hresp  = m3_hresp;
+            end
+`endif
+            4'b0001: begin
                 s_hrdata = m0_hrdata;
                 s_hready = m0_hready;
                 s_hresp  = m0_hresp;
             end
-            3'b010: begin
+            4'b0010: begin
                 s_hrdata = m1_hrdata;
                 s_hready = m1_hready;
                 s_hresp  = m1_hresp;
             end
-            3'b100: begin
+            4'b0100: begin
                 s_hrdata = m2_hrdata;
                 s_hready = m2_hready;
                 s_hresp  = m2_hresp;

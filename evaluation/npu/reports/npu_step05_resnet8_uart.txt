@@ -1,0 +1,35 @@
+COM27 SRAM same_upper BOOT=True
+fs_sha256=41C7F370E7A604BF8BF4FF429BD947F07FD30F605FF8906FF753CAFF2118C224 repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W resnet8/FudanPed00001.cmd.params addr=0x30000000 bytes=82672 crc=FD4AB499 PASS
+W resnet8/FudanPed00001.cmd.rgbx addr=0x30390000 bytes=4096 crc=EA6C061A PASS
+W resnet8/FudanPed00001.cmd addr=0x30750000 bytes=1024 crc=7BDE5F8D PASS
+resnet8_FudanPed00001-resnet8 rc=0 status=2 index=15 cycles=1435460 fetch=1553 exec=1433891 reads=203192 writes=30227 hz=54000000 cpu_ticks=717957
+head stride=1 bytes=12 crc=02551E26
+resnet8_FudanPed00001-resnet8 matched=12 bytes PASS
+W resnet8/FudanPed00001.cmd.rgbx addr=0x30390000 bytes=4096 crc=EA6C061A PASS
+W resnet8/FudanPed00001.cmd addr=0x30750000 bytes=1024 crc=7BDE5F8D PASS
+resnet8_FudanPed00001-resnet8-r2 rc=0 status=2 index=15 cycles=1435460 fetch=1553 exec=1433891 reads=203192 writes=30227 hz=54000000 cpu_ticks=717957
+head stride=1 bytes=12 crc=02551E26
+resnet8_FudanPed00001-resnet8-r2 matched=12 bytes PASS
+W resnet8/FudanPed00006.cmd.rgbx addr=0x30390000 bytes=4096 crc=6A1AA9DC PASS
+W resnet8/FudanPed00001.cmd addr=0x30750000 bytes=1024 crc=7BDE5F8D PASS
+resnet8_FudanPed00006-resnet8 rc=0 status=2 index=15 cycles=1435460 fetch=1553 exec=1433891 reads=203192 writes=30227 hz=54000000 cpu_ticks=717957
+head stride=1 bytes=12 crc=DB27D321
+resnet8_FudanPed00006-resnet8 matched=12 bytes PASS
+W resnet8/FudanPed00006.cmd.rgbx addr=0x30390000 bytes=4096 crc=6A1AA9DC PASS
+W resnet8/FudanPed00001.cmd addr=0x30750000 bytes=1024 crc=7BDE5F8D PASS
+resnet8_FudanPed00006-resnet8-r2 rc=0 status=2 index=15 cycles=1435456 fetch=1553 exec=1433887 reads=203192 writes=30227 hz=54000000 cpu_ticks=717957
+head stride=1 bytes=12 crc=DB27D321
+resnet8_FudanPed00006-resnet8-r2 matched=12 bytes PASS
+W resnet8/PennPed00002.cmd.rgbx addr=0x30390000 bytes=4096 crc=E7878EED PASS
+W resnet8/FudanPed00001.cmd addr=0x30750000 bytes=1024 crc=7BDE5F8D PASS
+resnet8_PennPed00002-resnet8 rc=0 status=2 index=15 cycles=1435538 fetch=1548 exec=1433974 reads=203192 writes=30227 hz=54000000 cpu_ticks=717997
+head stride=1 bytes=12 crc=F1BD9FA7
+resnet8_PennPed00002-resnet8 matched=12 bytes PASS
+W resnet8/PennPed00002.cmd.rgbx addr=0x30390000 bytes=4096 crc=E7878EED PASS
+W resnet8/FudanPed00001.cmd addr=0x30750000 bytes=1024 crc=7BDE5F8D PASS
+resnet8_PennPed00002-resnet8-r2 rc=0 status=2 index=15 cycles=1435542 fetch=1552 exec=1433974 reads=203192 writes=30227 hz=54000000 cpu_ticks=717997
+head stride=1 bytes=12 crc=F1BD9FA7
+resnet8_PennPed00002-resnet8-r2 matched=12 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

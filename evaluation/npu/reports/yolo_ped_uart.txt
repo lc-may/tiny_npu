@@ -1,0 +1,55 @@
+COM27 SRAM yolo32 BOOT=True
+YOLO1 baud=500000 device=GW2AR-18C
+W ped.cmd.params addr=0x30000000 bytes=382448 crc=B345DDBA PASS
+W FudanPed00001.png4 addr=0x30100000 bytes=497496 crc=FCCB5036 PASS
+W FudanPed00001.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W base.cmd addr=0x30750000 bytes=8576 crc=EF58B6F0 PASS
+FudanPed00001-base rc=0 status=2 index=133 cycles=16966068 fetch=13044 exec=16952890 reads=1266682 writes=836087 hz=54000000 cpu_ticks=8483236
+head stride=8 bytes=15680 crc=1BB8F67B
+head stride=16 bytes=3920 crc=6D6300EF
+head stride=32 bytes=980 crc=DB5FA633
+FudanPed00001-base matched=20580 bytes PASS
+C FudanPed00001.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W ped.cmd addr=0x30750000 bytes=8192 crc=F86B1CEF PASS
+FudanPed00001-ped rc=0 status=2 index=127 cycles=16478930 fetch=12457 exec=16466345 reads=1224346 writes=793751 hz=54000000 cpu_ticks=8239676
+head stride=8 bytes=15680 crc=1BB8F67B
+head stride=16 bytes=3920 crc=6D6300EF
+head stride=32 bytes=980 crc=DB5FA633
+FudanPed00001-ped matched=20580 bytes PASS
+C FudanPed00001.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W FudanPed00006.png4 addr=0x30179758 bytes=293536 crc=A3888576 PASS
+W FudanPed00006.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W base.cmd addr=0x30750000 bytes=8576 crc=EF58B6F0 PASS
+FudanPed00006-base rc=0 status=2 index=133 cycles=16965927 fetch=13057 exec=16952736 reads=1266682 writes=836087 hz=54000000 cpu_ticks=8483156
+head stride=8 bytes=15680 crc=AE7894C6
+head stride=16 bytes=3920 crc=FAAF90F1
+head stride=32 bytes=980 crc=0BE5B698
+FudanPed00006-base matched=20580 bytes PASS
+C FudanPed00006.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W ped.cmd addr=0x30750000 bytes=8192 crc=F86B1CEF PASS
+FudanPed00006-ped rc=0 status=2 index=127 cycles=16479067 fetch=12444 exec=16466495 reads=1224346 writes=793751 hz=54000000 cpu_ticks=8239756
+head stride=8 bytes=15680 crc=AE7894C6
+head stride=16 bytes=3920 crc=FAAF90F1
+head stride=32 bytes=980 crc=0BE5B698
+FudanPed00006-ped matched=20580 bytes PASS
+C FudanPed00006.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W PennPed00002.png4 addr=0x301C11F8 bytes=443976 crc=B966FB09 PASS
+W PennPed00002.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W base.cmd addr=0x30750000 bytes=8576 crc=EF58B6F0 PASS
+PennPed00002-base rc=0 status=2 index=133 cycles=16965932 fetch=13061 exec=16952737 reads=1266682 writes=836087 hz=54000000 cpu_ticks=8483156
+head stride=8 bytes=15680 crc=CAF2E6A5
+head stride=16 bytes=3920 crc=F5B0294E
+head stride=32 bytes=980 crc=C2BA2404
+PennPed00002-base matched=20580 bytes PASS
+C PennPed00002.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W ped.cmd addr=0x30750000 bytes=8192 crc=F86B1CEF PASS
+PennPed00002-ped rc=0 status=2 index=127 cycles=16478942 fetch=12461 exec=16466353 reads=1224346 writes=793751 hz=54000000 cpu_ticks=8239676
+head stride=8 bytes=15680 crc=CAF2E6A5
+head stride=16 bytes=3920 crc=F5B0294E
+head stride=32 bytes=980 crc=C2BA2404
+PennPed00002-ped matched=20580 bytes PASS
+C PennPed00002.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+C FudanPed00001.png4 addr=0x30100000 bytes=497496 crc=FCCB5036 PASS
+C FudanPed00006.png4 addr=0x30179758 bytes=293536 crc=A3888576 PASS
+C PennPed00002.png4 addr=0x301C11F8 bytes=443976 crc=B966FB09 PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

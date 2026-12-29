@@ -1,0 +1,35 @@
+COM27 SRAM p1_full BOOT=True
+fs_sha256=6130A7E4D87CF08348D1BF6FCB71E578C30D30B75CC3F07505649F564C797E56 repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W FudanPed00001.cmd.params addr=0x30000000 bytes=2671016 crc=0332D7B0 PASS
+W FudanPed00001.cmd.rgbx addr=0x30390000 bytes=200704 crc=469F4F58 PASS
+W FudanPed00001.cmd addr=0x30750000 bytes=7488 crc=06BFE820 PASS
+FudanPed00001-npu rc=0 status=2 index=116 cycles=16606858 fetch=11375 exec=16595366 reads=1714792 writes=640886 hz=54000000 cpu_ticks=8303637
+head stride=1 bytes=1000 crc=11CCFDCC
+FudanPed00001-npu matched=1000 bytes PASS
+W FudanPed00001.cmd.rgbx addr=0x30390000 bytes=200704 crc=469F4F58 PASS
+W FudanPed00001.cmd addr=0x30750000 bytes=7488 crc=06BFE820 PASS
+FudanPed00001-npu-r2 rc=0 status=2 index=116 cycles=16607869 fetch=11379 exec=16596373 reads=1714792 writes=640886 hz=54000000 cpu_ticks=8304157
+head stride=1 bytes=1000 crc=11CCFDCC
+FudanPed00001-npu-r2 matched=1000 bytes PASS
+W FudanPed00006.cmd.rgbx addr=0x30390000 bytes=200704 crc=B584A6B9 PASS
+W FudanPed00006.cmd addr=0x30750000 bytes=7488 crc=06BFE820 PASS
+FudanPed00006-npu rc=0 status=2 index=116 cycles=16607863 fetch=11375 exec=16596371 reads=1714792 writes=640886 hz=54000000 cpu_ticks=8304157
+head stride=1 bytes=1000 crc=441F1834
+FudanPed00006-npu matched=1000 bytes PASS
+W FudanPed00006.cmd.rgbx addr=0x30390000 bytes=200704 crc=B584A6B9 PASS
+W FudanPed00006.cmd addr=0x30750000 bytes=7488 crc=06BFE820 PASS
+FudanPed00006-npu-r2 rc=0 status=2 index=116 cycles=16607865 fetch=11379 exec=16596369 reads=1714792 writes=640886 hz=54000000 cpu_ticks=8304157
+head stride=1 bytes=1000 crc=441F1834
+FudanPed00006-npu-r2 matched=1000 bytes PASS
+W PennPed00002.cmd.rgbx addr=0x30390000 bytes=200704 crc=8599AB41 PASS
+W PennPed00002.cmd addr=0x30750000 bytes=7488 crc=06BFE820 PASS
+PennPed00002-npu rc=0 status=2 index=116 cycles=16607865 fetch=11379 exec=16596369 reads=1714792 writes=640886 hz=54000000 cpu_ticks=8304157
+head stride=1 bytes=1000 crc=D735F374
+PennPed00002-npu matched=1000 bytes PASS
+W PennPed00002.cmd.rgbx addr=0x30390000 bytes=200704 crc=8599AB41 PASS
+W PennPed00002.cmd addr=0x30750000 bytes=7488 crc=06BFE820 PASS
+PennPed00002-npu-r2 rc=0 status=2 index=116 cycles=16607863 fetch=11375 exec=16596371 reads=1714792 writes=640886 hz=54000000 cpu_ticks=8304157
+head stride=1 bytes=1000 crc=D735F374
+PennPed00002-npu-r2 matched=1000 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

@@ -1,0 +1,407 @@
+{
+  "target": "p2_full_pipe",
+  "cases": [
+    {
+      "name": "vww__FudanPed00001",
+      "model": "vww",
+      "sample": "FudanPed00001",
+      "count": 30,
+      "cmd": {
+        "file": "vww__FudanPed00001.cmd",
+        "offset": 7667712,
+        "length": 1920,
+        "crc": 1901692206
+      },
+      "image": {
+        "file": "vww__FudanPed00001.cmd.rgbx",
+        "offset": 3735552,
+        "length": 36864,
+        "crc": 3750576915
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 4,
+          "stride": 1
+        }
+      ],
+      "reference_file": "vww__FudanPed00001.litert.bin",
+      "reference_dtype": "int8",
+      "valid_classes": 2,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128,
+      "params": {
+        "file": "vww__FudanPed00001.cmd.params",
+        "offset": 0,
+        "length": 242528,
+        "crc": 972183541
+      }
+    },
+    {
+      "name": "vww__FudanPed00006",
+      "model": "vww",
+      "sample": "FudanPed00006",
+      "count": 30,
+      "cmd": {
+        "file": "vww__FudanPed00006.cmd",
+        "offset": 7667712,
+        "length": 1920,
+        "crc": 1901692206
+      },
+      "image": {
+        "file": "vww__FudanPed00006.cmd.rgbx",
+        "offset": 3735552,
+        "length": 36864,
+        "crc": 502933881
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 4,
+          "stride": 1
+        }
+      ],
+      "reference_file": "vww__FudanPed00006.litert.bin",
+      "reference_dtype": "int8",
+      "valid_classes": 2,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128
+    },
+    {
+      "name": "vww__PennPed00002",
+      "model": "vww",
+      "sample": "PennPed00002",
+      "count": 30,
+      "cmd": {
+        "file": "vww__PennPed00002.cmd",
+        "offset": 7667712,
+        "length": 1920,
+        "crc": 1901692206
+      },
+      "image": {
+        "file": "vww__PennPed00002.cmd.rgbx",
+        "offset": 3735552,
+        "length": 36864,
+        "crc": 1780399672
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 4,
+          "stride": 1
+        }
+      ],
+      "reference_file": "vww__PennPed00002.litert.bin",
+      "reference_dtype": "int8",
+      "valid_classes": 2,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128
+    },
+    {
+      "name": "resnet8__FudanPed00001",
+      "model": "resnet8",
+      "sample": "FudanPed00001",
+      "count": 17,
+      "cmd": {
+        "file": "resnet8__FudanPed00001.cmd",
+        "offset": 7667712,
+        "length": 1088,
+        "crc": 3350020877
+      },
+      "image": {
+        "file": "resnet8__FudanPed00001.cmd.rgbx",
+        "offset": 3735552,
+        "length": 4096,
+        "crc": 3932947994
+      },
+      "heads": [
+        {
+          "address": 810352640,
+          "bytes": 12,
+          "stride": 1
+        }
+      ],
+      "reference_file": "resnet8__FudanPed00001.litert.bin",
+      "reference_dtype": "int8",
+      "valid_classes": 10,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128,
+      "params": {
+        "file": "resnet8__FudanPed00001.cmd.params",
+        "offset": 0,
+        "length": 83696,
+        "crc": 4047337312
+      }
+    },
+    {
+      "name": "resnet8__FudanPed00006",
+      "model": "resnet8",
+      "sample": "FudanPed00006",
+      "count": 17,
+      "cmd": {
+        "file": "resnet8__FudanPed00006.cmd",
+        "offset": 7667712,
+        "length": 1088,
+        "crc": 3350020877
+      },
+      "image": {
+        "file": "resnet8__FudanPed00006.cmd.rgbx",
+        "offset": 3735552,
+        "length": 4096,
+        "crc": 1780132316
+      },
+      "heads": [
+        {
+          "address": 810352640,
+          "bytes": 12,
+          "stride": 1
+        }
+      ],
+      "reference_file": "resnet8__FudanPed00006.litert.bin",
+      "reference_dtype": "int8",
+      "valid_classes": 10,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128
+    },
+    {
+      "name": "resnet8__PennPed00002",
+      "model": "resnet8",
+      "sample": "PennPed00002",
+      "count": 17,
+      "cmd": {
+        "file": "resnet8__PennPed00002.cmd",
+        "offset": 7667712,
+        "length": 1088,
+        "crc": 3350020877
+      },
+      "image": {
+        "file": "resnet8__PennPed00002.cmd.rgbx",
+        "offset": 3735552,
+        "length": 4096,
+        "crc": 3884420845
+      },
+      "heads": [
+        {
+          "address": 810352640,
+          "bytes": 12,
+          "stride": 1
+        }
+      ],
+      "reference_file": "resnet8__PennPed00002.litert.bin",
+      "reference_dtype": "int8",
+      "valid_classes": 10,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128
+    },
+    {
+      "name": "mbv2__FudanPed00001",
+      "model": "mbv2",
+      "sample": "FudanPed00001",
+      "count": 56,
+      "cmd": {
+        "file": "mbv2__FudanPed00001.cmd",
+        "offset": 7667712,
+        "length": 3584,
+        "crc": 2995014959
+      },
+      "image": {
+        "file": "mbv2__FudanPed00001.cmd.rgbx",
+        "offset": 3735552,
+        "length": 200704,
+        "crc": 3539562749
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 1004,
+          "stride": 1
+        }
+      ],
+      "reference_file": "mbv2__FudanPed00001.litert.bin",
+      "reference_dtype": "uint8",
+      "valid_classes": 1001,
+      "output_offset": 128,
+      "reference_scale": 0.00390625,
+      "reference_zero": 0,
+      "params": {
+        "file": "mbv2__FudanPed00001.cmd.params",
+        "offset": 0,
+        "length": 3692624,
+        "crc": 3333133566
+      }
+    },
+    {
+      "name": "mbv2__FudanPed00006",
+      "model": "mbv2",
+      "sample": "FudanPed00006",
+      "count": 56,
+      "cmd": {
+        "file": "mbv2__FudanPed00006.cmd",
+        "offset": 7667712,
+        "length": 3584,
+        "crc": 2995014959
+      },
+      "image": {
+        "file": "mbv2__FudanPed00006.cmd.rgbx",
+        "offset": 3735552,
+        "length": 200704,
+        "crc": 1024360900
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 1004,
+          "stride": 1
+        }
+      ],
+      "reference_file": "mbv2__FudanPed00006.litert.bin",
+      "reference_dtype": "uint8",
+      "valid_classes": 1001,
+      "output_offset": 128,
+      "reference_scale": 0.00390625,
+      "reference_zero": 0
+    },
+    {
+      "name": "mbv2__PennPed00002",
+      "model": "mbv2",
+      "sample": "PennPed00002",
+      "count": 56,
+      "cmd": {
+        "file": "mbv2__PennPed00002.cmd",
+        "offset": 7667712,
+        "length": 3584,
+        "crc": 2995014959
+      },
+      "image": {
+        "file": "mbv2__PennPed00002.cmd.rgbx",
+        "offset": 3735552,
+        "length": 200704,
+        "crc": 2152976819
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 1004,
+          "stride": 1
+        }
+      ],
+      "reference_file": "mbv2__PennPed00002.litert.bin",
+      "reference_dtype": "uint8",
+      "valid_classes": 1001,
+      "output_offset": 128,
+      "reference_scale": 0.00390625,
+      "reference_zero": 0
+    },
+    {
+      "name": "lite0__FudanPed00001",
+      "model": "lite0",
+      "sample": "FudanPed00001",
+      "count": 61,
+      "cmd": {
+        "file": "lite0__FudanPed00001.cmd",
+        "offset": 7667712,
+        "length": 3904,
+        "crc": 1020977450
+      },
+      "image": {
+        "file": "lite0__FudanPed00001.cmd.rgbx",
+        "offset": 3735552,
+        "length": 200704,
+        "crc": 3539562749
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 1000,
+          "stride": 1
+        }
+      ],
+      "reference_file": "lite0__FudanPed00001.litert.bin",
+      "reference_dtype": "uint8",
+      "valid_classes": 1000,
+      "output_offset": 128,
+      "reference_scale": 0.00390625,
+      "reference_zero": 0,
+      "params": {
+        "file": "lite0__FudanPed00001.cmd.params",
+        "offset": 0,
+        "length": 3710336,
+        "crc": 481676065
+      },
+      "params2": {
+        "file": "lite0__FudanPed00001.cmd.params2",
+        "offset": 6488064,
+        "length": 1163776,
+        "crc": 2696143107
+      }
+    },
+    {
+      "name": "lite0__FudanPed00006",
+      "model": "lite0",
+      "sample": "FudanPed00006",
+      "count": 61,
+      "cmd": {
+        "file": "lite0__FudanPed00006.cmd",
+        "offset": 7667712,
+        "length": 3904,
+        "crc": 1020977450
+      },
+      "image": {
+        "file": "lite0__FudanPed00006.cmd.rgbx",
+        "offset": 3735552,
+        "length": 200704,
+        "crc": 1024360900
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 1000,
+          "stride": 1
+        }
+      ],
+      "reference_file": "lite0__FudanPed00006.litert.bin",
+      "reference_dtype": "uint8",
+      "valid_classes": 1000,
+      "output_offset": 128,
+      "reference_scale": 0.00390625,
+      "reference_zero": 0
+    },
+    {
+      "name": "lite0__PennPed00002",
+      "model": "lite0",
+      "sample": "PennPed00002",
+      "count": 61,
+      "cmd": {
+        "file": "lite0__PennPed00002.cmd",
+        "offset": 7667712,
+        "length": 3904,
+        "crc": 1020977450
+      },
+      "image": {
+        "file": "lite0__PennPed00002.cmd.rgbx",
+        "offset": 3735552,
+        "length": 200704,
+        "crc": 2152976819
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 1000,
+          "stride": 1
+        }
+      ],
+      "reference_file": "lite0__PennPed00002.litert.bin",
+      "reference_dtype": "uint8",
+      "valid_classes": 1000,
+      "output_offset": 128,
+      "reference_scale": 0.00390625,
+      "reference_zero": 0
+    }
+  ]
+}

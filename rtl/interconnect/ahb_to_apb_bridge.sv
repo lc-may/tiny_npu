@@ -36,6 +36,11 @@ module ahb_to_apb_bridge
     output wire        psel_timer, // 0x4000_3000 - 0x4000_3FFF
 
     // Peripheral Inputs
+`ifdef TANG_NPU
+    output wire        psel_npu,
+    input  wire        pready_npu,
+    input  wire [31:0] prdata_npu,
+`endif
     input  wire [31:0] prdata_uart,
     input  wire        pready_uart,
     input  wire        pslverr_uart,
@@ -66,6 +71,9 @@ module ahb_to_apb_bridge
     // A transfer the bridge refuses itself: no peripheral block, or misaligned.
     wire invalid_transfer =
         !(in_apb_block(haddr, UART_BASE) ||
+`ifdef TANG_NPU
+          in_apb_block(haddr, NPU_BASE) ||
+`endif
           in_apb_block(haddr, SPI_BASE) ||
           in_apb_block(haddr, GPIO_BASE) ||
           in_apb_block(haddr, TIMER_BASE)) ||
@@ -81,13 +89,23 @@ module ahb_to_apb_bridge
     assign psel_spi  = apb_active && sel_spi_raw;
     assign psel_gpio = apb_active && sel_gpio_raw;
     assign psel_timer = apb_active && sel_timer_raw;
-    wire selected_pready = sel_uart_raw ? pready_uart :
+`ifdef TANG_NPU
+    wire sel_npu_raw = in_apb_block(paddr,NPU_BASE);
+    assign psel_npu = apb_active && sel_npu_raw;
+    wire [31:0] npu_data = prdata_npu;
+    wire npu_ack = pready_npu;
+`else
+    wire sel_npu_raw = 1'b0;
+    wire [31:0] npu_data = 32'd0;
+    wire npu_ack = 1'b0;
+`endif
+    wire selected_pready = sel_npu_raw ? npu_ack : sel_uart_raw ? pready_uart :
                            sel_spi_raw  ? pready_spi  :
                            sel_gpio_raw ? pready_gpio : pready_timer;
-    wire [31:0] selected_prdata = sel_uart_raw ? prdata_uart :
+    wire [31:0] selected_prdata = sel_npu_raw ? npu_data : sel_uart_raw ? prdata_uart :
                                   sel_spi_raw  ? prdata_spi  :
                                   sel_gpio_raw ? prdata_gpio : prdata_timer;
-    wire selected_pslverr = sel_uart_raw ? pslverr_uart :
+    wire selected_pslverr = sel_npu_raw ? 1'b0 : sel_uart_raw ? pslverr_uart :
                             sel_spi_raw  ? pslverr_spi  :
                             sel_gpio_raw ? pslverr_gpio : pslverr_timer;
     assign hresp = hreset_n && ((state == ST_ERROR1) || (state == ST_ERROR2));
@@ -124,7 +142,9 @@ module ahb_to_apb_bridge
                             2: pstrb <= 4'b1111;
                             default: pstrb <= 0;
                         endcase
-                        state <= invalid_transfer ? ST_ERROR1 : ST_SETUP;
+                        // Icarus 14 rejects a ternary assignment to this enum.
+                        if (invalid_transfer) state <= ST_ERROR1;
+                        else state <= ST_SETUP;
                     end else state <= ST_IDLE;
                 end
                 ST_SETUP: begin

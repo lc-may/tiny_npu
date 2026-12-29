@@ -1,0 +1,21 @@
+probe,op,inputs,output,vela_graph,baseline,tiny_path_or_limit,commands,cycles,reads,writes,elements,unequal,max_lsb,board_mean_cycles,board_ms,rtl_variant,variant
+rgb3_s2,CONV_2D,1x16x16x3 8x3x3x3 8,1x8x8x8,ethos-u,rewrite,CONV3,1,4152,590,128,512,1,1,4152.5,0.076898,p2_full_pipe,p2_full_pipe
+pw,CONV_2D,1x16x16x16 32x1x1x16 32,1x16x16x32,ethos-u,one,PW,1,33610,1248,2048,8192,34,1,33610.5,0.622417,p2_full_pipe,p2_full_pipe
+pw_s2,CONV_2D,1x16x16x16 32x1x1x16 32,1x8x8x32,ethos-u,rewrite,DW+PW,2,15738,1588,768,2048,7,1,15724.5,0.291194,p2_full_pipe,p2_full_pipe
+dw3,DEPTHWISE_CONV_2D,1x16x16x16 1x3x3x16 16,1x16x16x16,ethos-u,one,DW,1,18102,1108,1024,4096,15,1,18111,0.335389,p2_full_pipe,p2_full_pipe
+dw3_s2,DEPTHWISE_CONV_2D,1x16x16x16 1x3x3x16 16,1x8x8x16,ethos-u,rewrite,DW,1,6884,1108,256,1024,2,1,6884,0.127481,p2_full_pipe,p2_full_pipe
+dw5,DEPTHWISE_CONV_2D,1x16x16x16 1x5x5x16 16,1x16x16x16,ethos-u,gap,DW5,1,22646,1172,1024,4096,14,1,22637.5,0.419213,p2_full_pipe,p2_full_pipe
+dense3_c64,CONV_2D,1x16x16x64 64x3x3x64 64,1x16x16x64,ethos-u,one,DENSE3,1,638887,127936,4096,16384,22,1,638889.5,11.831287,p2_full_pipe,p2_full_pipe
+dense3_c256,CONV_2D,1x16x16x256 256x3x3x256 256,1x16x16x256,ethos-u,gap,DENSE3,1,25252465,8815360,16384,65536,53,1,25252464,467.638222,p2_full_pipe,p2_full_pipe
+fc,FULLY_CONNECTED,1x256 10x256 10,1x10,ethos-u,one,FC,1,2484,868,3,10,0,0,2485.5,0.046028,p2_full_pipe,p2_full_pipe
+add,ADD,1x16x16x16 1x16x16x16,1x16x16x16,ethos-u,one,ADD,1,40276,2048,1024,4096,0,0,40275,0.745833,p2_full_pipe,p2_full_pipe
+mul_channel,MUL,1x16x16x16 1x1x1x16,1x16x16x16,ethos-u,gap,MUL,1,37742,2048,1024,4096,23,1,37742.5,0.698935,p2_full_pipe,p2_full_pipe
+relu6,RELU6,1x16x16x16,1x16x16x16,ethos-u,one,RELU6,1,16615,1024,1024,4096,0,0,16615.5,0.307694,p2_full_pipe,p2_full_pipe
+hard_swish,HARD_SWISH,1x16x16x16,1x16x16x16,ethos-u,gap,LUT,1,26989,1088,1024,4096,0,0,26985,0.499722,p2_full_pipe,p2_full_pipe
+gap,AVERAGE_POOL_2D,1x16x16x16,1x1x1x16,ethos-u,one,GAP,1,8975,1024,4,16,0,0,8976.5,0.166231,p2_full_pipe,p2_full_pipe
+avg2_s2,AVERAGE_POOL_2D,1x16x16x16,1x8x8x16,ethos-u,gap,AVGPOOL,1,23842,1024,256,1024,0,0,23839,0.441463,p2_full_pipe,p2_full_pipe
+max3_s2,MAX_POOL_2D,1x16x16x16,1x7x7x16,ethos-u,gap,MAXPOOL,1,21352,1764,196,784,0,0,21350.5,0.39538,p2_full_pipe,p2_full_pipe
+concat,CONCATENATION,1x16x16x16 1x16x16x16,1x16x16x32,ethos-u,one,CONCAT,1,35557,2048,2048,8192,0,0,35561.5,0.658546,p2_full_pipe,p2_full_pipe
+nearest2,RESIZE_NEAREST_NEIGHBOR,1x16x16x16 2,1x32x32x16,ethos-u,one,UP2,1,72096,4096,4096,16384,0,0,72099,1.335167,p2_full_pipe,p2_full_pipe
+bilinear2,RESIZE_BILINEAR,1x16x16x16 2,1x32x32x16,ethos-u,gap,UP2+AVGPOOL,2,447282,19972,8192,16384,0,0,447284,8.283037,p2_full_pipe,p2_full_pipe
+softmax,SOFTMAX,1x10,1x10,ethos-u,gap,SOFTMAX,1,2441,265,3,10,0,0,2440,0.045185,p2_full_pipe,p2_full_pipe

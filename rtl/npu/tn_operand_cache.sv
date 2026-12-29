@@ -1,0 +1,75 @@
+// 片上操作数存储。所有 RAM 同步读，仅读使能后的有效数据会送入 MAC。
+// 空间路径把同一行字复制到 4 个 bank，可同时读取 4 个相邻的输出窗口。
+// PW/FC/DENSE3 路径按像素号 mod 4 分库，每库每地址保存 4 个输入通道。
+// 激活缓存 16 KiB，启用 DW5 后 32 KiB。复位不清 RAM，避免破坏 BSRAM 推断。
+module tn_operand_cache (
+    input wire clk, spatial, step2, xfill, wfill,
+    input wire [31:0] fill_word, weight_word,
+    input wire [7:0] cx, col,
+    input wire [2:0] line_bank, tx, ty,
+    input wire [1:0] row,
+    input wire [10:0] offset, inner, k,
+`ifdef TN_P2_REUSE
+    // 权重驻留时，激活仍按段内 k 读取；weight_k 是 OC4 组内绝对 K。
+    input wire [11:0] weight_k,
+`endif
+    output wire [127:0] pixels,
+    output wire [31:0] wreg
+`ifdef TN_MAC32
+    , output wire [31:0] w_odd
+`endif
+);
+    // DW5 保留 8 行，每行 256 个字，支持 224 宽度和左右各两个补边。
+`ifdef TN_DW5
+    localparam AW=11;
+`else
+    localparam AW=10;
+`endif
+    wire [10:0] xwrite=spatial ? {line_bank,col} : offset+inner;
+    wire [10:0] xread=offset+{2'd0,k[10:2]};
+    genvar bank;
+    generate for (bank=0;bank<4;bank=bank+1) begin: cache
+        reg [31:0] xbuf[0:(1<<AW)-1];
+        reg [31:0] out;
+        localparam [7:0] B=bank;
+        wire [7:0] sx=cx+{5'b0,tx}+(step2 ? (B<<1) : B);
+        wire [10:0] read_index=spatial ? {ty,sx} : xread;
+        always @(posedge clk) begin
+            if (xfill && (spatial || row==bank)) xbuf[xwrite[AW-1:0]]<=fill_word;
+            out<=xbuf[read_index[AW-1:0]];
+        end
+        assign pixels[bank*32+:32]=out;
+    end endgenerate
+`ifdef TN_MAC32
+    // 每个 K 项为一个 OC4 字，偶数和奇数分库，单拍读取两个相邻 K。
+    // REUSE 将两库各扩到 2048 字，最多容纳完整的 4096-K 权重组。
+`ifdef TN_P2_REUSE
+    localparam WA=11;
+    wire [WA:0] weight_addr=weight_k;
+`else
+    localparam WA=10;
+    wire [WA:0] weight_addr=k;
+`endif
+    reg [31:0] weights_even[0:(1<<WA)-1], weights_odd[0:(1<<WA)-1];
+    reg [31:0] w_even, odd_data;
+    assign w_odd=odd_data;
+    reg select_odd;
+    always @(posedge clk) begin
+        if (wfill && !weight_addr[0]) weights_even[weight_addr[WA:1]]<=weight_word;
+        if (wfill && weight_addr[0]) weights_odd[weight_addr[WA:1]]<=weight_word;
+        w_even<=weights_even[weight_addr[WA:1]];
+        odd_data<=weights_odd[weight_addr[WA:1]];
+        select_odd<=weight_addr[0];
+    end
+    assign wreg=select_odd ? w_odd : w_even;
+
+`else
+    reg [31:0] weights[0:2047];
+    reg [31:0] weight_data;
+    always @(posedge clk) begin
+        if (wfill) weights[k]<=weight_word;
+        weight_data<=weights[k];
+    end
+    assign wreg=weight_data;
+`endif
+endmodule

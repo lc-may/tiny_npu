@@ -21,7 +21,7 @@ module fpga_top_spi_demo (
 );
 
     fpga_top #(
-        .BOOT_HEX_FILE ("../../sw/firmware_spi_demo.hex")
+        .BOOT_HEX_FILE ("../../sdk/out/firmware_spi_demo.hex")
     ) u_fpga_top (
         .clk_27m  (clk_27m),
         .btn_s1   (btn_s1),

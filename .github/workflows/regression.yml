@@ -10,8 +10,6 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-latest
-    # Ubuntu 22.04 provides GCC 10.2, which reproduces the checked-in sw/firmware.hex.
-    # Another compiler version would fail that check without any source change.
     container: ubuntu:22.04
     steps:
       - name: Install tools

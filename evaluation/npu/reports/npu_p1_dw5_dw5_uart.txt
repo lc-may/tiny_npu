@@ -1,0 +1,109 @@
+COM27 SRAM p1_dw5 BOOT=True
+fs_sha256=F88372213FC32936E1687363134C340540FC57DD90757526E337EB1074B9A14E repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W dw5.cmd.params addr=0x30000000 bytes=592 crc=06237A08 PASS
+W dw5.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W dw5.cmd addr=0x30750000 bytes=64 crc=7CA59ECC PASS
+dw5-npu rc=0 status=2 index=0 cycles=20360 fetch=96 exec=20263 reads=1172 writes=1024 hz=54000000 cpu_ticks=10397
+head stride=1 bytes=2048 crc=86E2F803
+head stride=1 bytes=2048 crc=B40F731B
+dw5-npu matched=4096 bytes PASS
+W dw5.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W dw5.cmd addr=0x30750000 bytes=64 crc=7CA59ECC PASS
+dw5-npu-r2 rc=0 status=2 index=0 cycles=20366 fetch=96 exec=20269 reads=1172 writes=1024 hz=54000000 cpu_ticks=10397
+head stride=1 bytes=2048 crc=86E2F803
+head stride=1 bytes=2048 crc=B40F731B
+dw5-npu-r2 matched=4096 bytes PASS
+W dw5_9x10.cmd.params addr=0x30000000 bytes=148 crc=05566E79 PASS
+W dw5_9x10.cmd.rgbx addr=0x30390000 bytes=360 crc=C5BBE1DA PASS
+W dw5_9x10.cmd addr=0x30750000 bytes=64 crc=D169675F PASS
+dw5_9x10-npu rc=0 status=2 index=0 cycles=1082 fetch=96 exec=985 reads=127 writes=25 hz=54000000 cpu_ticks=757
+head stride=1 bytes=100 crc=6DA499E3
+dw5_9x10-npu matched=100 bytes PASS
+W dw5_9x10.cmd.rgbx addr=0x30390000 bytes=360 crc=C5BBE1DA PASS
+W dw5_9x10.cmd addr=0x30750000 bytes=64 crc=D169675F PASS
+dw5_9x10-npu-r2 rc=0 status=2 index=0 cycles=1086 fetch=100 exec=985 reads=127 writes=25 hz=54000000 cpu_ticks=757
+head stride=1 bytes=100 crc=6DA499E3
+dw5_9x10-npu-r2 matched=100 bytes PASS
+W dw5_10x9.cmd.params addr=0x30000000 bytes=148 crc=7D34A96D PASS
+W dw5_10x9.cmd.rgbx addr=0x30390000 bytes=360 crc=61222626 PASS
+W dw5_10x9.cmd addr=0x30750000 bytes=64 crc=46B43D6F PASS
+dw5_10x9-npu rc=0 status=2 index=0 cycles=1094 fetch=96 exec=997 reads=127 writes=25 hz=54000000 cpu_ticks=757
+head stride=1 bytes=100 crc=F607CDC8
+dw5_10x9-npu matched=100 bytes PASS
+W dw5_10x9.cmd.rgbx addr=0x30390000 bytes=360 crc=61222626 PASS
+W dw5_10x9.cmd addr=0x30750000 bytes=64 crc=46B43D6F PASS
+dw5_10x9-npu-r2 rc=0 status=2 index=0 cycles=1092 fetch=96 exec=995 reads=127 writes=25 hz=54000000 cpu_ticks=757
+head stride=1 bytes=100 crc=F607CDC8
+dw5_10x9-npu-r2 matched=100 bytes PASS
+W dw5_10x10.cmd.params addr=0x30000000 bytes=148 crc=A36A4B4C PASS
+W dw5_10x10.cmd.rgbx addr=0x30390000 bytes=400 crc=B7879DE4 PASS
+W dw5_10x10.cmd addr=0x30750000 bytes=64 crc=F90BD0F0 PASS
+dw5_10x10-npu rc=0 status=2 index=0 cycles=1115 fetch=100 exec=1014 reads=137 writes=25 hz=54000000 cpu_ticks=757
+head stride=1 bytes=100 crc=C6D7A9F1
+dw5_10x10-npu matched=100 bytes PASS
+W dw5_10x10.cmd.rgbx addr=0x30390000 bytes=400 crc=B7879DE4 PASS
+W dw5_10x10.cmd addr=0x30750000 bytes=64 crc=F90BD0F0 PASS
+dw5_10x10-npu-r2 rc=0 status=2 index=0 cycles=1115 fetch=100 exec=1014 reads=137 writes=25 hz=54000000 cpu_ticks=757
+head stride=1 bytes=100 crc=C6D7A9F1
+dw5_10x10-npu-r2 matched=100 bytes PASS
+W dw5_224x224.cmd.params addr=0x30000000 bytes=148 crc=DD1E2F96 PASS
+W dw5_224x224.cmd.rgbx addr=0x30390000 bytes=200704 crc=ADA5493C PASS
+W dw5_224x224.cmd addr=0x30750000 bytes=64 crc=DCF815DB PASS
+dw5_224x224-npu rc=0 status=2 index=0 cycles=317391 fetch=96 exec=317294 reads=50213 writes=12544 hz=54000000 cpu_ticks=158917
+head stride=1 bytes=2048 crc=06F4A58C
+head stride=1 bytes=2048 crc=CD1AA58A
+head stride=1 bytes=2048 crc=1B78FFB4
+head stride=1 bytes=2048 crc=561F50F4
+head stride=1 bytes=2048 crc=28B72567
+head stride=1 bytes=2048 crc=8751E5A5
+head stride=1 bytes=2048 crc=0B30E2A2
+head stride=1 bytes=2048 crc=08B8BE8B
+head stride=1 bytes=2048 crc=B9C0EBB7
+head stride=1 bytes=2048 crc=FF7636AF
+head stride=1 bytes=2048 crc=309C2138
+head stride=1 bytes=2048 crc=4F65DB95
+head stride=1 bytes=2048 crc=5075EDAA
+head stride=1 bytes=2048 crc=3034C5A8
+head stride=1 bytes=2048 crc=0B4AC5FF
+head stride=1 bytes=2048 crc=E98F0245
+head stride=1 bytes=2048 crc=D292466B
+head stride=1 bytes=2048 crc=1F3460E1
+head stride=1 bytes=2048 crc=9E1A5B58
+head stride=1 bytes=2048 crc=988D75FF
+head stride=1 bytes=2048 crc=95AE0B1F
+head stride=1 bytes=2048 crc=9CB476DB
+head stride=1 bytes=2048 crc=B9112B52
+head stride=1 bytes=2048 crc=1C07BA71
+head stride=1 bytes=1024 crc=DC9F6C89
+dw5_224x224-npu matched=50176 bytes PASS
+W dw5_224x224.cmd.rgbx addr=0x30390000 bytes=200704 crc=ADA5493C PASS
+W dw5_224x224.cmd addr=0x30750000 bytes=64 crc=DCF815DB PASS
+dw5_224x224-npu-r2 rc=0 status=2 index=0 cycles=317399 fetch=96 exec=317302 reads=50213 writes=12544 hz=54000000 cpu_ticks=158917
+head stride=1 bytes=2048 crc=06F4A58C
+head stride=1 bytes=2048 crc=CD1AA58A
+head stride=1 bytes=2048 crc=1B78FFB4
+head stride=1 bytes=2048 crc=561F50F4
+head stride=1 bytes=2048 crc=28B72567
+head stride=1 bytes=2048 crc=8751E5A5
+head stride=1 bytes=2048 crc=0B30E2A2
+head stride=1 bytes=2048 crc=08B8BE8B
+head stride=1 bytes=2048 crc=B9C0EBB7
+head stride=1 bytes=2048 crc=FF7636AF
+head stride=1 bytes=2048 crc=309C2138
+head stride=1 bytes=2048 crc=4F65DB95
+head stride=1 bytes=2048 crc=5075EDAA
+head stride=1 bytes=2048 crc=3034C5A8
+head stride=1 bytes=2048 crc=0B4AC5FF
+head stride=1 bytes=2048 crc=E98F0245
+head stride=1 bytes=2048 crc=D292466B
+head stride=1 bytes=2048 crc=1F3460E1
+head stride=1 bytes=2048 crc=9E1A5B58
+head stride=1 bytes=2048 crc=988D75FF
+head stride=1 bytes=2048 crc=95AE0B1F
+head stride=1 bytes=2048 crc=9CB476DB
+head stride=1 bytes=2048 crc=B9112B52
+head stride=1 bytes=2048 crc=1C07BA71
+head stride=1 bytes=1024 crc=DC9F6C89
+dw5_224x224-npu-r2 matched=50176 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

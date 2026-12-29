@@ -13,23 +13,8 @@ PATH="$HOME/.local/bin:$PATH"
 PRIM="$IBEX_DIR/vendor/lowrisc_ip/ip/prim/rtl"
 PRIM_GENERIC="$IBEX_DIR/vendor/lowrisc_ip/ip/prim_generic/rtl"
 
-# The heartbeat is sped up so simulation can watch it. MISO is looped back in the
-# testbench, so the firmware also checks the received SPI byte.
-make -C sw clean NAME=firmware_sim > /dev/null
-make -C sw firmware_sim.hex NAME=firmware_sim CFLAGS_EXTRA="-DHEARTBEAT_BIT=12 -DSPI_LOOPBACK"
-make -C sw clean NAME=firmware_trap > /dev/null
-make -C sw firmware_trap.hex NAME=firmware_trap CFLAGS_EXTRA="-DFORCE_MISALIGNED_STORE"
-make -C sw clean NAME=firmware_rom_fault > /dev/null
-make -C sw firmware_rom_fault.hex NAME=firmware_rom_fault CFLAGS_EXTRA="-DFORCE_ROM_STORE"
-make -C sw clean NAME=firmware_spi_demo > /dev/null
-make -C sw firmware_spi_demo.hex NAME=firmware_spi_demo CFLAGS_EXTRA="-DSPI_DEMO"
-make -C sw clean NAME=firmware_unmapped > /dev/null
-make -C sw firmware_unmapped.hex NAME=firmware_unmapped CFLAGS_EXTRA="-DFORCE_UNMAPPED_STORE"
-make -C sw clean NAME=firmware_apb_fault > /dev/null
-make -C sw firmware_apb_fault.hex NAME=firmware_apb_fault CFLAGS_EXTRA="-DFORCE_APB_SLVERR"
-# The SRAM application the bootloader test sends, as one little-endian word per line.
-make -C sw app > /dev/null
-od -An -tx4 -v -w4 sw/app_hello.bin | sed 's/ //g' > sw/app_hello.hex
+# Build the loopback, fault and SPI ROMs plus the SRAM bootloader payload.
+make -B -C sdk sim-images
 
 SOURCES=(
     "$IBEX_DIR/rtl/ibex_pkg.sv"
@@ -104,14 +89,14 @@ verilator --binary --timing --assert -j 0 -Wno-fatal -Wno-lint -Wno-style \
 echo "--- Firmware run"
 "$OBJ_DIR/sim"
 echo "--- Misaligned store run"
-"$OBJ_DIR/sim" +image=sw/firmware_trap.hex +expect_trap
+"$OBJ_DIR/sim" +image=sdk/out/firmware_trap.hex +expect_trap
 echo "--- ROM store run"
-"$OBJ_DIR/sim" +image=sw/firmware_rom_fault.hex +expect_rom_fault
+"$OBJ_DIR/sim" +image=sdk/out/firmware_rom_fault.hex +expect_rom_fault
 echo "--- Unmapped store run"
-"$OBJ_DIR/sim" +image=sw/firmware_unmapped.hex +expect_unmapped_fault
+"$OBJ_DIR/sim" +image=sdk/out/firmware_unmapped.hex +expect_unmapped_fault
 echo "--- APB store to a missing UART register, answered with PSLVERR"
-"$OBJ_DIR/sim" +image=sw/firmware_apb_fault.hex +expect_apb_fault
+"$OBJ_DIR/sim" +image=sdk/out/firmware_apb_fault.hex +expect_apb_fault
 echo "--- SPI demo run, with a model of the external slave"
-"$OBJ_DIR/sim" +image=sw/firmware_spi_demo.hex +spi_demo
-echo "--- Bootloader run: S2 at reset, refused headers, a bad CRC, then app_hello from SRAM"
-"$OBJ_DIR/sim" +boot_test +app=sw/app_hello.hex +app_len=$(stat -c %s sw/app_hello.bin)
+"$OBJ_DIR/sim" +image=sdk/out/firmware_spi_demo.hex +spi_demo
+echo "--- Bootloader run: S2 at reset, refused headers, a bad CRC, then FreeRTOS from SRAM"
+"$OBJ_DIR/sim" +boot_test +app=sdk/out/sram.hex +app_len=$(stat -c %s sdk/out/sram.bin)

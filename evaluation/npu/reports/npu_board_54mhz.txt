@@ -1,0 +1,73 @@
+Tang Nano 20K | GW2AR-18C | 2026-12-28 | Gowin V1.9.11.03 Education
+NPU/SDRAM 54 MHz | CPU timer 27 MHz | COM27 115200 8N1
+NPU milliseconds = cycles / 54000
+CPU milliseconds = cpu_ticks / 27000 (tn_submit through tn_wait)
+SRAM program and verify only | model and input already in SDRAM at timing start
+
+SHA-256 fpga/npu/impl/pnr/tangnano20k_npu.fs
+12E06B107075BC011AE020E7DBFA4AE2DBD3FC3B792A0F492DDCF6841ED38A08
+SHA-256 sdk/out/nputest.frame
+4280800CB8873DD8362FA7F157296FD2E3B27787C620DD907796859DE63938E9
+
+1. First run (early console capture before heartbeat check was corrected)
+.\sdk\download.ps1 -LoadFpga -NpuTest -Port COM27
+TN v1 96x96 a0.35 synthetic INT8
+IDENTITY PASS 4x8
+QPARAM PASS 4x8
+PW cycles=436981 fetch=100 exec=436880 rd_words=5088 wr_words=27648 npu_hz=54000000 cpu_ticks=218688
+PW PASS bytes=110592 lo=57670 hi=17488 cpu_check_cycles=53174421
+NODES PASS count=54
+NODES PASS count=99
+FUSED54 cycles=3327448 fetch=5258 exec=3322136 rd_words=293518 wr_words=131777 npu_hz=54000000 cpu_ticks=1663938
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+EXPLICIT99 cycles=4838892 fetch=9677 exec=4829116 rd_words=417754 wr_words=256013 npu_hz=54000000 cpu_ticks=2419650
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+TN v1 224x224 a1.00 synthetic INT8
+NODES PASS count=54
+FULL54 cycles=52242773 fetch=5290 exec=52237429 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=26121586
+LOGITS PASS count=1000
+FULL54 cycles=52242515 fetch=5290 exec=52237171 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=26121463
+LOGITS PASS count=1000
+FULL54 cycles=52242515 fetch=5290 exec=52237171 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=26121463
+LOGITS PASS count=1000
+NPU PASS
+FreeRTOS V11.3.3 sram+npu
+Z
+
+2. Whole SDRAM test (serial chunk boundaries normalized)
+.\sdk\download.ps1 -LoadFpga -Npu -MemoryTest -Port COM27 -Seconds 90
+SDRAM 8 MiB
+DQM OK
+PATTERN OK
+PATTERN OK
+WR_256KiB_CYC_HEX=000f0007
+RD_256KiB_CYC_HEX=000e0006
+SDRAM PASS
+CPU WR loop 7.200 MB/s
+CPU RD loop 7.714 MB/s
+
+3. Reload and repeat with heartbeat check
+.\sdk\download.ps1 -LoadFpga -NpuTest -Port COM27
+TN v1 96x96 a0.35 synthetic INT8
+IDENTITY PASS 4x8
+QPARAM PASS 4x8
+PW cycles=436246 fetch=96 exec=436149 rd_words=5088 wr_words=27648 npu_hz=54000000 cpu_ticks=218319
+PW PASS bytes=110592 lo=57670 hi=17488 cpu_check_cycles=53174615
+NODES PASS count=54
+NODES PASS count=99
+FUSED54 cycles=3327448 fetch=5258 exec=3322136 rd_words=293518 wr_words=131777 npu_hz=54000000 cpu_ticks=1663938
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+EXPLICIT99 cycles=4838892 fetch=9677 exec=4829116 rd_words=417754 wr_words=256013 npu_hz=54000000 cpu_ticks=2419650
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+TN v1 224x224 a1.00 synthetic INT8
+NODES PASS count=54
+FULL54 cycles=52242773 fetch=5290 exec=52237429 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=26121586
+LOGITS PASS count=1000
+FULL54 cycles=52242515 fetch=5290 exec=52237171 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=26121463
+LOGITS PASS count=1000
+FULL54 cycles=52242515 fetch=5290 exec=52237171 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=26121463
+LOGITS PASS count=1000
+NPU PASS
+FreeRTOS V11.3.3 sram+npu
+Ztick
+tick

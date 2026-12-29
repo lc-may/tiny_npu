@@ -1,0 +1,46 @@
+Tang Nano 20K | 2026-12-28 | GW2AR-LV18QN88C8/I7 C | Gowin Education V1.9.11.03
+27 MHz | COM27 115200 8N1 | JTAG 2.5 MHz | SRAM only
+Command: .\sdk\download.ps1 -LoadFpga -NpuTest -Port COM27
+SHA-256 fpga/npu/impl/pnr/tangnano20k_npu.fs
+AB236FCE6DA8B72F13A74746F44CDB0B63F97E6182384BAC1EB75E9CD8AFB321
+SHA-256 sdk/out/nputest.frame
+D07375A33A9C2D992B7FF4EEAA3607687781645A211C2EF8EA53E7BECD8BECDA
+PowerShell output with blank lines and split serial chunks normalized
+
+make: 'out/nputest.frame' is up to date.
+Opening COM27 for nputest at 115200
+COM27 opened
+Verified 16 MULT9X9 instances in u_mac
+Verified 55 internal SDRAM signals
+Verified 21 pins, setup and hold. E:\fpga\tangnano20k-ahb-apb-soc\fpga\npu\impl\pnr\tangnano20k_npu.fs
+WARN  (PR1014) : Generic routing resource will be used to clock signal 'clk_27m_d' by the specified constraint. And then it may lead to the excessive delay or skew
+ Target Cable: Gowin USB Cable(FT2CH)/0/None/null@2.5MHz
+ Target Device: GW2AR-18C(0x0000081B)
+ Operation "SRAM Program,Verify JTAG 1149" for device#1...
+ Programming...
+ User Code is: 0x00008653
+ Status Code is: 0x00006020
+ Finished
+ Finished.
+ Cost 9.15 second(s)
+BOOT
+COM27 SRAM: 22340 bytes, CRC accepted
+TN v1 96x96 a0.35 synthetic INT8
+IDENTITY PASS 4x8
+PW cycles=460988 fetch=96 exec=460891 rd_words=5088 wr_words=27648
+PW PASS bytes=110592 lo=57670 hi=17488 cpu_check_cycles=48584990
+NODES PASS count=54
+NODES PASS count=99
+FUSED54 cycles=6890961 fetch=5242 exec=6885665 rd_words=618690 wr_words=131777
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+EXPLICIT99 cycles=8402429 fetch=9629 exec=8392701 rd_words=742926 wr_words=256013
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+TN v1 224x224 a1.00 synthetic INT8
+NODES PASS count=54
+FULL54 cycles=101029902 fetch=5248 exec=101024600 rd_words=8564444 wr_words=1670098
+LOGITS PASS count=1000
+NPU PASS
+FreeRTOS V11.3.3 sram+npu
+Z
+tick
+tick

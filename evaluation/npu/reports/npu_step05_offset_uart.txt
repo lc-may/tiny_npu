@@ -1,0 +1,55 @@
+COM27 SRAM post_overlap BOOT=True
+fs_sha256=AA9A1236B8C17AEE93125ABEAC38E01C72F6D462EEC1C088118552F4AC8A9934 repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W offset_FudanPed00001.cmd.params addr=0x30000000 bytes=246712 crc=603A3B3E PASS
+W offset_FudanPed00001.cmd.rgbx addr=0x30390000 bytes=36864 crc=DF8D4313 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+FudanPed00001-offset rc=0 status=2 index=33 cycles=1855694 fetch=3305 exec=1852355 reads=174206 writes=93665 hz=54000000 cpu_ticks=928077
+head stride=1 bytes=4 crc=A846AE2E
+FudanPed00001-offset matched=4 bytes PASS
+W offset_FudanPed00001.cmd.rgbx addr=0x30390000 bytes=36864 crc=DF8D4313 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+FudanPed00001-offset-r2 rc=0 status=2 index=33 cycles=1855781 fetch=3301 exec=1852446 reads=174206 writes=93665 hz=54000000 cpu_ticks=928117
+head stride=1 bytes=4 crc=A846AE2E
+FudanPed00001-offset-r2 matched=4 bytes PASS
+W offset_FudanPed00006.cmd.rgbx addr=0x30390000 bytes=36864 crc=1DFA2979 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+FudanPed00006-offset rc=0 status=2 index=33 cycles=1855694 fetch=3305 exec=1852355 reads=174206 writes=93665 hz=54000000 cpu_ticks=928077
+head stride=1 bytes=4 crc=4E9755A8
+FudanPed00006-offset matched=4 bytes PASS
+W offset_FudanPed00006.cmd.rgbx addr=0x30390000 bytes=36864 crc=1DFA2979 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+FudanPed00006-offset-r2 rc=0 status=2 index=33 cycles=1855781 fetch=3301 exec=1852446 reads=174206 writes=93665 hz=54000000 cpu_ticks=928117
+head stride=1 bytes=4 crc=4E9755A8
+FudanPed00006-offset-r2 matched=4 bytes PASS
+W offset_PennPed00002.cmd.rgbx addr=0x30390000 bytes=36864 crc=6A1EBE38 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+PennPed00002-offset rc=0 status=2 index=33 cycles=1855781 fetch=3301 exec=1852446 reads=174206 writes=93665 hz=54000000 cpu_ticks=928117
+head stride=1 bytes=4 crc=4E9755A8
+PennPed00002-offset matched=4 bytes PASS
+W offset_PennPed00002.cmd.rgbx addr=0x30390000 bytes=36864 crc=6A1EBE38 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+PennPed00002-offset-r2 rc=0 status=2 index=33 cycles=1855793 fetch=3305 exec=1852454 reads=174206 writes=93665 hz=54000000 cpu_ticks=928117
+head stride=1 bytes=4 crc=4E9755A8
+PennPed00002-offset-r2 matched=4 bytes PASS
+W offset_black.cmd.rgbx addr=0x30390000 bytes=36864 crc=0BE6D285 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+black-offset rc=0 status=2 index=33 cycles=1855781 fetch=3301 exec=1852446 reads=174206 writes=93665 hz=54000000 cpu_ticks=928117
+head stride=1 bytes=4 crc=6051A4BE
+black-offset matched=4 bytes PASS
+W offset_black.cmd.rgbx addr=0x30390000 bytes=36864 crc=0BE6D285 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+black-offset-r2 rc=0 status=2 index=33 cycles=1855781 fetch=3301 exec=1852446 reads=174206 writes=93665 hz=54000000 cpu_ticks=928117
+head stride=1 bytes=4 crc=6051A4BE
+black-offset-r2 matched=4 bytes PASS
+W offset_noise.cmd.rgbx addr=0x30390000 bytes=36864 crc=C20432E1 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+noise-offset rc=0 status=2 index=33 cycles=1855790 fetch=3305 exec=1852451 reads=174206 writes=93665 hz=54000000 cpu_ticks=928117
+head stride=1 bytes=4 crc=46BE2F0C
+noise-offset matched=4 bytes PASS
+W offset_noise.cmd.rgbx addr=0x30390000 bytes=36864 crc=C20432E1 PASS
+W offset_FudanPed00001.cmd addr=0x30750000 bytes=2176 crc=E7895F1D PASS
+noise-offset-r2 rc=0 status=2 index=33 cycles=1855790 fetch=3305 exec=1852451 reads=174206 writes=93665 hz=54000000 cpu_ticks=928117
+head stride=1 bytes=4 crc=46BE2F0C
+noise-offset-r2 matched=4 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

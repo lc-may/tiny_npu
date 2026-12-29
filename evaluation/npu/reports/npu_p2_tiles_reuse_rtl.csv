@@ -1,0 +1,3 @@
+probe,model,node,commands,h,w,ci,co,tile_h,tile_w,cycles,reads,writes,elements,unequal,max_lsb,mae
+rgb_256x320_s2,tf2_mobilenet_v2_1.0_224_ptq,1,6,256,320,3,8,64,70,1157283,169988,42380,163840,0,0,0.0
+resnet50_node38,tfhub_tf2_resnet_50_imagenet_ptq,38,6,28,28,256,256,7,6,28982643,9933312,17408,50176,18,1,0.0003587372448979592

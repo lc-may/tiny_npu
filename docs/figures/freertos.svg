@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="604" viewBox="0 0 1200 604" role="img" aria-label="FreeRTOS 软件结构与中断链路">
+<title>FreeRTOS 软件结构与中断链路</title>
+<defs><marker id="ab" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#3061aa"/></marker><marker id="at" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#168574"/></marker><marker id="ao" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#c5811c"/></marker><marker id="an" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#879eb3"/></marker><marker id="av" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#805cc2"/></marker><marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#bc5653"/></marker><marker id="ad" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#15324d"/></marker></defs>
+<rect width="1200" height="604" rx="13" fill="#f9fbfd"/>
+<g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="20" y="18" width="1158" height="565" rx="14" fill="#fff" stroke="#879eb3" stroke-width="1.4"/>
+<text x="38" y="49" text-anchor="start" font-size="19" font-weight="600" fill="#243e57">应用、内核与板级支持包    /    SDK</text>
+<rect x="54" y="77" width="310" height="80" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="209" y="113" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">heartbeat  ·  优先级 2</text>
+<text x="209" y="140" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">每 25 个节拍更新 LED</text>
+<rect x="410" y="77" width="310" height="80" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="565" y="113" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">console  ·  优先级 1</text>
+<text x="565" y="140" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">轮询收发，观察 steps</text>
+<rect x="766" y="77" width="375" height="80" rx="10" fill="#f1f5f9" stroke="#879eb3" stroke-width="1.6"/>
+<text x="953.5" y="113" text-anchor="middle" font-size="22" font-weight="650" fill="#243e57">Idle  ·  优先级 0</text>
+<text x="953.5" y="140" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">高优先级任务都阻塞时才运行</text>
+<rect x="54" y="217" width="666" height="81" rx="10" fill="#f2edff" stroke="#805cc2" stroke-width="1.6"/>
+<text x="387" y="253.5" text-anchor="middle" font-size="22" font-weight="650" fill="#533591">FreeRTOS 内核   ·   tasks.c / list.c</text>
+<text x="387" y="280.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">就绪列表、延时列表、抢占调度、静态任务控制块</text>
+<rect x="766" y="217" width="375" height="81" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="953.5" y="253.5" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">板级驱动  ·  board.c</text>
+<text x="953.5" y="280.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">LED 有效电平、UART 轮询</text>
+<path d="M209 157 V217" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#av)" marker-start="url(#av)"/>
+<path d="M565 157 V217" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#av)" marker-start="url(#av)"/>
+<path d="M766 119 H743 V244 H720" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#av)" marker-start="url(#av)"/>
+<path d="M318 157 V180 H954 V217" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<path d="M666 157 V180" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round"/>
+<rect x="54" y="358" width="666" height="78" rx="10" fill="#f2edff" stroke="#805cc2" stroke-width="1.6"/>
+<text x="387" y="393" text-anchor="middle" font-size="21" font-weight="650" fill="#533591">RISC-V 移植层   ·   port.c / portASM.S</text>
+<text x="387" y="420" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">保存上下文、更新 MTIMECMP、选择下一个任务</text>
+<rect x="766" y="358" width="375" height="78" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="953.5" y="393" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">MMIO 读写</text>
+<text x="953.5" y="420" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">UART_DATA / GPIO_OUT</text>
+<path d="M387 298 V358" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#av)" marker-start="url(#av)"/>
+<path d="M954 298 V358" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)" marker-start="url(#at)"/>
+<rect x="54" y="496" width="302" height="63" rx="10" fill="#15324d" stroke="#15324d" stroke-width="1.6"/>
+<text x="205" y="534.5" text-anchor="middle" font-size="22" font-weight="650" fill="#ffffff">Ibex   ·   机器模式</text>
+<rect x="418" y="496" width="302" height="63" rx="10" fill="#f2edff" stroke="#805cc2" stroke-width="1.6"/>
+<text x="569" y="534.5" text-anchor="middle" font-size="22" font-weight="650" fill="#533591">Timer   ·   MTIME</text>
+<rect x="766" y="496" width="375" height="63" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="953.5" y="534.5" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">APB4   ·   UART / GPIO</text>
+<path d="M418 527 H356" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#av)"/>
+<path d="M209 496 V436" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#av)"/>
+<text x="152" y="473" text-anchor="middle" font-size="18" font-weight="600" fill="#533591">异常入口</text>
+<path d="M565 436 V496" fill="none" stroke="#805cc2" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#av)"/>
+<text x="624" y="473" text-anchor="middle" font-size="18" font-weight="600" fill="#533591">比较值</text>
+<path d="M954 436 V496" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)" marker-start="url(#at)"/>
+<text x="386" y="518" text-anchor="middle" font-size="15" font-weight="600" fill="#533591">IRQ 7</text>
+</g></svg>

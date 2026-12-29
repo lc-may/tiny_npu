@@ -1,0 +1,82 @@
+[
+  {
+    "name": "pretrainedResnet_quant",
+    "repo": "mlcommons/tiny",
+    "commit": "4addd0fa08d216e20637637874e084895f289da4",
+    "path": "benchmark/training/image_classification/trained_models/pretrainedResnet_quant.tflite",
+    "sha": "0e2f5df6b930c58bd0727ce63e3f01a18aa600f1",
+    "bytes": 98496
+  },
+  {
+    "name": "vww_96_int8",
+    "repo": "mlcommons/tiny",
+    "commit": "4addd0fa08d216e20637637874e084895f289da4",
+    "path": "benchmark/training/visual_wake_words/trained_models/vww_96_int8.tflite",
+    "sha": "f3bd64d8328992e4da5c698dd59fdb64e3f1eb0c",
+    "bytes": 333288
+  },
+  {
+    "name": "kws_ref_model",
+    "repo": "mlcommons/tiny",
+    "commit": "4addd0fa08d216e20637637874e084895f289da4",
+    "path": "benchmark/training/keyword_spotting/trained_models/kws_ref_model.tflite",
+    "sha": "d23a6fafc122f0e7027ed1946a7eede66d0cf8ab",
+    "bytes": 53936
+  },
+  {
+    "name": "mobilenet_v1_1.0_224_quant",
+    "repo": "google-coral/test_data",
+    "commit": "104342d2d3480b3e66203073dac24f4e2dbb4c41",
+    "path": "mobilenet_v1_1.0_224_quant.tflite",
+    "sha": "ed3753826e390f0ddec8c36a8125d0dc97fd43ef",
+    "bytes": 4304686
+  },
+  {
+    "name": "mobilenet_v2_1.0_224_quant",
+    "repo": "google-coral/test_data",
+    "commit": "104342d2d3480b3e66203073dac24f4e2dbb4c41",
+    "path": "mobilenet_v2_1.0_224_quant.tflite",
+    "sha": "03533c32dacc1456ff3fe951ebdd5b967ce9e6a0",
+    "bytes": 3610798
+  },
+  {
+    "name": "tf2_mobilenet_v2_1.0_224_ptq",
+    "repo": "google-coral/test_data",
+    "commit": "104342d2d3480b3e66203073dac24f4e2dbb4c41",
+    "path": "tf2_mobilenet_v2_1.0_224_ptq.tflite",
+    "sha": "adc0326f06ade4b8d2a571a72d2486a260f987d4",
+    "bytes": 4070174
+  },
+  {
+    "name": "ssd_mobilenet_v2_coco_quant_postprocess",
+    "repo": "google-coral/test_data",
+    "commit": "104342d2d3480b3e66203073dac24f4e2dbb4c41",
+    "path": "ssd_mobilenet_v2_coco_quant_postprocess.tflite",
+    "sha": "28b6bdee3548170bb999ffcc7248b40d76f6b6b8",
+    "bytes": 6220797
+  },
+  {
+    "name": "deeplabv3_mnv2_dm05_pascal_quant",
+    "repo": "google-coral/test_data",
+    "commit": "104342d2d3480b3e66203073dac24f4e2dbb4c41",
+    "path": "deeplabv3_mnv2_dm05_pascal_quant.tflite",
+    "sha": "c5fdea1551c6b0b799e92d72ce8a3fe46cdd5e13",
+    "bytes": 760904
+  },
+  {
+    "name": "inception_v1_224_quant",
+    "repo": "google-coral/test_data",
+    "commit": "104342d2d3480b3e66203073dac24f4e2dbb4c41",
+    "path": "inception_v1_224_quant.tflite",
+    "sha": "088ffa53d18e2b435e3e8fd1361d2ab46d974b05",
+    "bytes": 6724190
+  },
+  {
+    "name": "tfhub_tf2_resnet_50_imagenet_ptq",
+    "repo": "google-coral/test_data",
+    "commit": "104342d2d3480b3e66203073dac24f4e2dbb4c41",
+    "path": "tfhub_tf2_resnet_50_imagenet_ptq.tflite",
+    "sha": "d7f2d0dcdcbe162307a05975b1736455497b66cc",
+    "bytes": 26308648
+  }
+]

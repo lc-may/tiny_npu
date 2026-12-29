@@ -1,0 +1,576 @@
+// TinyNPU 单描述符调度器。go 为电平，直到 finished/failed 才撤销。
+// 模块只管理取数、循环次序、流水线节拍与 DMA 仲裁。状态编号供仿真探针使用。
+// ready 表示请求被接受，ack 每次表示一个 32 位字已完成，读突发可有多个 ack。
+// 一个请求的最后一字完成前不能换主机。所有 *_addr 和指针均为 SDRAM 字偏移。
+module tn_engine (
+    input wire clk, rst_n, go,
+    input wire [511:0] d,
+    output wire finished, failed,
+    output reg req, write_en,
+    output reg [20:0] word_addr,
+    output reg [10:0] read_count, output reg [9:0] read_stride,
+    output reg [31:0] wdata,
+    input wire ready, ack,
+    input wire [31:0] rdata
+);
+    localparam CONV=1, PW=2, DW=3, ADD=4, RELU=5, GAP=6, FC=7;
+    localparam [5:0] IDLE=0, INIT=1, PITCH=2, XSIZE=3, OSIZE=4, WSIZE=5,
+        YSIZE=6, LAUNCH=7, TILE=8, XREQ=9, XWAIT=10, GROUP=11,
+        WREQ=12, WWAIT=13, QREQ=14, QWAIT=15, ZERO=16, DOT=17,
+        PIPE1=18, PIPE2=19, POST=20, DRAIN=21, YREQ=23,
+        YWAIT=24, ADV=25, PATCH=26, PATCH_WAIT=27, PATCH_STEP=28,
+        VREQ=29, VWAIT=30, RREQ=31, RWAIT=32, JOIN=33, JOIN_WAIT=34,
+        GINIT=35, GREQ=36, GWAIT=37, DIV_INIT=38, DIVIDE=39, DIV_END=40,
+        DONE=41, ERROR=42, PRIME=43, DIV_STORE=44, PAD=45, CHECK_SIZE=46;
+    reg [5:0] state;
+    assign finished=state==DONE;
+    assign failed=state==ERROR;
+    wire [7:0] op=d[7:0];
+
+    // 1. 静态字段在整个 EXEC 期间不变。D1..D5 是字节地址，去掉低两位。
+    wire residual=d[9], step2=d[17];
+`ifdef TN_DW5
+    wire dw5=op==17;
+`else
+    wire dw5=0;
+`endif
+    wire depthwise=op==DW || dw5;
+    wire spatial=op==CONV || depthwise;
+    wire vector=(op==ADD || op==RELU);
+    wire [20:0] xb=d[34+:21], rb=d[66+:21], yb=d[98+:21];
+    wire [20:0] wb=d[130+:21], qb=d[162+:21];
+    wire [15:0] hi=d[192+:16], wi=d[208+:16], ho=d[256+:16], wo=d[272+:16];
+    wire signed [7:0] zx=d[320+:8], zy=d[344+:8];
+    wire [7:0] step=step2 ? 2 : 1;
+    // 行缓存物理布局固定为四边各加一格。D9 的 top/left 为 0 时，
+    // 将第一个窗口在该轴前移一格，跳过首格。不改变 DMA 行距和像素次序。
+    wire [7:0] first_x={7'b0,dw5 ? !d[305] : !d[304]};
+    wire [7:0] first_y={7'b0,dw5 ? !d[289] : !d[288]};
+    // 实际输入从物理列 radius 开始。每行只发一次覆盖 W 个字的跨距读。
+    wire [7:0] slack={7'd0,dw5};
+    wire [7:0] last_col=wi[7:0]+(dw5 ? 8'd3 : 8'd1);
+    wire [7:0] last_data_col=wi[7:0]+slack;
+    wire [7:0] last_data_line=hi[7:0]+slack;
+    wire [2:0] last_tap=dw5 ? 3'd4 : 3'd2;
+    wire [15:0] ipix, opix;
+    wire [16:0] pitch_words;
+`ifdef TN_P2_DENSE
+    // 几何计算先完成，再锁存执行阶段不变的尺寸。DMA 和循环终止判断
+    // 均使用这些寄存器，减少描述符译码到状态机的高扇出组合路径。
+    wire [9:0] xi_calc,yo_calc,tile_words_calc;
+    wire [10:0] klen_calc;
+    reg [9:0] xi,yo,tile_words;
+    reg [10:0] klen,tile_offset_limit;
+    always @(posedge clk) if (state==LAUNCH) begin
+        xi<=xi_calc; yo<=yo_calc; tile_words<=tile_words_calc; klen<=klen_calc;
+        // 旧判断 offset+2*tile_words>1024 改为单次比较。
+        tile_offset_limit<=11'd1024-{tile_words_calc,1'b0};
+    end
+`else
+    wire [9:0] xi, yo, tile_words;
+    wire [10:0] klen;
+`endif
+    wire [18:0] output_words;
+    wire rejected;
+    tn_geometry u_geometry(
+        .clk(clk), .d(d), .calc_pitch(state==PITCH), .calc_xsize(state==XSIZE),
+        .calc_opix(state==OSIZE), .calc_wsize(state==WSIZE), .calc_ysize(state==YSIZE),
+        .ipix(ipix), .opix(opix), .pitch_words(pitch_words),
+`ifdef TN_P2_DENSE
+        .xi(xi_calc), .yo(yo_calc), .tile_words(tile_words_calc), .klen(klen_calc),
+`else
+        .xi(xi), .yo(yo), .tile_words(tile_words), .klen(klen),
+`endif
+        .output_words(output_words), .rejected(rejected));
+
+    // 2. 路由算子拥有独立 DMA 时隙。DENSE3 只借用路由器生成窗口，
+    // 在 XWAIT 向操作数缓存送数据，避免将展开后的卷积矩阵写回 SDRAM。
+`ifdef TN_YOLO
+    localparam [5:0] ROUTE_START=48, ROUTE_WAIT=49;
+    wire dense=op==14;
+    wire route=op>=8 && !dense && !dw5;
+    wire route_req,route_wr,route_done;
+    wire patch_valid,patch_pad;
+    wire [20:0] route_addr;
+    wire [31:0] route_data;
+`ifdef TN_FUSE_SILU
+    wire [7:0] post_act, packed_byte;
+`endif
+    tn_route u_route(.clk(clk),.rst_n(rst_n),.start(state==ROUTE_START),
+        .active(state==ROUTE_WAIT || (dense && state==XWAIT)),
+        .patch_valid(patch_valid),.patch_pad(patch_pad),
+`ifdef TN_FUSE_SILU
+        .post_byte(packed_byte),.post_act(post_act),
+`endif
+        .d(d),.pitch(pitch_words),.done(route_done),.req(route_req),
+        .wr(route_wr),.addr(route_addr),.data(route_data),
+        .ready(ready),.ack(ack),.rdata(rdata));
+`else
+    wire dense=0, patch_valid=0, patch_pad=0;
+`endif
+
+    // 3. 循环变量。og 是输出四通道组，row 是并行的四个像素中的一个，
+    // chunk 为当前行/块剩余像素数，k 为点积内积序号，qi 为参数字序号。
+    reg [20:0] xp,yp,wp,qp,ybase;
+    reg [9:0] og;
+    reg [15:0] remaining;
+    reg [18:0] vleft;
+    reg [12:0] loaded, chunk;
+    reg [10:0] offset, inner, k;
+    reg [1:0] row, rgb;
+    reg [3:0] qi, issue_no;
+    reg bad_q;
+    wire q_error = ((qi==1 || qi==4 || qi==7 || qi==10) && rdata[31]) ||
+                   ((qi==2 || qi==5 || qi==8 || qi==11) && |rdata[31:5]);
+    wire [10:0] next_offset=offset+{1'b0,tile_words};
+`ifdef TN_P2_DENSE
+    wire tile_full=offset>tile_offset_limit;
+`else
+    wire tile_full=next_offset+{1'b0,tile_words}>1024;
+`endif
+    wire [1:0] last_row=chunk>=4 ? 2'd3 : chunk[1:0]-1'b1;
+    wire [20:0] ystep={11'b0,yo};
+    wire [20:0] rptr=rb+(yp-yb);
+    wire [20:0] og_ext={11'b0,og};
+
+`ifdef TN_P2_DENSE
+    // 大通道普通卷积：OC4 外循环 -> 水平最多 4 像素 -> 九个 tap。
+    // 每段填四个 RAM bank，最多各 Ci/4 个字，然后加载 Ci 个 OC4 权重字。
+    // DOT 复用 PW 的双 K 路径，累加器只在 WIDE_TILE 清一次，最后一个
+    // tap 排空后才进入 POST。权重仍按原 ABI 的 [OC4][tap][Cin][lane] 排列。
+    localparam [5:0] WIDE_TILE=50, WIDE_TAP=51, WIDE_BOUNDS=52,
+        WIDE_XREQ=53, WIDE_XWAIT=54, WIDE_FILL=55, WIDE_NEXT=56;
+    reg wide_dense;
+    reg [1:0] wide_tx,wide_ty;
+    reg [7:0] wide_x,wide_y;
+    reg [7:0] wide_end_x,wide_end_y;
+    reg [20:0] wide_center,wide_row_start,wide_tap_ptr,wide_tap_row;
+    reg [20:0] wide_group_weight;
+    reg [20:0] wide_origin,wide_dx,wide_dy;
+    wire wide_last_tap=wide_tx==2 && wide_ty==2;
+    wire wide_first_pixel=state==WIDE_TILE;
+    wire wide_local_fill=state==WIDE_FILL;
+    wire wide_input_valid=state==WIDE_XWAIT && ack;
+    // 地址在补边 tap 可暂时下溢；WIDE_BOUNDS 必须先检查坐标才准许 DMA。
+    wire wide_border=(wide_x<{7'b0,d[304]}) ||
+                     (wide_y<{7'b0,d[288]}) ||
+                     wide_x>=wide_end_x || wide_y>=wide_end_y;
+    always @(posedge clk) if (state==LAUNCH) begin
+        wide_dense<=dense && d[224+:16]>140;
+        wide_end_x<=wi[7:0]+{7'b0,d[304]};
+        wide_end_y<=hi[7:0]+{7'b0,d[288]};
+        wide_origin<=(d[304] ? {11'b0,xi_calc} : 21'd0)+
+                     (d[288] ? {4'b0,pitch_words} : 21'd0);
+        wide_dx<=step2 ? {10'b0,xi_calc,1'b0} : {11'b0,xi_calc};
+        wide_dy<=step2 ? {3'b0,pitch_words,1'b0} : {4'b0,pitch_words};
+    end
+`else
+    wire wide_dense=0, wide_first_pixel=0, wide_local_fill=0, wide_input_valid=0;
+`endif
+
+    // Coordinates into an explicitly padded 4 x 256 ring. cy is the
+    // top row of the next window, so its last required row is cy+2.
+    reg [7:0] cx,cy,line_no,col;
+    reg [2:0] ty,tx;
+    wire tile_valid=dense ? patch_valid : ack;
+    wire xfill=(state==XWAIT && tile_valid) || (state==PATCH_WAIT && ack) ||
+               state==PAD || wide_local_fill || wide_input_valid;
+    wire [31:0] fill_word=(state==PAD || (dense && patch_pad && !wide_dense) ||
+                           wide_local_fill) ? {4{zx}} : rdata;
+
+    // 4. BSRAM 同步读一拍。空间卷积每次取 1 个 tap，PW/FC/DENSE3
+    // 在 32 MAC 配置下每次取相邻两项，使用成对累加和额外 REDUCE 拍。
+    wire [127:0] pixels;
+    wire [31:0] wreg;
+`ifdef TN_MAC32
+    wire [31:0] w_odd;
+    wire [10:0] kstep=spatial ? 11'd1 : 11'd2;
+    localparam [5:0] REDUCE=47;
+`else
+    wire [10:0] kstep=11'd1;
+`endif
+`ifdef TN_P2_REUSE
+    // Ci 144..452 时，9*Ci <= 4096，扩大后的权重缓存可驻留一个 OC4。
+    // 首个输出块按 tap 加载，后续输出块只重读激活。新输出组清 valid；
+    // 超过缓存容量仍走 P2 分段读取路径。无需扩展累加器。
+    reg weight_reuse, resident_ready;
+    reg [11:0] resident_base,resident_index;
+    wire [11:0] cache_weight_index=weight_reuse ? resident_index : {1'b0,k};
+    wire use_resident=weight_reuse && resident_ready;
+    always @(posedge clk) begin
+        if (state==LAUNCH)
+            weight_reuse<=dense && d[224+:16]>140 && d[224+:16]<=452;
+        if (state==GROUP) resident_ready<=0;
+        else if (state==REDUCE && weight_reuse && wide_last_tap)
+            resident_ready<=1;
+        // tap 基址在排空阶段递增；实际访问索引单独寄存，避免 BRAM
+        // 地址路径每拍执行 base+k 的组合加法。
+        if (state==WIDE_TILE) resident_base<=0;
+        else if (state==REDUCE && weight_reuse && !wide_last_tap)
+            resident_base<=resident_base+{1'b0,klen};
+        if (state==WIDE_NEXT && row==last_row) resident_index<=resident_base;
+        else if (state==WWAIT && ack)
+            resident_index<=k+1'b1==klen ? resident_base : resident_index+1'b1;
+        else if (state==DOT) resident_index<=resident_index+{1'b0,kstep};
+    end
+`endif
+    tn_operand_cache u_operands(
+        .clk(clk), .spatial(spatial), .step2(step2), .xfill(xfill),
+        .wfill(state==WWAIT && ack), .fill_word(fill_word), .weight_word(rdata),
+        .cx(cx), .col(col), .line_bank(line_no[2:0]), .tx(tx), .ty(ty), .row(row),
+        .offset(offset), .inner(inner), .k(k), .pixels(pixels), .wreg(wreg)
+`ifdef TN_P2_REUSE
+        , .weight_k(cache_weight_index)
+`endif
+`ifdef TN_MAC32
+        , .w_odd(w_odd)
+`endif
+    );
+    reg [1:0] channel;
+    reg mac_valid;
+    always @(posedge clk) begin
+        channel<=spatial ? rgb : k[1:0];
+        mac_valid<=state==DOT;
+    end
+    wire signed [31:0] acc;
+    tn_mac u_mac(.clk(clk), .clear(state==ZERO || wide_first_pixel), .valid(mac_valid),
+`ifdef TN_MAC32
+        .weights_odd(spatial ? 32'd0 : w_odd),
+`endif
+        .dw(depthwise), .channel(channel), .zx(zx), .pixels(pixels), .weights(wreg),
+        .sel(issue_no), .result(acc));
+
+
+    // 5. GAP 的四路结果也进入同一 OC4 写回口。状态机只关心除法最后一拍。
+    wire [1:0] lane=issue_no[1:0];
+    wire [7:0] gap_byte;
+    wire div_last;
+    tn_gap u_gap(
+        .clk(clk), .clear(state==GINIT), .accumulate(state==GWAIT && ack),
+        .div_start(state==DIV_INIT), .div_step(state==DIVIDE), .div_finish(state==DIV_END),
+        .rdata(rdata), .ipix(ipix), .zx(zx), .zy(zy), .lane(lane),
+        .div_last(div_last), .gap_byte(gap_byte));
+
+    // 6. 发射号 issue_no 与 DMA 握手分离。提前写回需等所选行四个字节有效。
+    wire can_write, early_write, start_tail, post_tail, tile_done, join_done;
+    wire [31:0] word_data;
+    tn_post u_post(
+        .clk(clk), .rst_n(rst_n), .d(d), .issue_no(issue_no), .qi(qi), .og(og),
+        .row(row), .last_row(last_row), .acc(acc), .rdata(rdata),
+        .load_param(state==QWAIT && ack), .load_vector(state==VWAIT && ack),
+        .load_rhs(state==RWAIT && ack), .store_gap(state==DIV_STORE), .gap_byte(gap_byte),
+        .launch(state==LAUNCH), .clear_tile(state==ZERO || wide_first_pixel), .post_issue(state==POST),
+        .join_issue(state==JOIN), .join_mode(state==JOIN || state==JOIN_WAIT),
+        .can_write(can_write), .early_write(early_write), .start_tail(start_tail),
+        .post_tail(post_tail), .tile_done(tile_done), .join_done(join_done), .word_data(word_data)
+`ifdef TN_FUSE_SILU
+        , .packed_byte(packed_byte), .post_act(post_act)
+`endif
+    );
+
+    // 7. 仅请求态驱动 DMA。PATCH 每像素跨 xi 个字，WREQ/QREQ 为连续突发。
+    always @* begin
+        req=1; write_en=0;
+        read_count=1; read_stride=1;
+        word_addr=xp;
+        wdata=word_data;
+        case (state)
+            XREQ: read_count={1'b0,xi};
+`ifdef TN_P2_DENSE
+            WIDE_XREQ: read_count={1'b0,xi};
+`endif
+            VREQ, GREQ: word_addr=xp;
+            PATCH: begin read_count=wi[10:0]; read_stride=xi; end
+            WREQ: begin word_addr=wp; read_count=klen; end
+            QREQ: begin word_addr=qp; read_count=12; end
+            RREQ: word_addr=rptr;
+            YREQ: begin req=can_write; word_addr=yp; write_en=1; end
+`ifdef TN_YOLO
+            ROUTE_WAIT: begin
+                req=route_req; write_en=route_wr; word_addr=route_addr; wdata=route_data;
+            end
+            XWAIT: begin
+                req=dense && route_req; word_addr=route_addr; read_count={1'b0,xi};
+            end
+`endif
+            default: req=0;
+        endcase
+    end
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) state<=IDLE;
+        else begin
+            if (post_tail) issue_no<=issue_no+1'b1;
+            case (state)
+                // 初始化几何管线。CHECK_SIZE 之前绝不发出张量请求。
+                IDLE: if (go) state<=INIT;
+                INIT: state<=PITCH;
+                PITCH: state<=XSIZE;
+                XSIZE: state<=OSIZE;
+                OSIZE: state<=WSIZE;
+                WSIZE: state<=YSIZE;
+                YSIZE: state<=LAUNCH;
+                LAUNCH: begin
+                    xp<=xb; yp<=yb; ybase<=yb; remaining<=opix;
+                    vleft<=output_words; og<=0; row<=0;
+                    state<=CHECK_SIZE;
+                end
+                CHECK_SIZE: begin
+                    if (rejected) state<=ERROR;
+`ifdef TN_YOLO
+                    else if (route || (dense && !wide_dense)) state<=ROUTE_START;
+`endif
+                    else if (vector) state<=VREQ;
+                    else if (op==GAP) state<=GINIT;
+                    else state<=TILE;
+                end
+                // 先加载一块像素，再遍历所有 OC4 权重；行缓存路径改为按输出组扫描整图。
+                TILE: begin
+                    wp<=wb; qp<=qb; og<=0; row<=0; inner<=0; offset<=0; loaded<=0;
+                    state<=(spatial || wide_dense) ? GROUP : dense ? XWAIT : XREQ;
+                end
+                XREQ: if (ready) state<=XWAIT;
+                XWAIT: if (tile_valid) begin
+                    xp<=xp+1'b1;
+                    if (inner+1'b1=={1'b0,tile_words}) begin
+                        state<=dense ? XWAIT : XREQ;
+                        inner<=0; loaded<=loaded+1'b1;
+                        remaining<=remaining-1'b1; row<=row+1'b1;
+                        if (row==3) offset<=next_offset;
+                        if (remaining==1 || (row==3 && tile_full))
+                            state<=GROUP;
+                    end else inner<=inner+1'b1;
+                end
+                // 每个输出组读取 K 个权重字和 4 组 bias / mul / shift。
+                GROUP: begin
+                    k<=0; qi<=0; row<=0; offset<=0; chunk<=loaded;
+                    yp<=ybase+og_ext;
+                    if (spatial) begin
+                        remaining<=ho; cx<=first_x; cy<=first_y; line_no<=0; col<=0;
+                        chunk<=wo[12:0];
+                        xp<=xb+(depthwise ? og_ext : 21'd0);
+                    end
+`ifdef TN_P2_DENSE
+                    if (wide_dense) begin
+                        wide_group_weight<=wp;
+                        wide_center<=xb; wide_row_start<=xb;
+                        cx<=0; cy<=0; remaining<=ho; chunk<=wo[12:0];
+                        state<=QREQ;
+                    end else
+`endif
+                    state<=WREQ;
+                end
+                WREQ: if (ready) state<=WWAIT;
+                WWAIT: if (ack) begin
+                    wp<=wp+1'b1; k<=k+1'b1;
+                    if (k+1'b1==klen) begin
+                        if (wide_dense) begin k<=0; state<=PRIME; end
+                        else state<=QREQ;
+                    end
+                end
+                QREQ: if (ready) begin bad_q<=0; state<=QWAIT; end
+                QWAIT: if (ack) begin
+                    qi<=qi+1'b1; qp<=qp+1'b1;
+                    if (q_error) bad_q<=1;
+                    if (qi==11) begin
+                        if (bad_q || q_error) state<=ERROR;
+`ifdef TN_P2_DENSE
+                        else if (wide_dense) state<=WIDE_TILE;
+`endif
+                        else state<=spatial ? PAD : ZERO;
+                    end
+                end
+`ifdef TN_P2_DENSE
+                // 组参数只装一次；未驻留时，后续像素块从组权重首址重读。
+                WIDE_TILE: begin
+`ifdef TN_P2_REUSE
+                    // 驻留后 wp 保持指向下一 OC4，不再回卷。
+                    if (!use_resident) wp<=wide_group_weight;
+`else
+                    wp<=wide_group_weight;
+`endif
+                    wide_tx<=0; wide_ty<=0;
+                    wide_tap_ptr<=wide_center-wide_origin;
+                    wide_tap_row<=wide_center-wide_origin;
+                    issue_no<=0; state<=WIDE_TAP;
+                end
+                // 注册坐标和首地址，把加法与补边判断拆成两个拍。
+                WIDE_TAP: begin
+                    wide_x<=cx+{6'b0,wide_tx}; wide_y<=cy+{6'b0,wide_ty};
+                    xp<=wide_tap_ptr;
+                    row<=0; inner<=0; offset<=0; state<=WIDE_BOUNDS;
+                end
+                WIDE_BOUNDS: state<=wide_border ? WIDE_FILL : WIDE_XREQ;
+                WIDE_XREQ: if (ready) state<=WIDE_XWAIT;
+                WIDE_XWAIT: if (ack) begin
+                    if (inner+1'b1=={1'b0,xi}) state<=WIDE_NEXT;
+                    else inner<=inner+1'b1;
+                end
+                WIDE_FILL: begin
+                    if (inner+1'b1=={1'b0,xi}) state<=WIDE_NEXT;
+                    else inner<=inner+1'b1;
+                end
+                WIDE_NEXT: begin
+                    if (row==last_row) begin
+                        row<=0; k<=0;
+`ifdef TN_P2_REUSE
+                        state<=use_resident ? PRIME : WREQ;
+`else
+                        state<=WREQ;
+`endif
+                    end else begin
+                        row<=row+1'b1; inner<=0;
+                        wide_x<=wide_x+step; xp<=xp+wide_dx;
+                        state<=WIDE_BOUNDS;
+                    end
+                end
+`endif
+                // 每侧写入 radius 个 zx，只有真实行在左边界末拍切入 PATCH。
+                PAD: begin
+                    col<=col+1'b1;
+                    if (col==last_col) state<=PATCH_STEP;
+                    else if (col==slack && line_no>slack && line_no<=last_data_line) state<=PATCH;
+                end
+                PATCH: if (ready) state<=PATCH_WAIT;
+                PATCH_WAIT: if (ack) begin
+                    xp<=xp+{11'b0,xi}; col<=col+1'b1;
+                    if (col==last_data_col) state<=PAD;
+                end
+                PATCH_STEP: begin
+                    col<=0; line_no<=line_no+1'b1;
+                    state<=line_no==cy+{5'd0,last_tap} ? ZERO : PAD;
+                end
+                // 清累加器，等待 BSRAM 对齐，发射 K 项，排空 DSP 后开始量化。
+                ZERO: begin
+                    tx<=0; ty<=cy[2:0];
+                    k<=0; rgb<=0; row<=0; issue_no<=0; state<=PRIME;
+                end
+                PRIME: state<=DOT; // settle the synchronous RAM at k=0 after clear
+                DOT: begin
+                    k<=k+kstep;
+                    if (depthwise || rgb==2) begin
+                        if (tx==last_tap) begin tx<=0; ty<=ty+1'b1; end
+                        else tx<=tx+1'b1;
+                        rgb<=0;
+                    end
+                    else rgb<=rgb+1'b1;
+                    if (k+kstep==klen) state<=PIPE1;
+                end
+                PIPE1: state<=PIPE2;
+`ifdef TN_MAC32
+                PIPE2: state<=REDUCE;
+                REDUCE: begin
+`ifdef TN_P2_DENSE
+                    if (wide_dense && !wide_last_tap) begin
+                        // 保留全部 INT32 部分和。访存期间 MAC 暂停，下一段
+                        // PRIME 重新对齐同步 BSRAM，不触发 ZERO 或重量化。
+                        if (wide_tx==2) begin
+                            wide_tx<=0; wide_ty<=wide_ty+1'b1;
+                            wide_tap_row<=wide_tap_row+{4'b0,pitch_words};
+                            wide_tap_ptr<=wide_tap_row+{4'b0,pitch_words};
+                        end else begin
+                            wide_tx<=wide_tx+1'b1;
+                            wide_tap_ptr<=wide_tap_ptr+{11'b0,xi};
+                        end
+                        state<=WIDE_TAP;
+                    end else
+`endif
+                    state<=POST;
+                end
+`else
+                PIPE2: state<=POST;
+`endif
+                // 普通路径等待最后一个输出标签；早写模式将部分发射与 DMA 重叠。
+                POST: begin
+                    issue_no<=issue_no+1'b1;
+                    if (start_tail) state<=YREQ;
+                    else if (issue_no=={last_row,2'b11}) state<=early_write ? YREQ : DRAIN;
+                end
+                DRAIN: if (tile_done)
+                    state<=residual ? RREQ : YREQ;
+                // 逐元素裁剪直接写回；ADD 和融合残差再读右侧输入，先后发射两路缩放。
+                VREQ: if (ready) state<=VWAIT;
+                VWAIT: if (ack) begin
+                    xp<=xp+1'b1; state<=op==ADD ? RREQ : YREQ;
+                end
+                RREQ: if (ready) state<=RWAIT;
+                RWAIT: if (ack) begin
+                    issue_no<=0; state<=JOIN;
+                end
+                JOIN: begin
+                    issue_no<=issue_no+1'b1;
+                    if (issue_no==7) state<=JOIN_WAIT;
+                end
+                JOIN_WAIT: if (join_done) state<=YREQ;
+                // GAP 依通道组跨像素累加，按顺序完成四次除法。
+                GINIT: begin
+                    xp<=xb+og_ext; remaining<=ipix; state<=GREQ;
+                end
+                GREQ: if (ready) state<=GWAIT;
+                GWAIT: if (ack) begin
+                    xp<=xp+ystep; remaining<=remaining-1'b1; issue_no<=0;
+                    state<=remaining==1 ? DIV_INIT : GREQ;
+                end
+                DIV_INIT: state<=DIVIDE;
+                DIVIDE: if (div_last) state<=DIV_END;
+                DIV_END: state<=DIV_STORE;
+                DIV_STORE: begin
+                    issue_no<=issue_no+1'b1;
+                    state<=lane==3 ? YREQ : DIV_INIT;
+                end
+                // 写确认后推进地址。ADV 优先遍历同行像素，再切换行或通道组。
+                YREQ: if (can_write && ready) state<=YWAIT;
+                YWAIT: if (ack) begin
+                    if (vector) begin
+                        yp<=yp+1'b1; vleft<=vleft-1'b1;
+                        state<=vleft==1 ? DONE : VREQ;
+                    end else if (op==GAP) begin
+                        yp<=yp+1'b1; og<=og+1'b1;
+                        state<=og+1'b1==yo ? DONE : GINIT;
+                    end else begin
+                        yp<=yp+ystep;
+                        if (row!=last_row) begin row<=row+1'b1; state<=residual ? RREQ : YREQ; end
+                        else begin row<=0; state<=ADV; end
+                    end
+                end
+                ADV: begin
+`ifdef TN_P2_DENSE
+                    if (wide_dense) begin
+                        if (chunk>4) begin
+                            cx<=cx+(step2 ? 8'd8 : 8'd4);
+                            wide_center<=wide_center+(wide_dx<<2);
+                            chunk<=chunk-13'd4; state<=WIDE_TILE;
+                        end else if (remaining>1) begin
+                            cx<=0; cy<=cy+step;
+                            wide_row_start<=wide_row_start+wide_dy;
+                            wide_center<=wide_row_start+wide_dy;
+                            remaining<=remaining-1'b1; chunk<=wo[12:0];
+                            state<=WIDE_TILE;
+                        end else if (og+1'b1<yo) begin
+                            og<=og+1'b1; state<=GROUP;
+                        end else state<=DONE;
+                    end else
+`endif
+                    if (spatial && chunk>4) begin
+                        cx<=cx+(step2 ? 8'd8 : 8'd4);
+                        chunk<=chunk-13'd4; state<=ZERO;
+                    end else if (spatial && remaining>1) begin
+                        cx<=first_x; cy<=cy+step; remaining<=remaining-1'b1;
+                        chunk<=wo[12:0]; state<=PAD;
+                    end else if (!spatial && chunk>4) begin
+                        chunk<=chunk-13'd4; offset<=next_offset; state<=ZERO;
+                    end else if (og+1'b1<yo) begin og<=og+1'b1; state<=GROUP; end
+                    else if (!spatial && remaining!=0) begin
+                        ybase<=yp-og_ext; state<=TILE;
+                    end else state<=DONE;
+                end
+`ifdef TN_YOLO
+                ROUTE_START: state<=dense ? TILE : ROUTE_WAIT;
+                ROUTE_WAIT: if (route_done) state<=DONE;
+`endif
+                DONE, ERROR: state<=IDLE;
+                default: state<=ERROR;
+            endcase
+        end
+    end
+endmodule

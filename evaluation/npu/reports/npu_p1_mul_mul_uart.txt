@@ -1,0 +1,66 @@
+COM27 SRAM p1_mul BOOT=True
+fs_sha256=35F05AB85C0A05CEAF863E19A2961FB62ABC4A2CE8F218810D219504F7D08B88 repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W mul_channel.cmd.params addr=0x30000000 bytes=448 crc=6CEA0279 PASS
+W mul_channel.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W mul_channel.cmd addr=0x30750000 bytes=192 crc=4D049C20 PASS
+mul_channel-npu rc=0 status=2 index=2 cycles=38960 fetch=292 exec=38665 reads=3188 writes=1032 hz=54000000 cpu_ticks=19677
+head stride=1 bytes=2048 crc=7E0DE031
+head stride=1 bytes=2048 crc=C5694A41
+mul_channel-npu matched=4096 bytes PASS
+W mul_channel.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W mul_channel.cmd addr=0x30750000 bytes=192 crc=4D049C20 PASS
+mul_channel-npu-r2 rc=0 status=2 index=2 cycles=38950 fetch=288 exec=38659 reads=3188 writes=1032 hz=54000000 cpu_ticks=19677
+head stride=1 bytes=2048 crc=7E0DE031
+head stride=1 bytes=2048 crc=C5694A41
+mul_channel-npu-r2 matched=4096 bytes PASS
+W mul_0_s31.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W mul_0_s31.cmd addr=0x30750000 bytes=64 crc=DCDE9322 PASS
+mul_0_s31-npu rc=0 status=2 index=0 cycles=31539 fetch=96 exec=31442 reads=2048 writes=1024 hz=54000000 cpu_ticks=15997
+head stride=1 bytes=2048 crc=BBB90864
+head stride=1 bytes=2048 crc=6E4CAA59
+mul_0_s31-npu matched=4096 bytes PASS
+W mul_0_s31.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W mul_0_s31.cmd addr=0x30750000 bytes=64 crc=DCDE9322 PASS
+mul_0_s31-npu-r2 rc=0 status=2 index=0 cycles=31541 fetch=100 exec=31440 reads=2048 writes=1024 hz=54000000 cpu_ticks=15997
+head stride=1 bytes=2048 crc=BBB90864
+head stride=1 bytes=2048 crc=6E4CAA59
+mul_0_s31-npu-r2 matched=4096 bytes PASS
+W mul_2_s5.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W mul_2_s5.cmd addr=0x30750000 bytes=64 crc=27F0EC39 PASS
+mul_2_s5-npu rc=0 status=2 index=0 cycles=31541 fetch=100 exec=31440 reads=2048 writes=1024 hz=54000000 cpu_ticks=15997
+head stride=1 bytes=2048 crc=E53161E4
+head stride=1 bytes=2048 crc=4837EB42
+mul_2_s5-npu matched=4096 bytes PASS
+W mul_2_s5.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W mul_2_s5.cmd addr=0x30750000 bytes=64 crc=27F0EC39 PASS
+mul_2_s5-npu-r2 rc=0 status=2 index=0 cycles=31538 fetch=100 exec=31437 reads=2048 writes=1024 hz=54000000 cpu_ticks=15997
+head stride=1 bytes=2048 crc=E53161E4
+head stride=1 bytes=2048 crc=4837EB42
+mul_2_s5-npu-r2 matched=4096 bytes PASS
+W mul_0_s0.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W mul_0_s0.cmd addr=0x30750000 bytes=64 crc=E0309C78 PASS
+mul_0_s0-npu rc=0 status=2 index=0 cycles=31535 fetch=96 exec=31438 reads=2048 writes=1024 hz=54000000 cpu_ticks=15997
+head stride=1 bytes=2048 crc=11D9DF72
+head stride=1 bytes=2048 crc=DB4791E5
+mul_0_s0-npu matched=4096 bytes PASS
+W mul_0_s0.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W mul_0_s0.cmd addr=0x30750000 bytes=64 crc=E0309C78 PASS
+mul_0_s0-npu-r2 rc=0 status=2 index=0 cycles=31534 fetch=96 exec=31437 reads=2048 writes=1024 hz=54000000 cpu_ticks=15997
+head stride=1 bytes=2048 crc=11D9DF72
+head stride=1 bytes=2048 crc=DB4791E5
+mul_0_s0-npu-r2 matched=4096 bytes PASS
+W se.cmd.params addr=0x30000000 bytes=624 crc=43863533 PASS
+W se.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W se.cmd addr=0x30750000 bytes=320 crc=30FF8F22 PASS
+se-npu rc=0 status=2 index=4 cycles=39630 fetch=488 exec=39137 reads=3237 writes=1037 hz=54000000 cpu_ticks=20037
+head stride=1 bytes=2048 crc=E20E5C21
+head stride=1 bytes=2048 crc=DC694FA5
+se-npu matched=4096 bytes PASS
+W se.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W se.cmd addr=0x30750000 bytes=320 crc=30FF8F22 PASS
+se-npu-r2 rc=0 status=2 index=4 cycles=39630 fetch=488 exec=39137 reads=3237 writes=1037 hz=54000000 cpu_ticks=20037
+head stride=1 bytes=2048 crc=E20E5C21
+head stride=1 bytes=2048 crc=DC694FA5
+se-npu-r2 matched=4096 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

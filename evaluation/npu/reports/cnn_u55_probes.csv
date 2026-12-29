@@ -1,0 +1,21 @@
+probe,op,inputs,output,tiny_mapping,tiny_path_or_limit,vela_graph,commands,cycles,read_words,write_words,elements,unequal,max_lsb,mae
+rgb3_s2,CONV_2D,1x16x16x3 8x3x3x3 8,1x8x8x8,rewrite,CONV3+DW,ethos-u,2,13482,1144,640,512,1,1,0.001953
+pw,CONV_2D,1x16x16x16 32x1x1x16 32,1x16x16x32,one,PW,ethos-u,1,28916,1248,2048,8192,34,1,0.00415
+pw_s2,CONV_2D,1x16x16x16 32x1x1x16 32,1x8x8x32,rewrite,DW+PW,ethos-u,2,13826,1588,768,2048,7,1,0.003418
+dw3,DEPTHWISE_CONV_2D,1x16x16x16 1x3x3x16 16,1x16x16x16,one,DW,ethos-u,1,15849,1108,1024,4096,15,1,0.003662
+dw3_s2,DEPTHWISE_CONV_2D,1x16x16x16 1x3x3x16 16,1x8x8x16,rewrite,DW+DW,ethos-u,2,21979,2216,1280,1024,2,1,0.001953
+dw5,DEPTHWISE_CONV_2D,1x16x16x16 1x5x5x16 16,1x16x16x16,gap,DW kernel,ethos-u,,,,,,,,
+dense3_c64,CONV_2D,1x16x16x64 64x3x3x64 64,1x16x16x64,one,DENSE3,ethos-u,1,623976,127936,4096,16384,22,1,0.001343
+dense3_c256,CONV_2D,1x16x16x256 256x3x3x256 256,1x16x16x256,gap,DENSE3 Cin,ethos-u,,,,,,,,
+fc,FULLY_CONNECTED,1x256 10x256 10,1x10,one,FC,ethos-u,1,2432,868,3,10,0,0,0.0
+add,ADD,1x16x16x16 1x16x16x16,1x16x16x16,one,ADD,ethos-u,1,33899,2048,1024,4096,0,0,0.0
+mul_channel,MUL,1x16x16x16 1x1x1x16,1x16x16x16,gap,broadcast,ethos-u,,,,,,,,
+relu6,RELU6,1x16x16x16,1x16x16x16,one,RELU6,ethos-u,1,12531,1024,1024,4096,0,0,0.0
+hard_swish,HARD_SWISH,1x16x16x16,1x16x16x16,gap,activation,ethos-u,,,,,,,,
+gap,AVERAGE_POOL_2D,1x16x16x16,1x1x1x16,one,GAP,ethos-u,1,6907,1024,4,16,0,0,0.0
+avg2_s2,AVERAGE_POOL_2D,1x16x16x16,1x8x8x16,gap,local pool,ethos-u,,,,,,,,
+max3_s2,MAX_POOL_2D,1x16x16x16,1x7x7x16,gap,local pool,ethos-u,,,,,,,,
+concat,CONCATENATION,1x16x16x16 1x16x16x16,1x16x16x32,one,CONCAT,ethos-u,1,27454,2048,2048,8192,0,0,0.0
+nearest2,RESIZE_NEAREST_NEIGHBOR,1x16x16x16 2,1x32x32x16,one,UP2,ethos-u,1,55906,4096,4096,16384,0,0,0.0
+bilinear2,RESIZE_BILINEAR,1x16x16x16 2,1x32x32x16,gap,interpolation,ethos-u,,,,,,,,
+softmax,SOFTMAX,1x10,1x10,gap,host,ethos-u,,,,,,,,

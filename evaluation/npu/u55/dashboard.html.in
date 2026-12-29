@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TinyNPU 与 Ethos-U55-32 · CNN 模型评估</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#162b41;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:26px 4vw 64px}h1,h2{line-height:1.3;letter-spacing:-.02em}h1{font-size:clamp(1.75rem,3.4vw,2.6rem);margin:12px 0}
+h2{margin:0 0 10px;font-size:1.32rem}a{color:#09655f;text-underline-offset:4px}p{margin:8px 0 13px;color:#435a72}
+header{padding:15px 0 8px}.eyebrow{font:bold 12px/1.8 monospace;letter-spacing:.1em;color:#176e68}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px}.cards div,section{background:white;border:1px solid #dae2eb;border-radius:12px;padding:18px}
+.cards strong{font-size:1.6rem;display:block;color:#126d62;line-height:1.35}.cards small{display:block;color:#466078}
+section{margin-top:18px}.wrap{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-size:14px}
+th{font-size:13px;color:#536a80;background:#f1f5f9}td,th{padding:8px 10px;border-bottom:1px solid #e5ebf1}td:first-child,th:first-child,td.txt{text-align:left}
+button,select{font:inherit;border-radius:7px;border:1px solid #c8d3df;background:white;color:#155872;padding:3px 9px}
+button{cursor:pointer;border:0;background:none;text-align:left;font-weight:600;padding-left:0}
+tr.active{background:#e5f5f2}button:hover{text-decoration:underline}.meter{display:flex;align-items:center;gap:9px;justify-content:end}
+.bar{background:#e5edf2;border-radius:3px;width:100px;overflow:hidden;height:10px}.bar i{display:block;background:#147b6e;height:100%}.value{min-width:59px}
+.alert{color:#a3411f;font-weight:650}.ok{color:#087067;font-weight:650}.detail{margin-top:15px;padding:14px;background:#f2f6fa;border-radius:9px;overflow-wrap:anywhere}
+.detail b{margin-right:14px}summary{cursor:pointer;color:#135a74}label{display:block;margin-bottom:10px}code{font-size:13px;word-break:break-all}footer{margin-top:20px}
+@media(max-width:660px){main{padding:18px 10px}section,.cards div{padding:12px}.cards{grid-template-columns:1fr 1fr}td,th{padding:7px}}
+</style>
+<main>
+<header><div class="eyebrow">TANG NANO 20K　 /　INT8　 /　54 MHz</div>
+<h1>TinyNPU 对哪些 CNN 最合适？</h1>
+<p><a href="npu_p1_fpga.csv">P1 资源与时序数据</a>　·　<a href="npu_p1_board.csv">逐次实测</a>　·　<a href="npu_step05_board.csv">第 5 步板测数据</a>。下方 01、02、04 保留原评估的测试条件。</p>
+<p>当前证据最充分的是 MobileNetV2 主干和定制 YOLOv5 行人检测。公开模型还要逐项验证填充、量化和 SDRAM 分配。Arm 对照采用 Vela 5.3.0 编译，未测 U55 芯片时延。</p></header>
+<div class="cards">
+<div><strong>16 + 2 / 20</strong>P1 固定形状用例<small>单条指令 + 两条组合，FPGA</small></div>
+<div><strong>20 / 20</strong>Ethos-U55-32 用例<small>编译后仅保留 NPU 子图</small></div>
+<div><strong>8 / 10</strong>公开图无 CPU 算子<small>Vela 编译结果</small></div>
+<div><strong>256.094 ms</strong>定制 v5 行人检测<small>既有 FPGA 实测，三图各两次</small></div></div>
+<section id="p2Panel" hidden>
+<h2>P2　宽通道卷积、Softmax 与 timing</h2>
+<p><a href="npu_p2_fpga.csv">P2 资源与时序数据</a>　·　<a href="npu_p2_board.csv">逐次板测数据</a>　·　<a href="npu_p2_u55_ops.csv">P2 阶段 55 项 U55 功能清单</a></p>
+<div class="cards">
+<div><strong id="p2Coverage"></strong>P2 固定规格用例<small id="p2Variant"></small></div>
+<div><strong id="p2DenseSpeed"></strong>原 Cin256 用例<small>SDRAM 权重驻留版 FPGA NPU 耗时</small></div>
+<div><strong id="p2Margin"></strong>最差 Setup 余量<small>实际频率 54 MHz</small></div>
+</div>
+<details open><summary>逐阶段 FPGA 资源和同输入 VWW 实测</summary>
+<div class="wrap"><table><thead><tr><th>版本</th><th>Logic</th><th>CLS</th><th>BSRAM</th><th>DSP</th><th>Fmax MHz</th><th>Setup ns</th><th>Hold ns</th><th>VWW ms</th></tr></thead><tbody id="p2Fpga"></tbody></table></div></details>
+<details><summary>最终版 20 个固定规格用例</summary><div class="wrap"><table><thead><tr><th>用例</th><th>映射</th><th>指令数</th><th>FPGA ms</th><th>最大偏差 LSB</th></tr></thead><tbody id="p2Probes"></tbody></table></div></details>
+</section>
+<section><h2>P1　实图分类与量化误差</h2>
+<p>三张 Penn-Fudan 图片各跑两轮。耗时只计取指至 logits 写回。Top-1 为类别索引，Top-5 列表示与原 LiteRT 模型共有的类别数。样本用于验证实现，无法估算数据集准确率。</p>
+<div class="wrap"><table><thead><tr><th>模型</th><th>图片</th><th>指令</th><th>FPGA ms</th><th>LiteRT Top-1</th><th>FPGA Top-1</th><th>Top-5 交集</th><th>MAE / LSB</th></tr></thead><tbody id="photos"></tbody></table></div>
+<p>MobileNetV3-Small 使用 6 张独立图片离线校准浮点层。Lite0 的两段权重均预装到 SDRAM。两者每张图只提交一次指令列表。</p>
+<details><summary>逐步查看资源、时序和同一 VWW 模型的板测时间</summary><div class="wrap"><table><thead><tr><th>阶段</th><th>Logic</th><th>CLS</th><th>BSRAM</th><th>DSP</th><th>Fmax MHz</th><th>Setup ns</th><th>Hold ns</th><th>VWW ms</th></tr></thead><tbody id="fpga"></tbody></table></div></details></section>
+<section><h2>P1　与 Vela 的 55 个 TFLite 算子逐项对照</h2>
+<label>选择验证范围　<select id="scope"><option value="">全部</option></select></label>
+<details open><summary id="scopeCount"></summary><div class="wrap"><table><thead><tr><th>算子</th><th>验证范围</th><th>执行方式</th><th>限制</th></tr></thead><tbody id="ops"></tbody></table></div></details></section>
+<section><h2>01　公开模型的移植难点</h2>
+<p>左侧仅检查原图中卷积、DW 和 FC 各层的尺寸与地址限制。按计算量加权的比例不代表利用率、精度或整网可执行程度。点模型名看阻塞节点。</p>
+<label>选择版本　<select id="scenario"><option value="base">第 4 步 · 对称填充</option><option value="pad">第 5 步 · 原生 SAME_UPPER</option></select></label>
+<div class="wrap"><table><thead><tr><th>模型</th><th>可映射层</th><th>几何匹配 MAC</th><th>参数估算 KiB</th><th>权重越界层</th><th>U55 子图</th><th>CPU 节点</th></tr></thead><tbody id="models"></tbody></table></div>
+<div id="detail" class="detail" aria-live="polite"></div>
+<p>橙色表示超出 3,648 KiB 权重及量化表分区、权重减零点后超出 INT8，或编译后仍有 CPU 节点。几何匹配未扣除权重越界层。</p></section>
+<section><h2>02　VWW 96×96 真实参数</h2><p>同一张图比较 LiteRT 参考、修正采样后的 RTL 与故意采用错误填充的对照。两列 RTL 均运行到 Softmax 前，分数为有符号 INT8。</p>
+<div class="wrap"><table><thead><tr><th>输入</th><th>LiteRT</th><th>两条指令修正</th><th>原样对称填充</th><th>修正后逐元素 MAE</th><th>修正后周期</th></tr></thead><tbody id="vww"></tbody></table></div>
+<p>修正后五例 Top-1 均与 LiteRT 一致。中间张量仍有数值差异。样本只用于验证实现，未评估数据集精度。</p></section>
+<section><h2>03　20 个固定规格的 INT8 用例</h2>
+<p>Vela 一列来自编译产物。上板周期为两次实测的平均值。最后一列比较同一输入的 RTL 和 LiteRT。双线性插值只验证 2 倍、关闭角点对齐和半像素中心的配置。</p>
+<div class="wrap"><table><thead><tr><th>用例</th><th>输入</th><th>U55 编译</th><th>P1</th><th>板上周期</th><th>最大偏差 LSB</th></tr></thead><tbody id="probes"></tbody></table></div></section>
+<section><h2>04　定制 YOLO 仿真</h2><p>MobileNetV2 0.35 主干、224×224、80 类、合成参数。时延按 54 MHz 折算，和页面顶部单类照片的板测模型不同。</p>
+<div class="wrap"><table><thead><tr><th>图</th><th>指令</th><th>MAC</th><th>校验字节</th><th>RTL 周期</th><th>折算 ms</th></tr></thead><tbody id="yolo"></tbody></table></div></section>
+<footer><a href="../../../docs/npu_verification_zh.md">当前验证指南</a>　<a href="cnn_u55_nodes.csv">逐节点 CSV</a>　<a href="cnn_u55_probes.csv">用例 CSV</a>　<a href="cnn_vww_nodes.csv">VWW 误差</a>　<a href="npu_dw_pw.html">板测利用率</a></footer></main>
+<script>
+const D=__REPORT_DATA__, el=id=>document.getElementById(id), num=n=>Number(n).toLocaleString('en-US');
+const names=['ResNet8','VWW 96','DS-CNN KWS','MobileNetV1','MobileNetV2 旧版','MobileNetV2 TF2','SSD-MBV2','DeepLabV3','Inception V1','ResNet50'];
+const why={same_upper:'非对称填充',align4:'通道对齐',stride:'步长',dilation:'空洞卷积',slot:'特征槽容量',hw:'边长',channels:'通道上限',dense_ci:'DENSE3 输入通道',kernel:'卷积核',valid:'无填充',layer_params:'单层权重'};
+const cell=(v,bad=false)=>'<td class="'+(bad?'alert':'')+'">'+v+'</td>';
+if(D.p2_probes && D.p2_probes.length){
+  const variant=D.p2_probes[0].variant;
+  const fpga=D.p2_fpga.find(r=>r.variant===variant);
+  const dense=D.p2_probes.find(r=>r.probe==='dense3_c256');
+  el('p2Panel').hidden=false;
+  el('p2Coverage').textContent=D.p2_probes.filter(r=>r.commands).length+' / 20';
+  el('p2Variant').textContent=variant+' 上板';
+  el('p2DenseSpeed').textContent=Number(dense.board_ms).toFixed(2)+' ms';
+  el('p2Margin').textContent=Number(fpga.setup_ns).toFixed(3)+' ns';
+  el('p2Fpga').innerHTML=D.p2_fpga.map(r=>'<tr>'+[
+    r.variant,r.Logic,r.CLS,r.BSRAM,r.DSP,r.fmax_mhz,r.setup_ns,r.hold_ns,r.vww_ms||'—'
+  ].map(v=>cell(v)).join('')+'</tr>').join('');
+  el('p2Probes').innerHTML=D.p2_probes.map(r=>'<tr>'+[
+    r.probe,r.tiny_path_or_limit,r.commands,Number(r.board_ms).toFixed(4),r.max_lsb
+  ].map(v=>cell(v)).join('')+'</tr>').join('');
+}
+let selected=1;
+function draw(){
+ const pad=el('scenario').value==='pad';
+ el('models').innerHTML=D.u55.map((r,i)=>{
+ const v=Number(pad?r.pct_plus_same_upper:r.pct);
+ return '<tr class="'+(i===selected?'active':'')+'"><td><button data-index="'+i+'" aria-pressed="'+(i===selected)+'">'+names[i]+'</button></td>'+cell((pad?r.plus_same_upper:r.matched)+' / '+r.weighted)+
+ cell('<div class="meter"><span class="bar"><i style="width:'+v+'%"></i></span><span class="value">'+v.toFixed(2)+'%</span></div>')+cell((r.packed_proxy_bytes/1024).toFixed(1),r.packed_proxy_bytes>3735552)+cell(r.recenter_overflow,r.recenter_overflow>0)+cell(r.vela_segments)+cell(r.cpu_nodes,r.cpu_nodes>0)+'</tr>'}).join('');
+ const r=D.u55[selected], rows=D.rejects.filter(x=>x.model===r.model && !(pad&&x.rejected_by==='same_upper'));
+ el('detail').innerHTML='<b>'+names[selected]+'　'+r.input+'　'+r.dtype+'</b><a href="'+r.source+'">原模型</a><p>其余算子　<code>'+r.others+'</code><br>Vela 留给 CPU　<code>'+r.cpu+'</code>　·　Vela 系统 SRAM 估算 '+Number(r.vela_sram_kib).toFixed(1)+' KiB</p><details open><summary>仍受限的卷积或 FC 共 '+rows.length+' 层</summary><div class="wrap"><table>'+rows.map(x=>'<tr><td>#'+x.node+'　'+x.op+'</td>'+cell(x.x+' → '+x.y)+cell(x.kernel+' / s'+x.stride)+cell(x.rejected_by.split(' ').filter(k=>!pad||k!=='same_upper').map(k=>why[k]||k).join('、'))+'</tr>').join('')+'</table></div></details>';
+}
+el('models').onclick=e=>{if(e.target.dataset.index!==undefined){selected=Number(e.target.dataset.index);draw();el('models').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
+el('scenario').onchange=draw;draw();
+el('vww').innerHTML=D.vww.filter(r=>r.mode==='offset').map(r=>{
+ const c=D.vww.find(x=>x.sample===r.sample&&x.mode==='symmetric');
+ return '<tr>'+cell(r.sample)+cell(r.logits_ref)+cell(r.logits_rtl)+cell(c.logits_rtl,c.top1_equal==='0')+cell(r.mae)+cell(num(r.cycles))+'</tr>'}).join('');
+el('probes').innerHTML=(D.probes||[]).map(r=>'<tr>'+cell(r.probe)+cell(r.inputs.split(' ')[0])+cell(r.vela_graph)+cell(r.tiny_path_or_limit,!r.commands)+cell(r.board_mean_cycles?num(r.board_mean_cycles):'—')+cell(r.max_lsb||'—')+'</tr>').join('');
+el('fpga').innerHTML=(D.fpga||[]).map(r=>'<tr>'+[r.variant,r.Logic,r.CLS,r.BSRAM,r.DSP,r.fmax_mhz,r.setup_ns,r.hold_ns,r.vww_ms].map(v=>cell(v)).join('')+'</tr>').join('');
+for(const key of ['mbv3','lite0']){
+  el('photos').innerHTML+=(D[key+'_rtl']||[]).map(r=>{
+    const trials=(D.board||[]).filter(x=>x.variant==='p1_full'&&x.suite===key&&x.sample===r.sample);
+    const ms=trials.length?(trials.reduce((s,t)=>s+Number(t.ms),0)/trials.length).toFixed(3):'—';
+    return '<tr>'+cell(key==='mbv3'?'MobileNetV3-Small':'EfficientNet-Lite0')+cell(r.sample)+cell(r.commands)+cell(ms)+cell(r.ref_top1)+cell(r.rtl_top1,r.ref_top1!==r.rtl_top1)+cell(r.top5_common+' / 5')+cell(r.mae)+'</tr>';
+  }).join('');
+}
+for(const s of new Set((D.u55_ops||[]).map(r=>r.evidence))) el('scope').add(new Option(s,s));
+function showOps(){
+  const rows=(D.u55_ops||[]).filter(r=>!el('scope').value||el('scope').value===r.evidence);
+  el('scopeCount').textContent='显示 '+rows.length+' 项，单项实测只覆盖指定形状和量化参数';
+  el('ops').innerHTML=rows.map(r=>'<tr>'+cell(r.operator)+cell(r.evidence,r.evidence==='未实现')+cell(r.path)+cell(r.scope)+'</tr>').join('');
+}
+el('scope').onchange=showOps;showOps();
+el('yolo').innerHTML=D.yolo_rtl.map(r=>'<tr>'+[r.model.split('_')[0],r.commands,num(r.mac),num(r.checked_bytes),num(r.cycles),r.ms_at_54MHz].map(v=>cell(v)).join('')+'</tr>').join('');
+</script></html>

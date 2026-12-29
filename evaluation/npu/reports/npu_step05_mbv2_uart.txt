@@ -1,0 +1,35 @@
+COM27 SRAM same_upper BOOT=True
+fs_sha256=41C7F370E7A604BF8BF4FF429BD947F07FD30F605FF8906FF753CAFF2118C224 repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W mbv2/FudanPed00001.cmd.params addr=0x30000000 bytes=3691600 crc=B6D98D3C PASS
+W mbv2/FudanPed00001.cmd.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W mbv2/FudanPed00001.cmd addr=0x30750000 bytes=3520 crc=8CE10792 PASS
+mbv2_FudanPed00001-mbv2 rc=0 status=2 index=54 cycles=39232108 fetch=5347 exec=39226706 reads=4084580 writes=1670419 hz=54000000 cpu_ticks=19616277
+head stride=1 bytes=1004 crc=1E31AD78
+mbv2_FudanPed00001-mbv2 matched=1004 bytes PASS
+W mbv2/FudanPed00001.cmd.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W mbv2/FudanPed00001.cmd addr=0x30750000 bytes=3520 crc=8CE10792 PASS
+mbv2_FudanPed00001-mbv2-r2 rc=0 status=2 index=54 cycles=39232101 fetch=5351 exec=39226695 reads=4084580 writes=1670419 hz=54000000 cpu_ticks=19616277
+head stride=1 bytes=1004 crc=1E31AD78
+mbv2_FudanPed00001-mbv2-r2 matched=1004 bytes PASS
+W mbv2/FudanPed00006.cmd.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W mbv2/FudanPed00001.cmd addr=0x30750000 bytes=3520 crc=8CE10792 PASS
+mbv2_FudanPed00006-mbv2 rc=0 status=2 index=54 cycles=39232105 fetch=5347 exec=39226703 reads=4084580 writes=1670419 hz=54000000 cpu_ticks=19616277
+head stride=1 bytes=1004 crc=2CCDA632
+mbv2_FudanPed00006-mbv2 matched=1004 bytes PASS
+W mbv2/FudanPed00006.cmd.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W mbv2/FudanPed00001.cmd addr=0x30750000 bytes=3520 crc=8CE10792 PASS
+mbv2_FudanPed00006-mbv2-r2 rc=0 status=2 index=54 cycles=39232101 fetch=5351 exec=39226695 reads=4084580 writes=1670419 hz=54000000 cpu_ticks=19616277
+head stride=1 bytes=1004 crc=2CCDA632
+mbv2_FudanPed00006-mbv2-r2 matched=1004 bytes PASS
+W mbv2/PennPed00002.cmd.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W mbv2/FudanPed00001.cmd addr=0x30750000 bytes=3520 crc=8CE10792 PASS
+mbv2_PennPed00002-mbv2 rc=0 status=2 index=54 cycles=39232101 fetch=5347 exec=39226699 reads=4084580 writes=1670419 hz=54000000 cpu_ticks=19616277
+head stride=1 bytes=1004 crc=3A015538
+mbv2_PennPed00002-mbv2 matched=1004 bytes PASS
+W mbv2/PennPed00002.cmd.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W mbv2/FudanPed00001.cmd addr=0x30750000 bytes=3520 crc=8CE10792 PASS
+mbv2_PennPed00002-mbv2-r2 rc=0 status=2 index=54 cycles=39232112 fetch=5347 exec=39226710 reads=4084580 writes=1670419 hz=54000000 cpu_ticks=19616277
+head stride=1 bytes=1004 crc=3A015538
+mbv2_PennPed00002-mbv2-r2 matched=1004 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

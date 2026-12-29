@@ -1,6 +1,6 @@
 # Protokol Bootloader UART
 
-Status: disetujui 22 November 2026 (keputusan K6). Diimplementasikan di `sw/main.c` (`boot_loader`).
+Status: disetujui 22 November 2026 (keputusan K6). Diimplementasikan di `sdk/boot/main.c` (`boot_loader`).
 
 ## Tujuan
 
@@ -53,4 +53,4 @@ Sekitar 11,5 KB per detik, jadi image 28 KB penuh butuh sekitar 2,5 detik.
 
 ## Pemakaian RAM
 
-Bootloader dan firmware bawaan ada di satu image ROM. Semua `.data`, `.bss`, dan stack firmware ROM ada di 4 KB teratas SRAM (`0x2000_7000`, lihat `sw/link.ld`), sehingga muatan aplikasi di 28 KB bawah tidak pernah menimpa bootloader.
+Bootloader dan firmware bawaan ada di satu image ROM. Semua `.data`, `.bss`, dan stack firmware ROM ada di 4 KB teratas SRAM (`0x2000_7000`, lihat `sdk/boot/link.ld`), sehingga muatan aplikasi di 28 KB bawah tidak pernah menimpa bootloader.

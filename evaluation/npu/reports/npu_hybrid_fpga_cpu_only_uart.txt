@@ -1,0 +1,58 @@
+COM27 SRAM p2_full_pipe BOOT=True
+fs_sha256=C44D18AC89E721F7A7C1451638A57A3E0D8A71D558BB60393192A5BCDD7807CC repeat=3
+YOLO1 baud=500000 device=GW2AR-18C
+W sample_0000.hybrid.rgbx addr=0x30390000 bytes=256 crc=3814CDB1 PASS
+W sample_0000.hybrid addr=0x30750000 bytes=384 crc=1CC73D21 PASS
+sample_0000-npu rc=0 stages_completed=5 stage_index=4 npu_commands=0 cpu_stages=5 npu_status=0 cycles=0 fetch=0 exec=0 reads=0 writes=0 hz=0 cpu_kernel_ticks=118863 cpu_ticks=124058
+head stride=1 bytes=396 crc=6DB6FB4A
+head stride=1 bytes=4 crc=E0DC1D11
+sample_0000-npu matched=400 bytes PASS
+W sample_0000.hybrid.rgbx addr=0x30390000 bytes=256 crc=3814CDB1 PASS
+W sample_0000.hybrid addr=0x30750000 bytes=384 crc=1CC73D21 PASS
+sample_0000-npu-r2 rc=0 stages_completed=5 stage_index=4 npu_commands=0 cpu_stages=5 npu_status=0 cycles=0 fetch=0 exec=0 reads=0 writes=0 hz=0 cpu_kernel_ticks=118865 cpu_ticks=124058
+head stride=1 bytes=396 crc=6DB6FB4A
+head stride=1 bytes=4 crc=E0DC1D11
+sample_0000-npu-r2 matched=400 bytes PASS
+W sample_0000.hybrid.rgbx addr=0x30390000 bytes=256 crc=3814CDB1 PASS
+W sample_0000.hybrid addr=0x30750000 bytes=384 crc=1CC73D21 PASS
+sample_0000-npu-r3 rc=0 stages_completed=5 stage_index=4 npu_commands=0 cpu_stages=5 npu_status=0 cycles=0 fetch=0 exec=0 reads=0 writes=0 hz=0 cpu_kernel_ticks=118866 cpu_ticks=124060
+head stride=1 bytes=396 crc=6DB6FB4A
+head stride=1 bytes=4 crc=E0DC1D11
+sample_0000-npu-r3 matched=400 bytes PASS
+W sample_0001.hybrid.rgbx addr=0x30390000 bytes=256 crc=AEED7F6B PASS
+W sample_0001.hybrid addr=0x30750000 bytes=384 crc=1CC73D21 PASS
+sample_0001-npu rc=0 stages_completed=5 stage_index=4 npu_commands=0 cpu_stages=5 npu_status=0 cycles=0 fetch=0 exec=0 reads=0 writes=0 hz=0 cpu_kernel_ticks=118546 cpu_ticks=123742
+head stride=1 bytes=396 crc=620CDACF
+head stride=1 bytes=4 crc=7228966B
+sample_0001-npu matched=400 bytes PASS
+W sample_0001.hybrid.rgbx addr=0x30390000 bytes=256 crc=AEED7F6B PASS
+W sample_0001.hybrid addr=0x30750000 bytes=384 crc=1CC73D21 PASS
+sample_0001-npu-r2 rc=0 stages_completed=5 stage_index=4 npu_commands=0 cpu_stages=5 npu_status=0 cycles=0 fetch=0 exec=0 reads=0 writes=0 hz=0 cpu_kernel_ticks=118563 cpu_ticks=123759
+head stride=1 bytes=396 crc=620CDACF
+head stride=1 bytes=4 crc=7228966B
+sample_0001-npu-r2 matched=400 bytes PASS
+W sample_0001.hybrid.rgbx addr=0x30390000 bytes=256 crc=AEED7F6B PASS
+W sample_0001.hybrid addr=0x30750000 bytes=384 crc=1CC73D21 PASS
+sample_0001-npu-r3 rc=0 stages_completed=5 stage_index=4 npu_commands=0 cpu_stages=5 npu_status=0 cycles=0 fetch=0 exec=0 reads=0 writes=0 hz=0 cpu_kernel_ticks=118570 cpu_ticks=123765
+head stride=1 bytes=396 crc=620CDACF
+head stride=1 bytes=4 crc=7228966B
+sample_0001-npu-r3 matched=400 bytes PASS
+W sample_0002.hybrid.rgbx addr=0x30390000 bytes=256 crc=CFF96867 PASS
+W sample_0002.hybrid addr=0x30750000 bytes=384 crc=1CC73D21 PASS
+sample_0002-npu rc=0 stages_completed=5 stage_index=4 npu_commands=0 cpu_stages=5 npu_status=0 cycles=0 fetch=0 exec=0 reads=0 writes=0 hz=0 cpu_kernel_ticks=118861 cpu_ticks=124054
+head stride=1 bytes=396 crc=57DD1883
+head stride=1 bytes=4 crc=BD34F136
+sample_0002-npu matched=400 bytes PASS
+W sample_0002.hybrid.rgbx addr=0x30390000 bytes=256 crc=CFF96867 PASS
+W sample_0002.hybrid addr=0x30750000 bytes=384 crc=1CC73D21 PASS
+sample_0002-npu-r2 rc=0 stages_completed=5 stage_index=4 npu_commands=0 cpu_stages=5 npu_status=0 cycles=0 fetch=0 exec=0 reads=0 writes=0 hz=0 cpu_kernel_ticks=118864 cpu_ticks=124059
+head stride=1 bytes=396 crc=57DD1883
+head stride=1 bytes=4 crc=BD34F136
+sample_0002-npu-r2 matched=400 bytes PASS
+W sample_0002.hybrid.rgbx addr=0x30390000 bytes=256 crc=CFF96867 PASS
+W sample_0002.hybrid addr=0x30750000 bytes=384 crc=1CC73D21 PASS
+sample_0002-npu-r3 rc=0 stages_completed=5 stage_index=4 npu_commands=0 cpu_stages=5 npu_status=0 cycles=0 fetch=0 exec=0 reads=0 writes=0 hz=0 cpu_kernel_ticks=118861 cpu_ticks=124054
+head stride=1 bytes=396 crc=57DD1883
+head stride=1 bytes=4 crc=BD34F136
+sample_0002-npu-r3 matched=400 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

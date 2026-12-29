@@ -1,0 +1,55 @@
+COM27 SRAM p1_dw5 BOOT=True
+fs_sha256=F88372213FC32936E1687363134C340540FC57DD90757526E337EB1074B9A14E repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W native_FudanPed00001.cmd.params addr=0x30000000 bytes=241504 crc=A658F31A PASS
+W native_FudanPed00001.cmd.rgbx addr=0x30390000 bytes=36864 crc=DF8D4313 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+FudanPed00001-native rc=0 status=2 index=28 cycles=1253939 fetch=2799 exec=1251111 reads=137192 writes=57953 hz=54000000 cpu_ticks=627197
+head stride=1 bytes=4 crc=A846AE2E
+FudanPed00001-native matched=4 bytes PASS
+W native_FudanPed00001.cmd.rgbx addr=0x30390000 bytes=36864 crc=DF8D4313 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+FudanPed00001-native-r2 rc=0 status=2 index=28 cycles=1253972 fetch=2803 exec=1251140 reads=137192 writes=57953 hz=54000000 cpu_ticks=627197
+head stride=1 bytes=4 crc=A846AE2E
+FudanPed00001-native-r2 matched=4 bytes PASS
+W native_FudanPed00006.cmd.rgbx addr=0x30390000 bytes=36864 crc=1DFA2979 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+FudanPed00006-native rc=0 status=2 index=28 cycles=1254036 fetch=2803 exec=1251204 reads=137192 writes=57953 hz=54000000 cpu_ticks=627237
+head stride=1 bytes=4 crc=4E9755A8
+FudanPed00006-native matched=4 bytes PASS
+W native_FudanPed00006.cmd.rgbx addr=0x30390000 bytes=36864 crc=1DFA2979 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+FudanPed00006-native-r2 rc=0 status=2 index=28 cycles=1253977 fetch=2807 exec=1251141 reads=137192 writes=57953 hz=54000000 cpu_ticks=627197
+head stride=1 bytes=4 crc=4E9755A8
+FudanPed00006-native-r2 matched=4 bytes PASS
+W native_PennPed00002.cmd.rgbx addr=0x30390000 bytes=36864 crc=6A1EBE38 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+PennPed00002-native rc=0 status=2 index=28 cycles=1253972 fetch=2803 exec=1251140 reads=137192 writes=57953 hz=54000000 cpu_ticks=627197
+head stride=1 bytes=4 crc=4E9755A8
+PennPed00002-native matched=4 bytes PASS
+W native_PennPed00002.cmd.rgbx addr=0x30390000 bytes=36864 crc=6A1EBE38 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+PennPed00002-native-r2 rc=0 status=2 index=28 cycles=1253977 fetch=2807 exec=1251141 reads=137192 writes=57953 hz=54000000 cpu_ticks=627197
+head stride=1 bytes=4 crc=4E9755A8
+PennPed00002-native-r2 matched=4 bytes PASS
+W native_black.cmd.rgbx addr=0x30390000 bytes=36864 crc=0BE6D285 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+black-native rc=0 status=2 index=28 cycles=1253972 fetch=2803 exec=1251140 reads=137192 writes=57953 hz=54000000 cpu_ticks=627197
+head stride=1 bytes=4 crc=6051A4BE
+black-native matched=4 bytes PASS
+W native_black.cmd.rgbx addr=0x30390000 bytes=36864 crc=0BE6D285 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+black-native-r2 rc=0 status=2 index=28 cycles=1253954 fetch=2803 exec=1251122 reads=137192 writes=57953 hz=54000000 cpu_ticks=627197
+head stride=1 bytes=4 crc=6051A4BE
+black-native-r2 matched=4 bytes PASS
+W native_noise.cmd.rgbx addr=0x30390000 bytes=36864 crc=C20432E1 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+noise-native rc=0 status=2 index=28 cycles=1254036 fetch=2803 exec=1251204 reads=137192 writes=57953 hz=54000000 cpu_ticks=627237
+head stride=1 bytes=4 crc=46BE2F0C
+noise-native matched=4 bytes PASS
+W native_noise.cmd.rgbx addr=0x30390000 bytes=36864 crc=C20432E1 PASS
+W native_FudanPed00001.cmd addr=0x30750000 bytes=1856 crc=6311455B PASS
+noise-native-r2 rc=0 status=2 index=28 cycles=1253976 fetch=2803 exec=1251144 reads=137192 writes=57953 hz=54000000 cpu_ticks=627197
+head stride=1 bytes=4 crc=46BE2F0C
+noise-native-r2 matched=4 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

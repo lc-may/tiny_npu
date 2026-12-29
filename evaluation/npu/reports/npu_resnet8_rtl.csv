@@ -1,0 +1,4 @@
+sample,commands,params,cycles,reads,writes,classes,ref_top1,rtl_top1,max_lsb,mae
+FudanPed00001,16,82672,1435533,203192,30227,10,7,7,2,1.3
+FudanPed00006,16,82672,1435538,203192,30227,10,7,7,2,0.7
+PennPed00002,16,82672,1435538,203192,30227,10,0,0,4,1.7

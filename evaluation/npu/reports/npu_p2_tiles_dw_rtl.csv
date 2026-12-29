@@ -1,0 +1,2 @@
+probe,model,node,commands,h,w,ci,co,tile_h,tile_w,cycles,reads,writes,elements,unequal,max_lsb,mae
+dw_225x229_s1,synthetic,-1,6,225,229,4,4,113,109,858539,53941,53815,206100,0,0,0.0

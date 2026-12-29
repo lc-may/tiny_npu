@@ -1,411 +1,284 @@
-# Tang Nano 20K Ibex SoC
+# Tang Nano 20K RISC-V SoC with Ibex and TinyNPU
 
-[![Regression](https://github.com/Alphonsusadt/tangnano20k-ahb-apb-soc/actions/workflows/regression.yml/badge.svg)](https://github.com/Alphonsusadt/tangnano20k-ahb-apb-soc/actions/workflows/regression.yml)
+[![Regression](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml/badge.svg)](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml)
 
-An educational RISC-V SoC platform targeting the Sipeed Tang Nano 20K FPGA. The project combines the lowRISC Ibex CPU core with a custom memory-mapped peripheral subsystem based on AHB-Lite and APB4.
+A SystemVerilog system-on-chip for the **Sipeed Tang Nano 20K**. It combines a lowRISC Ibex RV32IMC CPU, a 32-bit AHB-Lite interconnect, APB4 peripherals, and an optional INT8 neural network accelerator. The repository includes the RTL, boot firmware, FreeRTOS SDK, model compiler, simulation testbenches, and FPGA build scripts.
 
-The main engineering goals are to practice RTL design, bus integration, hardware/software co-design, simulation-based verification, and FPGA implementation using an ASIC-oriented design mindset.
+You can start with a bare-metal ROM self-test, load a FreeRTOS application over UART, or run inference on TinyNPU. For accelerator development, the same 64-byte command descriptors drive the C11 reference model, the RTL simulator, and the FPGA. This lets you check a new operator on a host before synthesizing hardware.
 
-## Quick Start
+[Quick start](#quick-start) · [Architecture](#architecture) · [Memory map](#memory-map) · [Firmware](#firmware-and-boot) · [TinyNPU](#tinynpu) · [FPGA](#fpga-implementation) · [Verification](#verification) · [Repository layout](#repository-layout) · [Documentation](#documentation)
 
-The Ibex core is already in this repository, in [`third_party/ibex`](third_party/ibex/VENDORED.md). A plain `git clone` is enough: there are no submodules, nothing to download, and no integration to do.
+**Manuals** · [SoC architecture (PDF)](docs/architecture_zh.pdf) · [TinyNPU index](docs/npu_index_zh.md) · [C11 reference model](docs/npu_c_model_zh.md) · [All documents](docs/)
+
+## Quick start
+
+Run the examples from the repository root. Bash commands target Linux or WSL. Board automation uses Windows PowerShell. The repository includes the [Ibex sources](third_party/ibex/VENDORED.md) and [FreeRTOS kernel](third_party/FreeRTOS-Kernel/).
 
 ```bash
-git clone https://github.com/Alphonsusadt/tangnano20k-ahb-apb-soc.git
-cd tangnano20k-ahb-apb-soc
+git clone https://github.com/lc-may/tiny_npu.git
+cd tiny_npu
 ```
 
-| Goal | Tools | Run from the repository root |
-| --- | --- | --- |
-| Run all tests | Icarus Verilog for the bus and peripheral tests; Verilator 5 and `riscv64-unknown-elf-gcc`, on Linux or WSL, for the Ibex test | `bash dv/run_regression.sh` |
-| Run firmware on Ibex in simulation | Verilator 5 and `riscv64-unknown-elf-gcc`, on Linux or WSL | `bash dv/run_ibex_sim.sh` |
-| Build the bitstream | Gowin EDA | `cd fpga/build && gw_sh ../build.tcl` |
-| Program the board | Gowin Programmer | See [FPGA Implementation](#fpga-implementation) |
-| Change the firmware | `riscv64-unknown-elf-gcc`, on Linux or WSL | Edit `sw/main.c`, then `make -C sw` |
+### Run TinyNPU on your computer
 
-The compiled firmware is checked in as `sw/firmware.hex`, so building the bitstream needs no RISC-V toolchain. `gw_sh` and `programmer_cli` are in the `IDE/bin` and `Programmer/bin` folders of the Gowin install, which the installer may not add to `PATH`.
+Start here to explore the accelerator without an FPGA. You need a C11 compiler available as `cc` and Python 3 with its standard library. The repository includes the weights and commands for the [ped035 detector](evaluation/npu/yolo/ped035/).
 
-`dv/run_regression.sh` prints one `PASS`, `FAIL`, or `SKIP` line per test, and skips any test whose tools are missing.
-
-## Project Status
-
-This project is under active development.
-
-| Area | Status |
-| --- | --- |
-| APB SPI master RTL | Directed unit regression passes: 303 checks, including `SPI_CR` rewritten mid-byte in every mode and a refused write while busy |
-| APB timer | `mtime`/`mtimecmp` 64-bit timer with a level interrupt: unit regression passes 26 checks in Icarus and Verilator; eight broken copies all fail it |
-| Interrupts | Timer on `irq_timer_i`, UART RX on `irq_fast_i[0]`. On Ibex the heartbeat LED is driven by the timer interrupt and the UART echo by the RX interrupt; the test checks a vector fetch for every toggle and every echo, and fails if either line is cut. Two assertions require each line to stay high until software clears it |
-| APB UART RTL | Directed unit regression passes: 78 checks, including `RX_EN` cleared mid-frame and a refused write while busy |
-| AHB-Lite SRAM | Unit regression passes: 8,855 checks; SoC-level regression passes: 27 checks |
-| AHB-Lite ROM | Unit regression passes in Icarus and Verilator: 64 checks, including a two-cycle ERROR for every write size; six broken copies of the ROM all fail it |
-| AHB interconnect and default slave | Directed unit regression passes: 299 checks |
-| APB write strobes (GPIO, UART, SPI) | Directed regression passes: 62 checks |
-| AHB-to-APB4 bridge | Directed unit regression passes: 2,492 checks across the UART, SPI, GPIO, and timer blocks. An APB access takes 2 wait states plus any `PREADY` stall, one fewer than before |
-| SoC system without a CPU | Regression through the bus to the chip pins passes in Icarus and Verilator: 15,578 checks, including random traffic |
-| FPGA self-test image, no CPU | Regression from the board pins passes: 175 checks, including injected faults |
-| OBI-to-AHB adapter | Random regression passes: 1,351,409 checks across five traffic and wait-state profiles |
-| Ibex integration | Firmware runs on Ibex in Verilator simulation: 166 checks from the chip pins across 7 runs, including misaligned store, ROM store, unmapped store, and peripheral `PSLVERR` traps, and an SPI exchange with a model of an external slave |
-| AHB-Lite bus assertions | 9 SVA rules on the CPU bus pass in all 6 Ibex runs under Verilator, including an `ERROR` from the AHB-to-APB bridge; `dv/run_sva_mutants.sh` shows each rule firing on a broken copy of the RTL |
-| APB bus assertions | 5 SVA rules between the bridge and the peripherals pass in the Ibex runs; `dv/run_apb_wait.sh` stalls `PREADY` for 0-3 cycles and checks that the bridge holds the address, and a broken bridge fails |
-| Bare-metal firmware | Self-test (including the timer interrupt and code run from SRAM), interrupt-driven UART echo, and timer-driven heartbeat LED run in simulation; this version has not been run on the board yet |
-| UART bootloader | Hold S2 at reset to load an application into SRAM over the UART and run it ([`docs/boot_protocol.md`](docs/boot_protocol.md)). Ibex simulation: refused headers, a bad CRC, then `app_hello` starts from SRAM, 17 checks; a wrong CRC polynomial or a missing range check fails it. `sw/tools/boot_send.py` sends an image; not yet run on the board |
-| FPGA synthesis and timing with Ibex | Gowin place and route completes; 27 MHz constraint met in timing analysis (see [FPGA Implementation](#fpga-implementation)) |
-| FPGA board test | CPU-free self-test image runs on a Tang Nano 20K: `SOC PASS` report, UART echo, LEDs, and S2 confirmed by hand. Ibex image runs on the same board: `IBEX PASS` report, UART echo, LEDs, and S2 confirmed by hand. SPI demo image exchanges bytes with an STM32F407 slave at 500 kHz: 8 typed transfers confirmed by hand. SPI signals not yet measured |
-
-The repository will be updated as each integration stage is verified. Results are only marked as complete after they have been reproduced through simulation or FPGA reports.
-
-## Architecture
-
-```mermaid
-flowchart TD
-    CPU["Ibex RISC-V Core"] -->|OBI instruction/data interfaces| ADAPTER["CPU Bus Adapter"]
-    ADAPTER -->|AHB-Lite| DECODER["AHB Interconnect and Address Decoder"]
-
-    DECODER --> IMEM["Instruction ROM\n0x0000_0000"]
-    DECODER --> DMEM["Data SRAM\n0x2000_0000"]
-    DECODER --> BRIDGE["AHB-to-APB4 Bridge"]
-
-    BRIDGE --> UART["APB UART\n0x4000_0000"]
-    BRIDGE --> SPI["APB SPI Master\n0x4000_1000"]
-    BRIDGE --> GPIO["APB GPIO\n0x4000_2000"]
-
-    UART --> USB["On-board USB-UART"]
-    SPI --> DEVICE["External SPI Device"]
-    GPIO --> LED["On-board LEDs and Buttons"]
+```bash
+bash dv/run_tn_model.sh
 ```
 
-Ibex uses OBI-style instruction and data interfaces. The CPU bus adapter is responsible for translating CPU transactions into the system bus used by the AHB interconnect. The AHB-to-APB bridge then converts high-performance bus transactions into APB setup and access phases for low-speed peripherals.
+The suite exercises all 20 opcodes and a 128-command detection graph. A successful run ends with `PASS C model: 34 lists, 20 opcodes, 164 tensors, 3180540 bytes`. See the [C model guide](docs/npu_c_model_zh.md) for a standalone C example.
 
-## Design Scope
+### Simulate the SoC
 
-- RV32 RISC-V CPU integration based on lowRISC Ibex.
-- AHB-Lite address decoding for instruction memory, data memory, and peripherals.
-- AHB-Lite to APB4 protocol bridge with wait-state handling.
-- Memory-mapped SPI master with configurable clock polarity, phase, divider, bit order, and chip select.
-- APB UART for firmware logging and bring-up.
-- APB GPIO for on-board LED and button control.
-- Bare-metal C firmware with a custom linker script.
-- SystemVerilog testbenches for peripheral and SoC-level verification.
-- FPGA implementation target for the Sipeed Tang Nano 20K.
-
-## Repository Layout
-
-```text
-tangnano-soc-portfolio/
-|-- docs/                         # Architecture, register map, and verification guides
-|   |-- memory_map.md
-|   `-- ahb_bridge_simulation.md
-|-- dv/                           # Simulation testbenches
-|   |-- tb_ahb_interconnect.sv
-|   |-- tb_ahb_rom.sv
-|   |-- tb_ahb_sram.sv
-|   |-- tb_ahb_to_apb_bridge.sv
-|   |-- tb_apb_pstrb.sv
-|   |-- tb_apb_spi.sv
-|   |-- tb_apb_timer.sv
-|   |-- tb_apb_uart.sv
-|   |-- tb_soc_sram.sv
-|   |-- tb_fpga_top.sv
-|   |-- tb_obi_to_ahb.sv
-|   |-- run_ibex_sim.sh
-|   |-- run_regression.sh         # Runs every self-checking test
-|   |-- run_sva_mutants.sh        # Shows that each assertion can fail, slow
-|   |-- sva/                      # AHB-Lite, APB, and interrupt assertions, bound to soc_top
-|   |-- lint_waiver.vlt           # Per-signal lint waivers used in CI
-|   |-- tb_soc_ibex.sv
-|   |-- tb_soc_system.sv
-|   `-- tb_soc_top.sv
-|-- fpga/
-|   |-- build.tcl                  # Batch build script
-|   |-- build_spi_demo.tcl         # Batch build of the SPI demo image
-|   |-- selftest_rom.hex           # ROM image checked by the self-test
-|   |-- tangnano20k.cst            # Board pin constraints
-|   |-- tangnano20k.sdc            # Clock constraint
-|   `-- build/                    # Gowin project configuration
-|-- rtl/
-|   |-- core/                     # Ibex wrapper with the bus adapter, and FPGA clock gate
-|   |-- fpga/                     # Board wrapper and self-test AHB master
-|   |-- interconnect/             # AHB decoder, AHB-to-APB bridge, and OBI-to-AHB adapter
-|   |-- memory/                   # AHB-Lite ROM and SRAM with byte and halfword writes
-|   |-- peripherals/              # APB UART, SPI, GPIO, and 64-bit timer
-|   |-- soc_pkg.sv                # Memory map: base addresses and decode helpers
-|   `-- soc_top.sv                # SoC top level
-|-- sw/                           # Firmware with bootloader, SRAM app (link_ram.ld, crt_ram.S, app_hello.c), tools/boot_send.py, STM32 sketch
-|-- third_party/ibex/             # Unmodified lowRISC Ibex source, Apache 2.0
-`-- README.md
-```
-
-Public technical documentation belongs in `docs/`. Personal plans, learning
-journals, local tool settings, and generated simulation/build outputs are
-excluded from version control. Simulation executables should be written to
-`work/`; the Gowin project configuration in `fpga/build/` remains versioned.
-
-
-## Memory Map
-
-The complete register definition is available in [`docs/memory_map.md`](docs/memory_map.md).
-
-| Address Range | Bus | Block | Size | Description |
-| --- | --- | --- | --- | --- |
-| `0x0000_0000 - 0x0000_7FFF` | AHB | Instruction ROM | 32 KB | Firmware image and read-only data |
-| `0x2000_0000 - 0x2000_7FFF` | AHB | Data SRAM | 32 KB | Runtime data, stack, and heap |
-| `0x4000_0000 - 0x4000_0FFF` | APB | UART | 4 KB | Serial console and firmware logging |
-| `0x4000_1000 - 0x4000_1FFF` | APB | SPI master | 4 KB | External SPI communication |
-| `0x4000_2000 - 0x4000_2FFF` | APB | GPIO | 4 KB | LEDs and pushbuttons |
-
-## Verification
-
-The verification strategy follows a staged approach:
-
-1. Verify peripheral register access at the APB level.
-2. Verify SPI transfer behavior using a loopback model.
-3. Verify address decoding and AHB-to-APB transaction sequencing.
-4. Verify the complete SoC using a firmware image and a UART monitor.
-5. Inspect waveforms to debug protocol, reset, and timing behavior.
-
-### Run All Tests
+For the full base SoC regression, install Icarus Verilog (`iverilog` and `vvp`), Verilator 5, GCC/G++, GNU Make, Python 3, and the `riscv64-unknown-elf-` GCC and binutils toolchain with RV32IMC support.
 
 ```bash
 bash dv/run_regression.sh
 ```
 
-A test passes only if it exits cleanly and reports `0 failures`, and the script exits with 1 if any test fails. When the Ibex tools are present, it also checks that `sw/firmware.hex` matches the firmware source. Logs are written to `work/`. GitHub Actions runs the same script on every push, and treats a skipped test as a failure. The sections below run each test on its own.
+The script checks the memory map, memories, peripherals, bus protocols, and firmware running on Ibex. Look for `21 passed, 0 failed, 0 skipped`. Missing tools can produce `SKIP` locally. The [CI workflow](.github/workflows/regression.yml) rejects skipped tests. XIP, SDRAM, and TinyNPU have [separate test suites](#verification).
 
-### Run the SPI Unit Testbench
+## Architecture
 
-Using Icarus Verilog:
-
-```bash
-iverilog -g2012 -o sim_spi dv/tb_apb_spi.sv rtl/peripherals/apb_spi.sv
-vvp sim_spi
-gtkwave tb_apb_spi.vcd
+```mermaid
+flowchart TD
+    CPU["Ibex RV32IMC"] -->|Instruction and data ports| OBI["OBI to AHB-Lite adapter"]
+    OBI --> AHB["32-bit AHB-Lite interconnect"]
+    AHB --> ROM["32 KiB ROM"]
+    AHB --> SRAM["32 KiB SRAM"]
+    AHB -.-> XIP["4 MiB Flash XIP window"]
+    AHB --> APB["AHB-Lite to APB4 bridge"]
+    APB --> IO["UART · SPI master · GPIO · Timer"]
+    APB -.->|Control and status| NPU["TinyNPU"]
+    AHB -.->|CPU access| MEM["8 MiB SDRAM"]
+    NPU -.->|DMA| MEM
 ```
 
-The SPI testbench configures the controller, transmits test bytes, applies a loopback response, polls the busy flag, and reads the received data.
+Dashed connections depend on the selected FPGA build. The [board wrapper](rtl/fpga/fpga_top.sv) handles clocks, reset, and pins. The [SoC top level](rtl/soc_top.sv) connects the following blocks.
 
-### Run the AHB-to-APB Bridge Testbench
+- **CPU and buses.** The [Ibex wrapper](rtl/core/ibex_ahb_cpu.sv) merges instruction and data requests onto a single AHB-Lite master through the [OBI adapter](rtl/interconnect/obi_to_ahb_adapter.sv). The [APB bridge](rtl/interconnect/ahb_to_apb_bridge.sv) handles byte strobes, wait states, and peripheral errors.
+- **Peripherals.** The [APB devices](rtl/peripherals/) provide a serial console, a configurable SPI master, GPIO for LEDs and buttons, and a 64-bit machine timer. The timer and UART drive level interrupts on `irq_timer_i` and `irq_fast_i[0]`.
+- **Memory.** The CPU boots from on-chip ROM. SRAM holds writable data and can also run downloaded code. Optional execute-in-place (XIP) hardware fetches code from the U2 SPI Flash. The header SPI master is independent of the Flash interface.
+- **Acceleration.** In NPU builds, the CPU runs at 27 MHz and TinyNPU and its SDRAM controller run at 54 MHz. A [clock-domain bridge](rtl/npu/tn_bridge.sv) carries CPU requests across the two domains. TinyNPU reads commands, weights, and activations directly from shared SDRAM.
 
-The self-checking bridge testbench and PowerShell commands are documented in
-[`docs/ahb_bridge_simulation.md`](docs/ahb_bridge_simulation.md), including the
-verified scenarios, regression results, known limitations, and waveform debugging steps.
+## Memory map
 
-### Run the Interconnect Testbench
+| CPU address range, inclusive | Size | Interface | Function |
+| --- | ---: | --- | --- |
+| `0x0000_0000–0x0000_7FFF` | 32 KiB | AHB-Lite | Boot ROM, reset entry at `0x0000_0080` |
+| `0x1000_0000–0x103F_FFFF` | 4 MiB | AHB-Lite | Read-only Flash window in XIP builds |
+| `0x2000_0000–0x2000_7FFF` | 32 KiB | AHB-Lite | On-chip SRAM |
+| `0x3000_0000–0x307F_FFFF` | 8 MiB | AHB-Lite | Shared memory in SDRAM and NPU builds |
+| `0x4000_0000–0x4000_0FFF` | 4 KiB | APB4 | UART |
+| `0x4000_1000–0x4000_1FFF` | 4 KiB | APB4 | SPI master |
+| `0x4000_2000–0x4000_2FFF` | 4 KiB | APB4 | GPIO |
+| `0x4000_3000–0x4000_3FFF` | 4 KiB | APB4 | Timer, `mtime` and `mtimecmp` |
+| `0x4000_4000–0x4000_4FFF` | 4 KiB | APB4 | Reserved for SYSCTRL |
+| `0x4000_5000–0x4000_5FFF` | 4 KiB | APB4 | TinyNPU command and status registers in NPU builds |
 
-`tb_ahb_interconnect` drives the interconnect with a pipelined master and three
-scripted slaves. It checks decode boundaries, data-phase multiplexing, wait states,
-and the two-cycle ERROR for unmapped addresses.
+See the [register map](docs/memory_map.md), [RTL address definitions](rtl/soc_pkg.sv), [firmware addresses](sdk/include/soc_map.h), and [TinyNPU memory layout](docs/npu_config_zh.md). Writes to ROM and accesses to unmapped regions produce a two-cycle AHB-Lite error response.
 
-```bash
-mkdir -p work
-iverilog -g2012 -s tb_ahb_interconnect -o work/sim_ic \
-  dv/tb_ahb_interconnect.sv \
-  rtl/interconnect/ahb_interconnect.sv
-vvp work/sim_ic
-```
+## Firmware and boot
 
-### Run the System Testbench
-
-`tb_soc_system` forces a pipelined AHB-Lite master onto the undriven CPU bus of
-`soc_top`, then checks GPIO, UART, and SPI at the chip pins. It also covers transfers
-waiting behind an ERROR, register aliases, and random traffic against a reference
-model. It does not replace firmware running on Ibex.
-
-```bash
-mkdir -p work
-iverilog -g2012 -s tb_soc_system -o work/sim_system \
-  dv/tb_soc_system.sv \
-  rtl/soc_top.sv \
-  rtl/memory/*.sv \
-  rtl/interconnect/*.sv \
-  rtl/peripherals/*.sv
-vvp work/sim_system
-```
-
-### Run the Write Strobe Testbench
-
-`tb_apb_pstrb` checks that a GPIO, UART, or SPI register byte changes only when its
-`PSTRB` bit is set, and that a transmission starts only when the data byte is valid.
+The [SDK Makefile](sdk/Makefile) builds two ROM images from [the same boot source](sdk/boot/main.c). Choose the image that matches the FPGA build.
 
 ```bash
-mkdir -p work
-iverilog -g2012 -s tb_apb_pstrb -o work/sim_pstrb \
-  dv/tb_apb_pstrb.sv \
-  rtl/peripherals/*.sv
-vvp work/sim_pstrb
+make -C sdk all firmware
 ```
 
-### Run the SRAM Testbenches
-
-`tb_ahb_sram` tests the SRAM alone, with directed cases, a walking-one address
-test, and a random pipeline checked against a reference model. `tb_soc_sram` runs SRAM transfers through the
-real interconnect and bridge through the external master port `ext_h*`, with the
-CPU left out (`USE_IBEX` is 0). `tb_ahb_rom` tests the ROM alone.
-
-```bash
-mkdir -p work
-iverilog -g2012 -s tb_ahb_sram -o work/sim_sram dv/tb_ahb_sram.sv rtl/memory/ahb_sram.sv
-vvp work/sim_sram
-
-iverilog -g2012 -s tb_ahb_rom -o work/sim_rom dv/tb_ahb_rom.sv rtl/memory/ahb_rom.sv
-vvp work/sim_rom
-
-iverilog -g2012 -s tb_soc_sram -o work/sim_soc_sram \
-  dv/tb_soc_sram.sv \
-  rtl/soc_top.sv \
-  rtl/memory/*.sv \
-  rtl/interconnect/*.sv \
-  rtl/peripherals/*.sv
-vvp work/sim_soc_sram
-```
-
-### Run the SoC Testbench
-
-`tb_soc_top` is a smoke template with no CPU and no automatic checks, so its
-message proves nothing. `dv/run_ibex_sim.sh` covers firmware running on Ibex:
-
-```bash
-iverilog -g2012 -o sim_soc \
-  dv/tb_soc_top.sv \
-  rtl/soc_top.sv \
-  rtl/memory/*.sv \
-  rtl/interconnect/*.sv \
-  rtl/peripherals/*.sv
-
-vvp sim_soc
-```
-
-The SoC testbench generates a 27 MHz clock, releases reset, monitors the UART TX signal, and records a VCD waveform for debugging with GTKWave.
-
-## Build the Firmware
-
-`sw/firmware.hex` is checked in, so this step is needed only after changing the firmware. It builds on Linux or WSL with `riscv64-unknown-elf-gcc`, which also targets RV32:
-
-```bash
-make -C sw
-```
-
-This writes `sw/firmware.hex`, with one 32-bit word per line, which `$readmemh` loads into the instruction ROM. Commit the new image together with the source change. To use a toolchain with another prefix, pass it to `make`, for example `make -C sw CROSS=riscv32-unknown-elf-`.
-
-## Load an Application Without Resynthesis
-
-The ROM also holds a UART bootloader. Hold S2 while pressing and releasing S1, then release S2: the serial port shows `BOOT`. Close the serial terminal and send an application built for SRAM:
-
-```bash
-make -C sw app                                        # Linux or WSL: builds sw/app_hello.bin
-python sw/tools/boot_send.py COM6 sw/app_hello.bin    # needs pyserial
-```
-
-The bootloader checks the load range and a CRC-32, writes the image to SRAM at `0x2000_0000`, and jumps to it. An application has the lower 28 KB of SRAM; the top 4 KB belong to the ROM firmware. Without S2, the built-in firmware starts as before. The protocol is in [`docs/boot_protocol.md`](docs/boot_protocol.md).
-
-## FPGA Implementation
-
-The target device is the Gowin GW2AR-LV18QN88C8/I7 on the Sipeed Tang Nano 20K. `rtl/fpga/fpga_top.sv` wraps the SoC for the board. The [lowRISC Ibex](https://github.com/lowRISC/ibex) files it needs are in `third_party/ibex`, copied unchanged from commit `f4515520`.
-
-Build the bitstream from `fpga/build/`. The batch script is the supported flow; the `.gprj` file does not list the Ibex sources.
-
-```bash
-cd fpga/build
-gw_sh ../build.tcl
-```
-
-Check the build log for warning `EX3988`. It means the ROM image was not found, and the build still completes with an empty ROM.
-
-Results with Gowin V1.9.11.03 Education and the firmware image:
-
-| Metric | Result |
+| Output under `sdk/out/` | Purpose |
 | --- | --- |
-| Logic | 5,772 / 20,736 (5,608 LUT, 164 ALU) |
-| Registers | 2,433 / 15,750 |
-| Block RAM | 17 / 46 |
-| Timing | 27 MHz constraint met, estimated Fmax 39.0 MHz |
+| `firmware.hex` | Default `fpga/build.tcl` image. Runs the Ibex self-test, UART echo, and timer-driven LED heartbeat. |
+| `boot.hex` | Boot ROM for XIP, SDRAM, and NPU builds. Checks the Flash image and falls back to the UART loader. |
+| `sram.bin` and `sram.frame` | Raw FreeRTOS application and its framed UART download image. |
+| `xip.img` | FreeRTOS Flash application with a 256-byte header. The entry point is `0x1000_0100`. |
 
-Block RAM use grows with the firmware, because synthesis trims unused ROM contents. Only the clock is constrained; I/O timing is not. The tool also warns (`PR1014`) that the clock from pin 4 uses generic routing.
+To change the compiler prefix, use `make -C sdk all firmware CROSS=riscv32-unknown-elf-`. The [FreeRTOS V11.3.3 application](sdk/app/main.c) uses two statically allocated tasks for LED updates, serial echo, and a periodic `tick` message.
 
-To test on the board, program SRAM from the repository root and open the USB serial port at 115200 baud:
+### Load an application over UART
+
+Hold **S2**, press and release **S1**, then release **S2**. Both ROMs enter the loader and print `BOOT` at **115200 baud, 8N1**. Close the serial terminal before sending the image. With `pyserial` installed, run the following on the host that owns the serial port.
 
 ```bash
-programmer_cli --device GW2AR-18C --run 2 --fsFile fpga/build/impl/pnr/tangnano20k_soc.fs
+python3 sdk/tools/boot_send.py /dev/ttyUSB1 sdk/out/sram.bin
 ```
 
-| Observation | Meaning |
+Replace `/dev/ttyUSB1` with your port. The loader checks the address range, entry point, and CRC-32. The lower 28 KiB of SRAM are available to the application. The upper 4 KiB hold ROM firmware data and stack. Application changes only require a rebuild and another UART transfer while the FPGA configuration stays loaded.
+
+For XIP, the CPU window starts at U2 Flash offset `0x400000`. The board shares this chip with FPGA configuration data. Check the existing contents and follow the [SDK Flash layout and deployment notes](sdk/README.md) before writing an image. The SRAM examples below leave Flash unchanged.
+
+## TinyNPU
+
+TinyNPU is a descriptor-driven INT8 accelerator. Ibex writes a command list into SDRAM, submits the base address and count over APB, and polls for completion. The accelerator fetches each descriptor, validates its fields, performs DMA and computation, and records the last command index, cycle counts, and DMA word counts.
+
+The full `P2 full_pipe` build uses 32 multiply-accumulate lanes. Tensors use NHWC layout with channels padded to groups of four. Weights are packed by groups of four output channels. Per-channel bias, multiplier, and shift records control integer requantization.
+
+| Operator family | Supported operations in the full build |
 | --- | --- |
-| `IBEX PASS` on the serial port after S1 is pressed | The firmware self-test passed on the CPU |
-| `IBEX FAIL xx` | Test `xx` (hex) in `sw/main.c` failed |
-| `!` | The CPU took a trap |
-| Typed characters echo back | UART receive and transmit work through the CPU |
-| LED0 blinks, LED1 on | Heartbeat and pass |
-| LED2 on | Self-test failed |
-| LED3 follows S2 | Button input reaches the LEDs through the CPU |
+| Convolution and projection | `CONV3`, `PW`, `DW`, `DW5`, `DENSE3`, `FC` |
+| Arithmetic and activation | `ADD`, `MUL`, `RELU6`, `SILU`, `LUT` |
+| Pooling and reduction | `GAP`, `MAX5`, `MAXPOOL`, `AVGPOOL`, `SOFTMAX` |
+| Tensor layout | `UP2`, `CONCAT`, `SLICE`, `IM2COL3` |
 
-Run the matching simulation on Linux or WSL with Verilator 5.024 and `riscv64-unknown-elf-gcc`:
+Selected convolutions support fused clipping or SiLU. Pointwise convolution also supports a fused residual add. The [descriptor ABI](docs/npu_config_zh.md) specifies which combinations each bitstream accepts.
 
-```bash
-bash dv/run_ibex_sim.sh
-```
+### Develop and verify an operator
 
-Setting `USE_IBEX` to 0 and `BOOT_HEX_FILE` to `../selftest_rom.hex` in `fpga_top` builds the CPU-free self-test image instead. `dv/tb_fpga_top.sv` simulates that image:
+1. Define the operation in the [shared ABI header](sdk/include/tiny_npu_ops.h). Implement validation, buffer sizes, and arithmetic in the [C11 model](tools/tinynpu/tn_model.c). Use `tn_model_step` for a single operation or `tn_model_run` to capture a sequence of intermediate tensors.
+2. Add known answers to the [C tests](dv/tb_tn_model.c) and packed inputs to the [vector generator](dv/tn_model_vectors.py). Run `bash dv/run_tn_model.sh`.
+3. Implement the corresponding [accelerator RTL](rtl/npu/). Run the command below to compare each tensor, status, index, and DMA word count against the C model.
+4. Run the [FPGA test](#run-the-tinynpu-board-suite) with the same inputs and read back the outputs. Use RTL or board counters for performance measurements. The C model is functional and does not predict clock cycles.
 
 ```bash
-iverilog -g2012 -s tb_fpga_top -o work/sim_fpga \
-  dv/tb_fpga_top.sv rtl/fpga/fpga_top.sv rtl/fpga/ahb_selftest_master.sv \
-  rtl/soc_pkg.sv rtl/soc_top.sv rtl/memory/ahb_rom.sv rtl/memory/ahb_sram.sv rtl/interconnect/*.sv rtl/peripherals/*.sv
-vvp work/sim_fpga
+bash dv/run_tn_model.sh --rtl
 ```
 
-### SPI Demo with an External Slave
+The RTL test needs Icarus Verilog, Verilator 5, a host C/C++ toolchain, Make, and Python 3. It uses the streaming SDRAM controller by default. Set `TN_STREAM=0` to exercise the DMA interface with variable response latency.
 
-The demo image sends each character typed on the serial port over SPI at 500 kHz in mode 0, and reports both directions, for example `SPI TX 62 RX 41`. A slave answers during the next transfer, so `RX` is the reply to the previous byte. The slave is an STM32F407G-DISC1 on SPI2, running the sketch in [`sw/stm32_spi_slave`](sw/stm32_spi_slave/stm32_spi_slave.ino), which answers each byte in upper case. The regression tests the firmware against a model of that slave. On the board, 8 typed transfers matched the same behaviour: the first reply was `00`, and each later reply was the previous byte in upper case. This is a functional test by hand at one clock rate, not a measurement of the signals.
+SDRAM builds and simulations use [prepare_sdram.py](fpga/prepare_sdram.py) to stage the Sipeed NESTang controller and PLL sources. The script looks in `../examples` or the directory named by `SIPEED_EXAMPLES`. If the files are absent, it downloads a pinned revision and checks the source hashes.
 
-| Signal | Tang Nano 20K pin | STM32F407 pin |
+### Compile and run a network
+
+The [model compiler](tools/tinynpu/) accepts supported static, batch-one ONNX graphs. It calibrates activations, quantizes weights, allocates SDRAM, and emits packed commands and tensors for `P2 full_pipe`. PyTorch users can export a model to ONNX. The optional `--hybrid` mode partitions supported CPU operations and NPU command sequences into a shared-memory execution plan.
+
+To try the compiler with a small residual classifier, use a Python 3.12 environment and a fresh output directory.
+
+```bash
+python3.12 -m venv ~/venvs/tinynpu
+source ~/venvs/tinynpu/bin/activate
+python -m pip install -r tools/tinynpu/requirements.txt
+python -m tools.tinynpu.selftest --out work/classifier --rtl
+```
+
+The [compiler guide](docs/npu_toolchain_zh.md) covers `inspect`, `export-torch`, `compile`, and `verify`. The [public model application](sdk/app/u55_models/README.md) provides a separate path for Visual Wake Words, ResNet8, MobileNetV2, EfficientNet-Lite0, and keyword spotting. It uses Vela to check Ethos-U55 compatibility and converts the original quantized TFLite models to TinyNPU's own command format.
+
+## FPGA implementation
+
+The target device is the **Gowin GW2AR-LV18QN88C8/I7**. Select a hardware configuration before building firmware or choosing a board test.
+
+| Build entry | Hardware and intended use |
+| --- | --- |
+| [`fpga/build.tcl`](fpga/build.tcl) | Base SoC with the bare-metal ROM self-test |
+| `sdk/fpga-build.ps1` | SDK boot ROM with UART loading and Flash XIP |
+| `sdk/fpga-build.ps1 -Sdram` | XIP plus 8 MiB of SDRAM |
+| `sdk/fpga-build.ps1 -Npu` or `-Npu32` | XIP, SDRAM, and the first seven NPU opcodes with 16 or 32 MAC lanes |
+| `sdk/fpga-build.ps1 -P2 full_pipe` | Full 20-opcode accelerator and pipelined SDRAM interface |
+
+See the [configuration matrix](docs/npu_config_zh.md) for the intermediate YOLO, P1, and P2 builds.
+
+The SDK PowerShell scripts expect a WSL distribution named `Ubuntu2204` and the Gowin installation in `../Gowin_V1.9.11.03_Education_x64`. If your setup differs, check the paths in [build.cmd](sdk/build.cmd), [fpga-build.ps1](sdk/fpga-build.ps1), [download.ps1](sdk/download.ps1), and [yolo-board.ps1](sdk/yolo-board.ps1).
+
+### Build the base ROM self-test
+
+With the RISC-V toolchain and Gowin `gw_sh` on your path, run the following in Bash.
+
+```bash
+make -C sdk firmware
+(cd fpga/build && gw_sh ../build.tcl)
+```
+
+Check the synthesis log for `EX3988`, which indicates a missing ROM initialization file. Use Gowin Programmer to load `fpga/build/impl/pnr/tangnano20k_soc.fs` into the FPGA's configuration SRAM. Open the serial console at 115200 baud and press S1 with S2 released. Expect `IBEX PASS`, a blinking LED0, and UART echo. `IBEX FAIL xx` identifies a failing test in [the firmware](sdk/boot/main.c).
+
+### Run FreeRTOS from SRAM
+
+Connect the target board, close other serial and JTAG clients, and replace `COM27` with your board's serial port. The PowerShell commands configure the FPGA over JTAG, then transfer the application over UART. If a valid XIP image already occupies Flash, hold S2 during configuration to force the UART loader.
+
+```powershell
+.\sdk\fpga-build.ps1
+.\sdk\download.ps1 -LoadFpga -Port COM27 -Test
+```
+
+The test checks the FreeRTOS banner, serial echo, and heartbeat. After editing [the application](sdk/app/main.c), enter the loader with S2 and S1 and run `.\sdk\download.ps1 -Port COM27 -Test` again. Rebuild the bitstream whenever you change RTL, constraints, or ROM contents.
+
+### Run the TinyNPU board suite
+
+First run `bash dv/run_tn_model.sh --rtl` in WSL to create the test plan and reference tensors. Then run the following in PowerShell. This temporarily replaces the running FPGA configuration and overwrites the SDRAM test buffers.
+
+```powershell
+.\sdk\fpga-build.ps1 -P2 full_pipe
+.\sdk\fpga-build.ps1 -P2 full_pipe -CheckOnly
+.\sdk\yolo-board.ps1 -P2 full_pipe -Suite tn_model -Port COM27
+wsl.exe -d Ubuntu2204 -- python3 -B -m dv.tn_model_vectors --board
+```
+
+The final command compares saved board data with the reference and writes `work/p1/tn_model/results.csv`. The [board test guide](docs/npu_usage_zh.md) also covers the smaller NPU variants and application-specific test plans.
+
+## Verification
+
+| Command | What it checks |
+| --- | --- |
+| [`bash dv/run_regression.sh`](dv/run_regression.sh) | Base SoC regression, including randomized bus traffic, protocol assertions, Ibex firmware, and ROM image consistency |
+| [`bash dv/run_ibex_sim.sh`](dv/run_ibex_sim.sh) | Seven Ibex runs covering interrupts, traps, SPI, bad boot frames, and UART loading of FreeRTOS |
+| [`bash dv/run_sva_mutants.sh`](dv/run_sva_mutants.sh) | Whether the bus assertions catch deliberately injected RTL faults |
+| [`bash dv/run_xip.sh`](dv/run_xip.sh) | Flash image rejection, XIP instruction fetch, and FreeRTOS startup |
+| [`bash dv/run_sdram.sh`](dv/run_sdram.sh) | Memory arbitration, masks, refresh, and strided DMA |
+| [`bash dv/run_tn_mac.sh`](dv/run_tn_mac.sh) | 16- and 32-lane MAC arrays, including Gowin primitives when `GOWIN_PRIM` points to `prim_sim.v` |
+| [`bash dv/run_hybrid_runtime.sh`](dv/run_hybrid_runtime.sh) | Host-side CPU kernels, plan validation, timeouts, and NPU error propagation |
+| [`bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) | The full operator suite and detector graph against the C11 model |
+
+### Recorded FPGA and simulation results
+
+The [archived P2 full_pipe implementation](evaluation/npu/reports/npu_p2_fpga.csv) used 17,053 of 20,736 logic units, 6,706 of 15,915 registers, 44 of 46 block RAMs, and 20 of 24 DSP blocks. Its estimated maximum frequency was 59.735 MHz. The NPU runs at 54 MHz on the board.
+
+The [P2 full_pipe comparison](evaluation/npu/reports/npu_c_model.csv) covers 34 command lists and all 20 opcodes. The simulator checked **164 tensors totaling 3,180,540 bytes**. The board returned **26,116 bytes** that matched the C model, and DMA read and write counts agreed for all 34 lists. The [UART log](evaluation/npu/reports/npu_c_model_uart.txt) records the bitstream and firmware hashes.
+
+The difference in byte counts comes from tensor reuse. The simulator captures each layer before the next command can overwrite it. For `ped035`, the board reads the three final detection heads after all 128 commands finish. This test uses a deterministic synthetic input to check numerical agreement. See the [public model measurements](evaluation/npu/reports/npu_u55_public_summary.csv) for separate inference timings and comparisons with LiteRT.
+
+### Design limits
+
+- UART and SPI have single-byte transmit registers. A write while busy returns a bus error. Only SPI chip select 0 reaches a board pin.
+- The Ibex debug module is disconnected. TinyNPU completion uses polling. A software timeout does not cancel an active DMA transfer.
+- The clock checks do not establish external I/O timing margins. Gowin can report `PR1014` for generic clock routing on `clk_27m_d`.
+
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| [`rtl/`](rtl/) | SystemVerilog CPU wrapper, interconnect, memories, peripherals, TinyNPU, and board logic |
+| [`dv/`](dv/) | SystemVerilog, C, and C++ testbenches, assertions, vector generators, and regression scripts |
+| [`fpga/`](fpga/) | Gowin Tcl entry points, pin and timing constraints, and SDRAM source preparation |
+| [`sdk/`](sdk/) | Boot firmware, FreeRTOS applications, board support, drivers, and UART/JTAG tools |
+| [`tools/tinynpu/`](tools/tinynpu/) | C11 reference model, ONNX compiler, quantization, and package verification |
+| [`evaluation/npu/`](evaluation/npu/) | Model fixtures, operator studies, FPGA measurements, and archived reports |
+| [`third_party/`](third_party/) | Vendored Ibex and FreeRTOS sources with their licenses |
+| [`docs/`](docs/) | Hardware and software manuals, diagrams, and verification guides |
+
+A fresh checkout can start without `work/`. Scripts create it for generated vectors, simulation logs, downloaded datasets, and board captures. Git ignores it along with `sdk/out/` and generated FPGA build products. Back up original models, training checkpoints, and board captures before cleaning local files. Published results live in [`evaluation/npu/reports/`](evaluation/npu/reports/README.md).
+
+## Documentation
+
+Browse the [documentation directory](docs/) and [architecture diagrams](docs/figures/). The language column identifies the original language of each guide.
+
+### SoC and firmware
+
+| Guide | Language | Topics |
 | --- | --- | --- |
-| SCK | 73 | PB13 |
-| MOSI | 74 | PB15 |
-| MISO | 71 | PB14 |
-| CS | 72 | PB12 |
-| GND | GND | GND |
+| [Architecture manual](docs/architecture_zh.md) · [PDF](docs/architecture_zh.pdf) · [Offline HTML](docs/architecture_zh.html) | Chinese | Board connections, RTL, boot sequence, FreeRTOS, Flash XIP, and build flow |
+| [Memory map and registers](docs/memory_map.md) | Indonesian | Address decoding, register fields, interrupts, and bus errors |
+| [UART boot protocol](docs/boot_protocol.md) | Indonesian | Frame layout, CRC, loader responses, and SRAM limits |
+| [AHB-Lite to APB4 simulation](docs/ahb_bridge_simulation.md) | Indonesian | Icarus testbench, bridge timing, failure cases, and waveforms |
+| [SDK guide](sdk/README.md) | Chinese | Toolchain setup, firmware targets, serial downloads, and Flash layout |
 
-Program the STM32 before wiring, because its previous program may drive these pins. Connect the grounds, but not the supply rails. Build the firmware on Linux or WSL, then build the bitstream from `fpga/build/`. The result is `impl/pnr/tangnano20k_spi_demo.fs`.
+### TinyNPU and model deployment
 
-```bash
-make -C sw firmware_spi_demo.hex NAME=firmware_spi_demo CFLAGS_EXTRA=-DSPI_DEMO
-cd fpga/build
-gw_sh ../build_spi_demo.tcl
-```
-
-## Engineering Focus
-
-This project is intended to demonstrate practical understanding of:
-
-- Synchronous RTL design and reset behavior.
-- AHB-Lite address and data phases.
-- APB setup and access phases.
-- Memory-mapped register design.
-- CPU and peripheral integration.
-- Hardware/software interface design using volatile C registers.
-- Simulation-driven debugging with waveforms.
-- FPGA synthesis, resource utilization, and static timing analysis.
-
-## Known Limitations
-
-- The current verification environment is primarily directed testing; coverage-driven and formal verification are future improvements.
-- Assertions cover the AHB-Lite bus between the CPU and the interconnect, and the APB bus behind the bridge. They run in the Ibex simulation and in the APB stall test, and the APB stall test does not run the peripherals themselves.
-- Only the FPGA clock is constrained; I/O timing is not.
-- The debug module is not connected. Interrupts cover the timer and the UART only; there is no interrupt controller.
-- The UART and SPI have no FIFOs: a write while the transmitter is busy is refused with a bus error. `GPIO_DIR` is an output enable whose released state turns the LED off, because the LED pins have no input path; see [`docs/memory_map.md`](docs/memory_map.md).
-- The SPI signals have not been measured on the board. The STM32 demo shows correct bytes at 500 kHz, not signal timing or margin.
-- The design is an educational FPGA SoC and is not yet a silicon-qualified ASIC implementation.
-
-## Future Work
-
-- Add APB and bridge assertions, and run the bus assertions on the random traffic tests.
-- Add functional coverage.
-- Add a reusable SystemVerilog verification environment.
-- Constrain FPGA I/O timing.
-- Improve portability toward an open-source ASIC flow such as OpenLane.
+| Guide | Language | Topics |
+| --- | --- | --- |
+| [TinyNPU documentation index](docs/npu_index_zh.md) | Chinese | Reading order and source entry points |
+| [Hardware design](docs/npu_design_zh.md) | Chinese | Clock domains, dispatch, DMA, MAC array, caches, and postprocessing |
+| [Configuration and ABI](docs/npu_config_zh.md) | Chinese | Build variants, registers, descriptors, tensor layout, and quantization |
+| [C11 reference model](docs/npu_c_model_zh.md) | Chinese | Single operators, command lists, traces, and hardware comparisons |
+| [Usage guide](docs/npu_usage_zh.md) | Chinese | SDK calls, tiling, model preparation, simulation, and board tests |
+| [Verification guide](docs/npu_verification_zh.md) | Chinese | Directed tests, full-pipeline regression, timing, and board evidence |
+| [PyTorch and ONNX toolchain](docs/npu_toolchain_zh.md) | Chinese | Export, calibration, INT8 compilation, and validation |
+| [Hybrid CPU/NPU runtime](docs/npu_hybrid_zh.md) | Chinese | Graph partitioning, CPU kernels, shared buffers, and TNHY plans |
+| [Public model porting](docs/npu_u55_models_zh.md) · [SDK application](sdk/app/u55_models/README.md) | Chinese | Quantized TFLite models, Vela checks, conversion, and FPGA inference |
+| [Evaluation archive](evaluation/npu/reports/README.md) | Chinese | CSV results, raw UART records, and experiment reports |
 
 ## License
 
+This project builds on the [Tang Nano 20K Ibex SoC](https://github.com/Alphonsusadt/tangnano20k-ahb-apb-soc/tree/fd6b957a9511e79ffd7066b3b2262125d176b139) by Alphonsus Aditya Putera Wahyudi.
+
 Copyright 2026 Alphonsus Aditya Putera Wahyudi.
 
-The original code in this repository is licensed under Apache 2.0; see `LICENSE`. The CPU core in `third_party/ibex` is a separate lowRISC project, also under Apache 2.0, and keeps its own license in `third_party/ibex/LICENSE`.
+The original project code is licensed under [Apache 2.0](LICENSE). The vendored [lowRISC Ibex](third_party/ibex/VENDORED.md) sources retain their [Apache 2.0 license](third_party/ibex/LICENSE). The FreeRTOS kernel retains its [MIT license](third_party/FreeRTOS-Kernel/LICENSE.md).

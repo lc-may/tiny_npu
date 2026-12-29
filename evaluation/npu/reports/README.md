@@ -1,0 +1,24 @@
+# TinyNPU 评估结果与实验记录
+
+本目录保存 NPU 开发各阶段的 CSV、UART 原始记录、静态报告及交互式评估结果。记录对应当时指定的 RTL 构建变体、测试向量及测试流程。当前设计、ABI 和操作步骤见 [NPU 文档总览](../../../docs/npu_index_zh.md)。
+
+| 文件前缀 | 内容 |
+| --- | --- |
+| `npu_board*`、`npu_mac_sim*`、`npu_rtl_profile*` | 早期基础 NPU 板测、MAC 仿真及执行分析记录 |
+| `npu_step*`、`npu_dw_pw*`、`owlet_*` | 迭代优化实验、DW/PW 利用率及结构预算 |
+| `cnn_*`、`npu_mbv2*`、`npu_resnet8*` | 固定模型与算子测试、Vela 对照、逐层与调度数据 |
+| `npu_p1_*`、`npu_p2_*` | P1/P2 各阶段仿真、资源和板测结果 |
+| [npu_c_model.csv](npu_c_model.csv)、[UART 日志](npu_c_model_uart.txt) | [C11 参考模型](../../../docs/npu_c_model_zh.md)、RTL 和 P2 full_pipe 实板的 34 组输出及计数对比 |
+| `npu_hybrid_fpga_*` | TNHY 混合 Runtime 实体 FPGA 回归、各模式 UART 与 CPU/NPU 时间统计 |
+| `npu_u55_public_*`、`npu_u55_kws_*` | 固定公开模型 U55 Vela 编译、TinyNPU 转换、参考数值与 FPGA 实测记录 |
+| `yolo_*` | 检测仿真与实物照片的历史评估 |
+
+常用记录入口包括 [P2 FPGA 资源及位流 SHA-256](npu_p2_fpga.csv)、[P2 板测明细](npu_p2_board.csv)、[P2 full_pipe RTL 回归](npu_p2_full_pipe_rtl.csv)、[P2 full_pipe 串口记录](npu_p2_full_pipe_p2_final_uart.txt) 和 [20 个固定规格对照](npu_p2_probes.csv)。
+
+2026-12-29 的 CPU/NPU 混合执行板测包含混合、CPU-only、TNHY 纯 NPU 和原纯 NPU 四种路径。24 次输出均匹配 C 参考。[板测明细](npu_hybrid_fpga_board.csv) · [耗时汇总](npu_hybrid_fpga_summary.csv) · [混合 Runtime 说明](../../../docs/npu_hybrid_zh.md)。
+
+公开 U55 模型移植实验独立重新编译五个固定 TFLite 模型，均生成一个 Ethos-U55-32 子图。四个视觉模型和 KWS 两种部署路径共 44 次 TinyNPU 实体 FPGA 推理，输出 12,360 B 与整数参考逐字节一致。[Vela 编译明细](npu_u55_public_vela_summary.csv) · [板测明细](npu_u55_public_board.csv) · [耗时及误差汇总](npu_u55_public_summary.csv) · [概率码输出](npu_u55_public_outputs.csv) · [复现说明](../../../docs/npu_u55_models_zh.md)。
+
+交互页面保留各次评估的测试条件。[CNN 对照](cnn_u55.html)、[指令表探索器](npu_explorer.html)、[DW/PW 性能记录](npu_dw_pw.html)、[早期三步优化](npu_steps.html)、[行人检测实物结果](yolo_ped.html)。
+
+报告脚本从本目录读取 CSV 并将生成结果写入本目录。入口见 [U55 审计](../u55/audit.py)、[P2 报告](../u55/p2_report.py)、[P2 回放](../u55/p2_pipe_replay.py)、[指令表生成](../operators/program.py) 和 [DW/PW 报告](../rtl_trace/dw_pw_report.py)。

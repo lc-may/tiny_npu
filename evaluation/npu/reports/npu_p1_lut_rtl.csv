@@ -1,0 +1,5 @@
+probe,commands,cycles,reads,writes,elements,unequal,max_lsb
+hard_swish,1,22658,1088,1024,4096,0,0
+sigmoid,1,1885,128,64,256,0,0
+tanh,1,1884,128,64,256,0,0
+leaky_relu,1,1881,128,64,256,0,0

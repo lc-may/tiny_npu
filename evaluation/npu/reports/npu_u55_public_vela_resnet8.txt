@@ -1,0 +1,97 @@
+Tensor 'input_1_int8' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/activation/Relu;model/batch_normalization/FusedBatchNormV3;model/conv2d/BiasAdd/ReadVariableOp/resource;model/conv2d/BiasAdd;model/conv2d_2/Conv2D;model/conv2d/Conv2D1' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/activation_1/Relu;model/batch_normalization_1/FusedBatchNormV3;model/conv2d_1/BiasAdd/ReadVariableOp/resource;model/conv2d_1/BiasAdd;model/conv2d_2/Conv2D;model/conv2d_1/Conv2D1' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/batch_normalization_2/FusedBatchNormV3;model/conv2d_2/BiasAdd/ReadVariableOp/resource;model/conv2d_2/BiasAdd;model/conv2d_2/Conv2D' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/activation_2/Relu;model/add/add' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/activation_3/Relu;model/batch_normalization_3/FusedBatchNormV3;model/conv2d_3/BiasAdd/ReadVariableOp/resource;model/conv2d_3/BiasAdd;model/conv2d_5/Conv2D;model/conv2d_3/Conv2D1' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/batch_normalization_4/FusedBatchNormV3;model/conv2d_4/BiasAdd/ReadVariableOp/resource;model/conv2d_4/BiasAdd;model/conv2d_5/Conv2D;model/conv2d_4/Conv2D' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/conv2d_5/BiasAdd;model/conv2d_5/Conv2D;model/conv2d_5/BiasAdd/ReadVariableOp/resource1' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/activation_4/Relu;model/add_1/add' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/activation_5/Relu;model/batch_normalization_5/FusedBatchNormV3;model/conv2d_6/BiasAdd/ReadVariableOp/resource;model/conv2d_6/BiasAdd;model/conv2d_8/Conv2D;model/conv2d_6/Conv2D1' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/batch_normalization_6/FusedBatchNormV3;model/conv2d_7/BiasAdd/ReadVariableOp/resource;model/conv2d_7/BiasAdd;model/conv2d_8/Conv2D;model/conv2d_7/Conv2D' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/conv2d_8/BiasAdd;model/conv2d_8/Conv2D;model/conv2d_8/BiasAdd/ReadVariableOp/resource1' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/activation_6/Relu;model/add_2/add' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/average_pooling2d/AvgPool' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/flatten/Reshape' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'model/dense/MatMul;model/dense/BiasAdd' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+Tensor 'Identity_int8' has a dynamic signature in axis 0. Setting shape axis 0 to 1 and proceeding.
+
+Network summary for pretrainedResnet_quant
+Accelerator configuration                Ethos_U55_32
+System configuration             Ethos_U55_High_End_Embedded
+Memory mode                               Shared_Sram
+Accelerator clock                                 500 MHz
+Design peak SRAM bandwidth                       3.73 GB/s
+Design peak Off-chip Flash bandwidth             0.47 GB/s
+
+Total SRAM used                                 63.69 KiB
+Total Off-chip Flash used                       77.31 KiB
+
+CPU operators = 0 (0.0%)
+NPU operators = 49 (100.0%)
+   NPU: Conv2D = model/activation/Relu;model/batch_normalization/FusedBatchNormV3;model/conv2d/BiasAdd/ReadVariableOp/resource;model/conv2d/BiasAdd;model/conv2d_2/Conv2D;model/conv2d/Conv2D1 (outputs [1, 32, 32, 16])
+   NPU: Relu = model/activation/Relu;model/batch_normalization/FusedBatchNormV3;model/conv2d/BiasAdd/ReadVariableOp/resource;model/conv2d/BiasAdd;model/conv2d_2/Conv2D;model/conv2d/Conv2D1 (outputs [1, 32, 32, 16])
+   NPU: Conv2D = model/activation_1/Relu;model/batch_normalization_1/FusedBatchNormV3;model/conv2d_1/BiasAdd/ReadVariableOp/resource;model/conv2d_1/BiasAdd;model/conv2d_2/Conv2D;model/conv2d_1/Conv2D1 (outputs [1, 32, 32, 16])
+   NPU: Relu = model/activation_1/Relu;model/batch_normalization_1/FusedBatchNormV3;model/conv2d_1/BiasAdd/ReadVariableOp/resource;model/conv2d_1/BiasAdd;model/conv2d_2/Conv2D;model/conv2d_1/Conv2D1 (outputs [1, 32, 32, 16])
+   NPU: Conv2D = model/batch_normalization_2/FusedBatchNormV3;model/conv2d_2/BiasAdd/ReadVariableOp/resource;model/conv2d_2/BiasAdd;model/conv2d_2/Conv2D (outputs [1, 32, 32, 16])
+   NPU: Add = model/activation_2/Relu;model/add/add (outputs [1, 32, 32, 16])
+   NPU: Relu = model/activation_2/Relu;model/add/add (outputs [1, 32, 32, 16])
+   NPU: Conv2D = model/activation_3/Relu;model/batch_normalization_3/FusedBatchNormV3;model/conv2d_3/BiasAdd/ReadVariableOp/resource;model/conv2d_3/BiasAdd;model/conv2d_5/Conv2D;model/conv2d_3/Conv2D1 (outputs [1, 16, 16, 32])
+   NPU: Relu = model/activation_3/Relu;model/batch_normalization_3/FusedBatchNormV3;model/conv2d_3/BiasAdd/ReadVariableOp/resource;model/conv2d_3/BiasAdd;model/conv2d_5/Conv2D;model/conv2d_3/Conv2D1 (outputs [1, 16, 16, 32])
+   NPU: Conv2D = model/batch_normalization_4/FusedBatchNormV3;model/conv2d_4/BiasAdd/ReadVariableOp/resource;model/conv2d_4/BiasAdd;model/conv2d_5/Conv2D;model/conv2d_4/Conv2D (outputs [1, 16, 16, 32])
+   NPU: Conv2D = model/conv2d_5/BiasAdd;model/conv2d_5/Conv2D;model/conv2d_5/BiasAdd/ReadVariableOp/resource1 (outputs [1, 16, 16, 32])
+   NPU: Add = model/activation_4/Relu;model/add_1/add (outputs [1, 16, 16, 32])
+   NPU: Relu = model/activation_4/Relu;model/add_1/add (outputs [1, 16, 16, 32])
+   NPU: Conv2D = model/activation_5/Relu;model/batch_normalization_5/FusedBatchNormV3;model/conv2d_6/BiasAdd/ReadVariableOp/resource;model/conv2d_6/BiasAdd;model/conv2d_8/Conv2D;model/conv2d_6/Conv2D1 (outputs [1, 8, 8, 64])
+   NPU: Relu = model/activation_5/Relu;model/batch_normalization_5/FusedBatchNormV3;model/conv2d_6/BiasAdd/ReadVariableOp/resource;model/conv2d_6/BiasAdd;model/conv2d_8/Conv2D;model/conv2d_6/Conv2D1 (outputs [1, 8, 8, 64])
+   NPU: Conv2D = model/batch_normalization_6/FusedBatchNormV3;model/conv2d_7/BiasAdd/ReadVariableOp/resource;model/conv2d_7/BiasAdd;model/conv2d_8/Conv2D;model/conv2d_7/Conv2D (outputs [1, 8, 8, 64])
+   NPU: Conv2D = model/conv2d_8/BiasAdd;model/conv2d_8/Conv2D;model/conv2d_8/BiasAdd/ReadVariableOp/resource1 (outputs [1, 8, 8, 64])
+   NPU: Add = model/activation_6/Relu;model/add_2/add (outputs [1, 8, 8, 64])
+   NPU: Relu = model/activation_6/Relu;model/add_2/add (outputs [1, 8, 8, 64])
+   NPU: AvgPool = model/average_pooling2d/AvgPool (outputs [1, 1, 1, 64])
+   NPU: FullyConnected = model/dense/MatMul;model/dense/BiasAdd (outputs [1, 1, 1, 10])
+   NPU: MaxPool = model/dense/MatMul;model/dense/BiasAdd_softmax_0 (outputs [1, 1, 1, 10])
+   NPU: Sub = model/dense/MatMul;model/dense/BiasAdd_softmax_2 (outputs [1, 1, 1, 10])
+   NPU: LUT = model/dense/MatMul;model/dense/BiasAdd_softmax_2 (outputs [1, 1, 1, 10])
+   NPU: Asr = model/dense/MatMul;model/dense/BiasAdd_softmax_3 (outputs [1, 1, 1, 10])
+   NPU: ReduceSum = model/dense/MatMul;model/dense/BiasAdd_softmax_4 (outputs [1, 1, 1, 10])
+   NPU: CLZ = model/dense/MatMul;model/dense/BiasAdd_softmax_5 (outputs [1, 1, 1, 10])
+   NPU: Sub = model/dense/MatMul;model/dense/BiasAdd_softmax_6 (outputs [1, 1, 1, 10])
+   NPU: Sub = model/dense/MatMul;model/dense/BiasAdd_softmax_7 (outputs [1, 1, 1, 10])
+   NPU: SHL = model/dense/MatMul;model/dense/BiasAdd_softmax_8 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_9 (outputs [1, 1, 1, 10])
+   NPU: Add = model/dense/MatMul;model/dense/BiasAdd_softmax_10 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_11 (outputs [1, 1, 1, 10])
+   NPU: Sub = model/dense/MatMul;model/dense/BiasAdd_softmax_12 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_13 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_14 (outputs [1, 1, 1, 10])
+   NPU: Add = model/dense/MatMul;model/dense/BiasAdd_softmax_15 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_16 (outputs [1, 1, 1, 10])
+   NPU: Sub = model/dense/MatMul;model/dense/BiasAdd_softmax_17 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_18 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_19 (outputs [1, 1, 1, 10])
+   NPU: Add = model/dense/MatMul;model/dense/BiasAdd_softmax_20 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_21 (outputs [1, 1, 1, 10])
+   NPU: Sub = model/dense/MatMul;model/dense/BiasAdd_softmax_22 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_23 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_24 (outputs [1, 1, 1, 10])
+   NPU: Add = model/dense/MatMul;model/dense/BiasAdd_softmax_25 (outputs [1, 1, 1, 10])
+   NPU: Mul = model/dense/MatMul;model/dense/BiasAdd_softmax_26 (outputs [1, 1, 1, 10])
+   NPU: Asr = Identity_int8 (outputs [1, 1, 1, 10])
+
+Average SRAM bandwidth                           0.55 GB/s
+Input   SRAM bandwidth                           0.29 MB/batch
+Weight  SRAM bandwidth                           0.36 MB/batch
+Output  SRAM bandwidth                           0.11 MB/batch
+Total   SRAM bandwidth                           0.78 MB/batch
+Total   SRAM bandwidth            per input      0.78 MB/inference (batch size 1)
+
+Average Off-chip Flash bandwidth                 0.05 GB/s
+Input   Off-chip Flash bandwidth                 0.00 MB/batch
+Weight  Off-chip Flash bandwidth                 0.07 MB/batch
+Output  Off-chip Flash bandwidth                 0.00 MB/batch
+Total   Off-chip Flash bandwidth                 0.07 MB/batch
+Total   Off-chip Flash bandwidth  per input      0.07 MB/inference (batch size 1)
+
+Neural network macs                          12505748 MACs/batch
+

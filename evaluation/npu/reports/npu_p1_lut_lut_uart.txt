@@ -1,0 +1,50 @@
+COM27 SRAM p1_lut BOOT=True
+fs_sha256=EA3F11D3A611BA6E8C2AB72C5F0F545D5397750874EA3A152A4E7638C04997B6 repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W hard_swish.cmd.params addr=0x30000000 bytes=256 crc=E798E6E0 PASS
+W hard_swish.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W hard_swish.cmd addr=0x30750000 bytes=64 crc=2BE64DFD PASS
+hard_swish-npu rc=0 status=2 index=0 cycles=22634 fetch=96 exec=22537 reads=1088 writes=1024 hz=54000000 cpu_ticks=11517
+head stride=1 bytes=2048 crc=FEA1FA74
+head stride=1 bytes=2048 crc=EBE39AD2
+hard_swish-npu matched=4096 bytes PASS
+W hard_swish.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W hard_swish.cmd addr=0x30750000 bytes=64 crc=2BE64DFD PASS
+hard_swish-npu-r2 rc=0 status=2 index=0 cycles=22639 fetch=96 exec=22542 reads=1088 writes=1024 hz=54000000 cpu_ticks=11517
+head stride=1 bytes=2048 crc=FEA1FA74
+head stride=1 bytes=2048 crc=EBE39AD2
+hard_swish-npu-r2 matched=4096 bytes PASS
+W sigmoid.cmd.params addr=0x30000000 bytes=256 crc=AC0E70D3 PASS
+W sigmoid.cmd.rgbx addr=0x30390000 bytes=256 crc=29058C73 PASS
+W sigmoid.cmd addr=0x30750000 bytes=64 crc=3C762F58 PASS
+sigmoid-npu rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=AC0E70D3
+sigmoid-npu matched=256 bytes PASS
+W sigmoid.cmd.rgbx addr=0x30390000 bytes=256 crc=29058C73 PASS
+W sigmoid.cmd addr=0x30750000 bytes=64 crc=3C762F58 PASS
+sigmoid-npu-r2 rc=0 status=2 index=0 cycles=1885 fetch=96 exec=1788 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=AC0E70D3
+sigmoid-npu-r2 matched=256 bytes PASS
+W tanh.cmd.params addr=0x30000000 bytes=256 crc=07F49CBE PASS
+W tanh.cmd.rgbx addr=0x30390000 bytes=256 crc=29058C73 PASS
+W tanh.cmd addr=0x30750000 bytes=64 crc=0EC5B2FB PASS
+tanh-npu rc=0 status=2 index=0 cycles=1878 fetch=96 exec=1781 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=07F49CBE
+tanh-npu matched=256 bytes PASS
+W tanh.cmd.rgbx addr=0x30390000 bytes=256 crc=29058C73 PASS
+W tanh.cmd addr=0x30750000 bytes=64 crc=0EC5B2FB PASS
+tanh-npu-r2 rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=07F49CBE
+tanh-npu-r2 matched=256 bytes PASS
+W leaky_relu.cmd.params addr=0x30000000 bytes=256 crc=AB4AB706 PASS
+W leaky_relu.cmd.rgbx addr=0x30390000 bytes=256 crc=29058C73 PASS
+W leaky_relu.cmd addr=0x30750000 bytes=64 crc=BC6ADBCE PASS
+leaky_relu-npu rc=0 status=2 index=0 cycles=1880 fetch=96 exec=1783 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=AB4AB706
+leaky_relu-npu matched=256 bytes PASS
+W leaky_relu.cmd.rgbx addr=0x30390000 bytes=256 crc=29058C73 PASS
+W leaky_relu.cmd addr=0x30750000 bytes=64 crc=BC6ADBCE PASS
+leaky_relu-npu-r2 rc=0 status=2 index=0 cycles=1886 fetch=100 exec=1785 reads=128 writes=64 hz=54000000 cpu_ticks=1157
+head stride=1 bytes=256 crc=AB4AB706
+leaky_relu-npu-r2 matched=256 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

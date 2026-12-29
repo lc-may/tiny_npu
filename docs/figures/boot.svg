@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="686" viewBox="0 0 1200 686" role="img" aria-label="上电后的 ROM 启动策略及 UART 回退">
+<title>上电后的 ROM 启动策略及 UART 回退</title>
+<defs><marker id="ab" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#3061aa"/></marker><marker id="at" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#168574"/></marker><marker id="ao" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#c5811c"/></marker><marker id="an" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#879eb3"/></marker><marker id="av" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#805cc2"/></marker><marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#bc5653"/></marker><marker id="ad" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#15324d"/></marker></defs>
+<rect width="1200" height="686" rx="13" fill="#f9fbfd"/>
+<g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="328" y="21" width="544" height="75" rx="10" fill="#15324d" stroke="#15324d" stroke-width="1.6"/>
+<text x="600" y="54.5" text-anchor="middle" font-size="22" font-weight="650" fill="#ffffff">复位 PC = 0x00000080</text>
+<text x="600" y="81.5" text-anchor="middle" font-size="18" font-weight="500" fill="#c8e4f8">sdk/boot/crt0.S → sdk/boot/main.c</text>
+<rect x="328" y="135" width="544" height="61" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="600" y="172.5" text-anchor="middle" font-size="22" font-weight="650" fill="#143e77">启动时 S2 是否按下？</text>
+<path d="M600 96 V135" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<rect x="652" y="244" width="516" height="82" rx="10" fill="#fff2dc" stroke="#c5811c" stroke-width="1.6"/>
+<text x="910" y="281" text-anchor="middle" font-size="21" font-weight="650" fill="#884910">检查 XIP1 头、长度与 CRC-32</text>
+<text x="910" y="308" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">读 0x10000000 处的头，再校验其后载荷</text>
+<rect x="32" y="244" width="516" height="82" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="290" y="281" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">串口等待 BOOT 帧</text>
+<text x="290" y="308" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">打印 BOOT，接收 16 B 帧头</text>
+<path d="M460 196 V219 H290 V244" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<text x="351" y="212" text-anchor="middle" font-size="18" font-weight="600" fill="#095e54">按下</text>
+<path d="M740 196 V219 H910 V244" fill="none" stroke="#c5811c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ao)"/>
+<text x="838" y="212" text-anchor="middle" font-size="18" font-weight="600" fill="#884910">松开</text>
+<path d="M652 284 H548" fill="none" stroke="#bc5653" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ar)"/>
+<text x="600" y="271" text-anchor="middle" font-size="18" font-weight="600" fill="#8b302b">无效</text>
+<rect x="32" y="370" width="516" height="77" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="290" y="404.5" text-anchor="middle" font-size="21" font-weight="650" fill="#095e54">校验地址和长度，回 A</text>
+<text x="290" y="431.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">接收程序到 SRAM，复核 CRC-32</text>
+<path d="M290 326 V370" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<path d="M548 409 H601 V311 H548" fill="none" stroke="#bc5653" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#ar)"/>
+<text x="607" y="360" text-anchor="start" font-size="17" font-weight="600" fill="#8b302b">失败</text>
+<rect x="32" y="492" width="516" height="77" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="290" y="526.5" text-anchor="middle" font-size="22" font-weight="650" fill="#095e54">回 K  ·  fence.i  ·  转到入口</text>
+<text x="290" y="553.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">默认 SRAM 入口 0x20000000</text>
+<path d="M290 447 V492" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<text x="325" y="477" text-anchor="middle" font-size="18" font-weight="600" fill="#095e54">成功</text>
+<rect x="652" y="492" width="516" height="77" rx="10" fill="#fff2dc" stroke="#c5811c" stroke-width="1.6"/>
+<text x="910" y="526.5" text-anchor="middle" font-size="22" font-weight="650" fill="#884910">XIP 入口 0x10000100</text>
+<text x="910" y="553.5" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">指令在 Flash 中，运行数据在 SRAM 中</text>
+<path d="M910 326 V492" fill="none" stroke="#c5811c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ao)"/>
+<text x="950" y="407" text-anchor="middle" font-size="18" font-weight="600" fill="#884910">有效</text>
+<rect x="168" y="612" width="864" height="54" rx="10" fill="#15324d" stroke="#15324d" stroke-width="1.6"/>
+<text x="600" y="646" text-anchor="middle" font-size="21" font-weight="650" fill="#ffffff">sdk/bsp/start.S    →    main()    →    vTaskStartScheduler()</text>
+<path d="M290 569 V612" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<path d="M910 569 V612" fill="none" stroke="#c5811c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ao)"/>
+</g></svg>

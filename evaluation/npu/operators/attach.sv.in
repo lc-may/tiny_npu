@@ -1,0 +1,23 @@
+// Evaluation-only APB shim. Software retirement emulates a future
+    // backend; the MAC resource probe is a separate APB target.
+    wire probe_hit = apb_paddr[14];
+    wire debug_mac = apb_paddr[11:8]==1;
+    wire probe_sel = psel_spi && probe_hit;
+    wire [31:0] op_data, mac_data;
+    wire [31:0] probe_data = debug_mac ? mac_data : op_data;
+    wire retire = probe_sel && apb_penable && apb_pwrite &&
+                  (&apb_pstrb) && apb_paddr[11:0]==12'h030;
+    op_dispatch u_op (
+        .clk(clk), .rst_n(rst_sys_n), .sel(probe_sel && !debug_mac),
+        .en(apb_penable), .wr(apb_pwrite), .addr(apb_paddr[11:0]),
+        .wd(apb_pwdata), .strb(apb_pstrb), .rd(op_data),
+        .dma_valid(op_req), .dma_word(op_word), .dma_ready(op_ready),
+        .dma_done(op_ack), .dma_rdata(op_rdata),
+        .op_valid(), .descriptor(),
+        .op_done(retire && apb_pwdata[0]), .op_error(retire && apb_pwdata[1])
+    );
+    apb_mac_probe u_probe (
+        .clk(clk), .rst_n(rst_sys_n), .sel(probe_sel && debug_mac),
+        .en(apb_penable), .wr(apb_pwrite), .addr({4'd0,apb_paddr[7:0]}),
+        .wd(apb_pwdata), .strb(apb_pstrb), .rd(mac_data)
+    );

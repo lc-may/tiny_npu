@@ -1,0 +1,1 @@
+`define TANG_SDRAM

@@ -1,0 +1,56 @@
+operator,evidence,path,scope
+ABS,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+ADD,单算子实测,ADD / PW+ADD,同形状，独立定点缩放
+ARG_MAX,主机侧,CPU,类别排序、概率转换或输入布局转换
+AVERAGE_POOL_2D,单算子实测,局部池化,核 1..5，步长 1 或 2，补边 0..2
+BATCH_MATMUL,未实现,—,缺少独立映射或通用图转换
+CONCATENATION,单算子实测,CONCAT,两个同空间、同量化域的通道拼接
+CONV_2D,单算子实测,RGB3 / PW / DENSE3,PW s2 由 DW 采样，DENSE3 输入通道至多 140
+DEPTHWISE_CONV_2D,单算子实测,DW / DW5,3×3 或 5×5，深度乘数与 dilation 均为 1
+ELU,待验证,LUT,尚未对照该 INT8 参考内核
+EXP,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+EXPAND_DIMS,待验证,编译期别名,须先验证布局和对齐
+FULLY_CONNECTED,单算子实测,FC,1×1，输入 4 对齐，支持输出尾通道
+GELU,单算子实测,LUT,Approximate=false，穷举 256 个编码
+HARD_SWISH,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+LEAKY_RELU,单算子实测,LUT,斜率 1/8，穷举 256 个编码
+LOG,单算子实测,LUT,非负域，零点取 LiteRT 输出，穷举 256 个编码
+LOGISTIC,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+MAXIMUM,未实现,—,缺少独立映射或通用图转换
+MAX_POOL_2D,单算子实测,局部池化,核 1..5，步长 1 或 2，补边 0..2
+MEAN,图内验证,GAP + 可选重缩放,仅同时归约 H、W，可能出现二次舍入
+MINIMUM,未实现,—,缺少独立映射或通用图转换
+MIRROR_PAD,未实现,—,缺少独立映射或通用图转换
+MUL,单算子实测,MUL,同形状、通道向量或标量，不支持任意多轴广播
+NEG,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+PACK,未实现,—,缺少独立映射或通用图转换
+PAD,图内验证,吸收进窗口,只吸收符合卷积窗口的空间零补边
+PADV2,未实现,—,缺少独立映射或通用图转换
+PRELU,单算子实测,LUT,固定标量斜率 1/8，穷举 256 个编码
+QUANTIZE,单算子实测,LUT,固定 INT8 至 INT8，穷举 256 个编码
+REDUCE_MAX,未实现,—,缺少独立映射或通用图转换
+REDUCE_MIN,未实现,—,缺少独立映射或通用图转换
+RELU,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+RELU6,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+RELU_0_TO_1,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+RELU_N1_TO_1,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+RESHAPE,图内验证,编译期别名,静态 1×1×C 与向量，布局不变
+RESIZE_BILINEAR,单算子实测,UP2 + AVGPOOL,2 倍，align_corners=false，half_pixel_centers=false
+RESIZE_NEAREST_NEIGHBOR,单算子实测,UP2,2 倍，输入输出同量化域
+REVERSE_V2,未实现,—,缺少独立映射或通用图转换
+RSQRT,单算子实测,LUT,非负域，零点取 LiteRT 输出，穷举 256 个编码
+SLICE,既有路径,SLICE,4 对齐连续通道段，本轮未做单项回归
+SOFTMAX,主机侧,CPU,类别排序、概率转换或输入布局转换
+SPLIT,待验证,多条 SLICE,仅考虑通道连续、4 对齐、步长 1
+SPLIT_V,待验证,多条 SLICE,仅考虑通道连续、4 对齐、步长 1
+SQUARED_DIFFERENCE,未实现,—,缺少独立映射或通用图转换
+SQUEEZE,待验证,编译期别名,须先验证布局和对齐
+STRIDED_SLICE,待验证,多条 SLICE,仅考虑通道连续、4 对齐、步长 1
+SUB,未实现,—,缺少独立映射或通用图转换
+SUM,图内验证,SUM × 面积倒数 → GAP,仅识别固定全局平均子图，无独立 SUM
+TANH,单算子实测,LUT,固定输入和输出量化参数，穷举 256 个编码
+TILE,未实现,—,缺少独立映射或通用图转换
+TRANSPOSE,主机侧,CPU,类别排序、概率转换或输入布局转换
+TRANSPOSE_CONV,未实现,—,缺少独立映射或通用图转换
+UNIDIRECTIONAL_SEQUENCE_LSTM,未实现,—,缺少独立映射或通用图转换
+UNPACK,未实现,—,缺少独立映射或通用图转换

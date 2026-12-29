@@ -1,0 +1,20 @@
+COM27 SRAM p2_full_pipe BOOT=True
+fs_sha256=C44D18AC89E721F7A7C1451638A57A3E0D8A71D558BB60393192A5BCDD7807CC repeat=3
+YOLO1 baud=500000 device=GW2AR-18C
+W model.params addr=0x30000000 bytes=1392 crc=499A9883 PASS
+W sample_0000.hybrid.rgbx addr=0x30390000 bytes=256 crc=7099A834 PASS
+W sample_0000.hybrid addr=0x30750000 bytes=576 crc=EBCDE631 PASS
+sample_0000-npu rc=0 stages_completed=1 stage_index=0 npu_commands=7 cpu_stages=0 npu_status=2 cycles=9714 fetch=898 exec=8809 reads=691 writes=213 hz=54000000 cpu_kernel_ticks=0 cpu_ticks=6550
+head stride=1 bytes=8 crc=BFA3A2FC
+sample_0000-npu matched=8 bytes PASS
+W sample_0000.hybrid.rgbx addr=0x30390000 bytes=256 crc=7099A834 PASS
+W sample_0000.hybrid addr=0x30750000 bytes=576 crc=EBCDE631 PASS
+sample_0000-npu-r2 rc=0 stages_completed=1 stage_index=0 npu_commands=7 cpu_stages=0 npu_status=2 cycles=9705 fetch=901 exec=8797 reads=691 writes=213 hz=54000000 cpu_kernel_ticks=0 cpu_ticks=6551
+head stride=1 bytes=8 crc=BFA3A2FC
+sample_0000-npu-r2 matched=8 bytes PASS
+W sample_0000.hybrid.rgbx addr=0x30390000 bytes=256 crc=7099A834 PASS
+W sample_0000.hybrid addr=0x30750000 bytes=576 crc=EBCDE631 PASS
+sample_0000-npu-r3 rc=0 stages_completed=1 stage_index=0 npu_commands=7 cpu_stages=0 npu_status=2 cycles=9714 fetch=898 exec=8809 reads=691 writes=213 hz=54000000 cpu_kernel_ticks=0 cpu_ticks=6550
+head stride=1 bytes=8 crc=BFA3A2FC
+sample_0000-npu-r3 matched=8 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

@@ -11,19 +11,24 @@ Sistem menggunakan bus **AHB-Lite 32-bit** sebagai interkoneksi utama untuk CPU,
 | Base Address | End Address | Ukuran | Bus | Modul / Fungsi | Akses |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `0x0000_0000` | `0x0000_7FFF` | 32 KB | AHB | **Instruction ROM (image firmware)**. Vektor trap di `0x00`, reset Ibex di `0x80` | R / X |
+| `0x1000_0000` | `0x103F_FFFF` | 4 MiB | AHB S0 | **XIP Flash** khusus varian `TANG_XIP` | R / X |
 | `0x2000_0000` | `0x2000_7FFF` | 32 KB | AHB | **Data SRAM (data dan stack)** | R / W |
+| `0x3000_0000` | `0x307F_FFFF` | 8 MiB | AHB S3 | **SDRAM** khusus varian `TANG_SDRAM`. Varian lain mengembalikan ERROR. | R / W |
 | `0x4000_0000` | `0x4000_0FFF` | 4 KB | APB | **APB UART Controller** | R / W |
 | `0x4000_1000` | `0x4000_1FFF` | 4 KB | APB | **APB SPI Master Controller** | R / W |
 | `0x4000_2000` | `0x4000_2FFF` | 4 KB | APB | **APB GPIO (LED & tombol)** | R / W |
 | `0x4000_3000` | `0x4000_3FFF` | 4 KB | APB | **Timer (`mtime` / `mtimecmp`)**, lihat bagian 5 | R / W |
-| `0x4000_4000` | `0x4000_4FFF` | 4 KB | APB | **Kontrol sistem (CPU reset dan alamat boot)**, lihat bagian 6 | R / W |
-| `0x4000_5000` | `0x4FFF_FFFF` | - | APB | *Reserved / Ekstensi Masa Depan* | - |
+| `0x4000_4000` | `0x4000_4FFF` | 4 KB | APB | *Reserved* (SYSCTRL belum diimplementasikan), lihat bagian 6 | - |
+| `0x4000_5000` | `0x4000_5FFF` | 4 KiB | APB | [Tiny NPU](npu_config_zh.md) khusus varian `TANG_NPU` dengan SDRAM | R / W |
+| `0x4000_6000` | `0x4FFF_FFFF` | - | APB | *Reserved / Ekstensi Masa Depan* | - |
 
 Transfer ke alamat di luar tabel ini dijawab oleh default slave di `ahb_interconnect` dengan `ERROR` dua siklus. Rentang *Reserved* dijawab `ERROR` oleh AHB-to-APB bridge.
 
 Tulis ke ROM tidak mengubah isinya dan dijawab `ERROR` dua siklus, untuk semua ukuran transfer. CPU menerimanya sebagai store fault.
 
 Offset di dalam blok 4 KB periferal yang melewati daftar registernya dijawab `PSLVERR`, yang diteruskan bridge sebagai `ERROR`, dan tidak menyentuh register apa pun.
+
+Khusus varian `TANG_NPU`, blok APB Tiny NPU tidak menghasilkan `PSLVERR`. Di luar register terdefinisi dan jendela descriptor 0x40–0x7C, pembacaan menghasilkan nol. Hanya penulisan dengan semua `PSTRB` aktif saat idle ke offset 0x00, 0x08 dan 0x0C yang mengubah register. CPU menulis alamat dan jumlah descriptor, lalu menulis bit 0 pada 0x00 untuk memulai; bit 1 menghapus status selesai dan galat saat idle. Baca status pada 0x04. NPU mengakses SDRAM melalui DMA tanpa interupsi. Register 0x30 mengembalikan 54.000.000 Hz; timer CPU tetap 27 MHz. Rincian ABI dan validasi descriptor ada di [konfigurasi Tiny NPU](npu_config_zh.md).
 
 Tulis ke register yang hanya bisa dibaca (RO) diabaikan dan dijawab `OKAY`.
 
@@ -148,14 +153,7 @@ Timer 64 bit dengan `mtime` yang naik satu tick per clock sistem (27 MHz, sekita
 
 ## 6. Kontrol sistem (`0x4000_4000`)
 
-Register untuk loader (F6). Dipakai untuk menahan Ibex saat program dimuat, dan untuk memilih alamat awal.
-
-| Offset | Nama | Akses | Reset | Deskripsi |
-| :--- | :--- | :--- | :--- | :--- |
-| `0x00` | `CPU_CTRL` | R/W | `0x00000001` | Bit [0] `CPU_HOLD`: `1` = Ibex ditahan di reset (reset default). Bit [1] `FETCH_EN`: `fetch_enable_i`, hanya berlaku saat `CPU_HOLD` = `0` |
-| `0x04` | `BOOT_ADDR` | R/W | `0x00000000` | Alamat boot Ibex. Ibex mulai mengambil instruksi di `BOOT_ADDR + 0x80`. Hanya boleh diubah saat `CPU_HOLD` = `1` |
-
-Reset default menahan Ibex, sehingga firmware tidak berjalan sebelum sistem kontrol diatur. Saat ini (sebelum F6) register ini belum tersambung ke Ibex, dan Ibex masih mulai dari `boot_addr_i = 0`.
+Alamat ini dicadangkan sebagai `SYSCTRL_BASE` di `rtl/soc_pkg.sv`. Tidak ada periferal SYSCTRL pada SoC saat ini. AHB-to-APB bridge menjawab akses ke blok ini dengan ERROR. CPU mulai dari alamat boot 0.
 
 ## 7. Tata letak SRAM untuk bootloader
 
@@ -166,6 +164,6 @@ Program aplikasi yang dimuat lewat bootloader (`docs/boot_protocol.md`) berjalan
 | `0x2000_0000` - `0x2000_6FFF` | 28 KB | Image aplikasi: vektor, kode, data, `.bss`, dan stack aplikasi. Image dimuat apa adanya, jadi `.data` tidak perlu disalin. |
 | `0x2000_7000` - `0x2000_7FFF` | 4 KB | `.data`, `.bss`, dan stack bootloader. Bootloader menolak alamat muat yang menyentuh bagian ini. |
 
-Aplikasi dibangun dengan `sw/link_ram.ld` dan `sw/crt_ram.S` (`make -C sw app`). Setelah reset, `mtvec` menunjuk ke tabel vektor di ROM, jadi `crt_ram.S` memasang tabel vektor milik aplikasi (rata 256 byte seperti yang diminta Ibex, di `+0x100`). `_start` ada di awal image, jadi alamat entry sama dengan alamat muat. Trap di aplikasi mengirim `?` lewat UART, berbeda dari `!` milik firmware ROM.
+Aplikasi FreeRTOS dibangun dengan `make -C sdk out/sram.bin`. Skrip linker `sdk/bsp/app.ld.S` menempatkan `_start` di awal SRAM, sehingga alamat entry sama dengan alamat muat. Kode startup `sdk/bsp/start.S` mengatur `mtvec` ke tabel vektor aplikasi yang sejajar pada batas 256 byte, mengosongkan `.bss`, lalu memanggil `main`.
 
 Ibex bisa menjalankan kode dari SRAM: self-test 10 menulis tiga instruksi ke SRAM, menjalankan `fence.i`, lalu memanggilnya.

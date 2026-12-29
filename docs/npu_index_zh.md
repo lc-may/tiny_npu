@@ -1,0 +1,36 @@
+# TinyNPU 文档总览
+
+本文档集合以当前工作区的 RTL、SDK、构建脚本和仿真入口为依据。目标平台为 Tang Nano 20K，使用 Ibex RV32IMC、8 MiB SDRAM，以及可选的 TinyNPU 加速器。完整功能配置由 `-P2 full_pipe` 选择。CPU 为 27 MHz，NPU 与 SDRAM 控制器为 54 MHz。
+
+## 文档索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [设计说明](npu_design_zh.md) | SoC 集成、跨时钟域、指令前端、DMA、运算阵列、缓存、后处理和各算子实现 |
+| [配置与 ABI](npu_config_zh.md) | FPGA 变体和宏、寄存器、64 字节描述符、张量与参数布局、量化参数及限制 |
+| [C11 参考模型](npu_c_model_zh.md) | 主机独立调用、20 个算子、逐层结果、DMA 计数和实板验证流程 |
+| [使用指南](npu_usage_zh.md) | 构建工具、SDK API、模型准备、模拟运行、空间分块和板级下载 |
+| [验证指南](npu_verification_zh.md) | 测试入口、当前代码的验证结果、FPGA 静态时序与历史实测证据 |
+| [模型工具链](npu_toolchain_zh.md) | PyTorch/ONNX 导出、PTQ、AOT 编译、整数/RTL 对比、部署计划及实现路线 |
+| [CPU/NPU 混合执行](npu_hybrid_zh.md) | 算子路由、共享内存分配、TNHY 计划、定点 CPU 内核及 Ibex Runtime |
+| [公开 U55 模型移植](npu_u55_models_zh.md) · [SDK 应用操作](../sdk/app/u55_models/README.md) | 公开量化 TFLite 模型、Vela 兼容性核验、静态转换、SDK 应用及 FPGA 实测 |
+| [SoC 地址映射](memory_map.md) | CPU 可见的存储和外设地址 |
+| [通用 SoC/XIP 手册](architecture_zh.md) | 基础 SoC、启动和 FreeRTOS 软件架构，范围为 XIP 构建 |
+
+## 主要源码入口
+
+| 层次 | 源码 |
+| --- | --- |
+| FPGA 顶层及 SoC 集成 | [fpga_top.sv](../rtl/fpga/fpga_top.sv)、[soc_top.sv](../rtl/soc_top.sv)、[soc_pkg.sv](../rtl/soc_pkg.sv) |
+| RTL 加速器 | [rtl/npu](../rtl/npu)、[APB/DMA 顶层](../rtl/npu/apb_tiny_npu.sv)、[指令调度](../rtl/npu/op_dispatch.sv)、[执行器](../rtl/npu/tn_engine.sv) |
+| ABI 与驱动 | [tiny_npu_ops.h](../sdk/include/tiny_npu_ops.h)、[tiny_npu.h](../sdk/include/tiny_npu.h)、[驱动](../sdk/bsp/tiny_npu.c)、[空间分块](../sdk/bsp/tiny_npu_tile.c) |
+| FPGA 与固件构建 | [fpga-build.ps1](../sdk/fpga-build.ps1)、[P2 full_pipe Tcl](../fpga/build_p2_full_pipe.tcl)、[SDK Makefile](../sdk/Makefile) |
+| 验证与模型准备 | [run_npu.sh](../dv/run_npu.sh)、[tb_npu.cpp](../dv/tb_npu.cpp)、[evaluation/npu](../evaluation/npu)、[yolo-board.ps1](../sdk/yolo-board.ps1) |
+
+## 版本与评估数据
+
+基础 NPU、YOLO、P1 及 P2 仍可按独立构建配置生成。实际可用操作码、缓存容量和融合规则取决于位流对应的编译宏，因此使用文档前需要确认选择的配置。[FPGA 配置](npu_config_zh.md)列出了具体功能差异。
+
+各阶段的原始 CSV、UART 日志、模型对照和生成的实验报告保存在 [evaluation/npu/reports](../evaluation/npu/reports/README.md)。其中的周期、资源和准确性数据对应记录内的变体与测试条件。查阅当前实现和模型工具链请使用本页列出的 NPU 文档。
+
+修改 RTL、SDK ABI 或构建配置时，应同步核对设计说明、配置说明和使用指南相关章节，更新验证结果时使用相应测试的实际输出。

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="537" viewBox="0 0 1200 537" role="img" aria-label="从源代码到三种部署文件">
+<title>从源代码到三种部署文件</title>
+<defs><marker id="ab" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#3061aa"/></marker><marker id="at" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#168574"/></marker><marker id="ao" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#c5811c"/></marker><marker id="an" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#879eb3"/></marker><marker id="av" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#805cc2"/></marker><marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#bc5653"/></marker><marker id="ad" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 Z" fill="#15324d"/></marker></defs>
+<rect width="1200" height="537" rx="13" fill="#f9fbfd"/>
+<g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="22" y="20" width="370" height="496" rx="14" fill="#fff" stroke="#3061aa" stroke-width="1.4"/>
+<text x="40" y="51" text-anchor="start" font-size="19" font-weight="600" fill="#143e77">硬件与 Boot ROM</text>
+<path d="M207 143 v40" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<path d="M207 264 v40" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<path d="M207 385 v40" fill="none" stroke="#3061aa" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ab)"/>
+<rect x="415" y="20" width="370" height="496" rx="14" fill="#fff" stroke="#168574" stroke-width="1.4"/>
+<text x="433" y="51" text-anchor="start" font-size="19" font-weight="600" fill="#095e54">串口加载应用</text>
+<path d="M600 143 v40" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<path d="M600 264 v40" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<path d="M600 385 v40" fill="none" stroke="#168574" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#at)"/>
+<rect x="808" y="20" width="370" height="496" rx="14" fill="#fff" stroke="#c5811c" stroke-width="1.4"/>
+<text x="826" y="51" text-anchor="start" font-size="19" font-weight="600" fill="#884910">Flash 常驻应用</text>
+<path d="M993 143 v40" fill="none" stroke="#c5811c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ao)"/>
+<path d="M993 264 v40" fill="none" stroke="#c5811c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ao)"/>
+<path d="M993 385 v40" fill="none" stroke="#c5811c" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#ao)"/>
+<rect x="39" y="71" width="336" height="72" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="207" y="103" text-anchor="middle" font-size="21" font-weight="650" fill="#143e77">sdk/boot/ + SDK_BOOT</text>
+<text x="207" y="130" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">link.ld  ·  crt0.S  ·  main.c</text>
+<rect x="39" y="192" width="336" height="72" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="207" y="224" text-anchor="middle" font-size="21" font-weight="650" fill="#143e77">boot.hex + RTL + CST</text>
+<text x="207" y="251" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">fpga/build_xip.tcl</text>
+<rect x="39" y="313" width="336" height="72" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="207" y="345" text-anchor="middle" font-size="21" font-weight="650" fill="#143e77">tangnano20k_xip.fs</text>
+<text x="207" y="372" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">Gowin 综合、布局布线</text>
+<rect x="39" y="434" width="336" height="72" rx="10" fill="#eaf2ff" stroke="#3061aa" stroke-width="1.6"/>
+<text x="207" y="466" text-anchor="middle" font-size="21" font-weight="650" fill="#143e77">FPGA 配置 SRAM</text>
+<text x="207" y="493" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">JTAG  ·  操作 17</text>
+<rect x="432" y="71" width="336" height="72" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="600" y="103" text-anchor="middle" font-size="21" font-weight="650" fill="#095e54">app/ + BSP + FreeRTOS</text>
+<text x="600" y="130" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">链接到 0x20000000</text>
+<rect x="432" y="192" width="336" height="72" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="600" y="224" text-anchor="middle" font-size="21" font-weight="650" fill="#095e54">sram.elf → sram.bin</text>
+<text x="600" y="251" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">objcopy 提取可加载段</text>
+<rect x="432" y="313" width="336" height="72" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="600" y="345" text-anchor="middle" font-size="21" font-weight="650" fill="#095e54">sram.frame</text>
+<text x="600" y="372" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">boot_send.py 生成下载帧</text>
+<rect x="432" y="434" width="336" height="72" rx="10" fill="#def5ef" stroke="#168574" stroke-width="1.6"/>
+<text x="600" y="466" text-anchor="middle" font-size="21" font-weight="650" fill="#095e54">CPU 片上 SRAM</text>
+<text x="600" y="493" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">UART  ·  115200 8N1</text>
+<rect x="825" y="71" width="336" height="72" rx="10" fill="#fff2dc" stroke="#c5811c" stroke-width="1.6"/>
+<text x="993" y="103" text-anchor="middle" font-size="21" font-weight="650" fill="#884910">app/ + BSP + FreeRTOS</text>
+<text x="993" y="130" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">链接到 0x10000100</text>
+<rect x="825" y="192" width="336" height="72" rx="10" fill="#fff2dc" stroke="#c5811c" stroke-width="1.6"/>
+<text x="993" y="224" text-anchor="middle" font-size="21" font-weight="650" fill="#884910">xip.elf → xip.bin</text>
+<text x="993" y="251" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">可写数据的初值跟随代码</text>
+<rect x="825" y="313" width="336" height="72" rx="10" fill="#fff2dc" stroke="#c5811c" stroke-width="1.6"/>
+<text x="993" y="345" text-anchor="middle" font-size="21" font-weight="650" fill="#884910">xip.img</text>
+<text x="993" y="372" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">pack.py 添加 XIP1 头</text>
+<rect x="825" y="434" width="336" height="72" rx="10" fill="#fff2dc" stroke="#c5811c" stroke-width="1.6"/>
+<text x="993" y="466" text-anchor="middle" font-size="21" font-weight="650" fill="#884910">U2 偏移 0x400000</text>
+<text x="993" y="493" text-anchor="middle" font-size="18" font-weight="500" fill="#364f66">需要另行部署，未写入实板</text>
+</g></svg>

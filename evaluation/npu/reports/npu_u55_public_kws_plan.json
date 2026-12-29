@@ -1,0 +1,192 @@
+{
+  "model": "kws_ref_model",
+  "input_preprocessing": "host im2col 10x4 stride2 with TFLite zero-point padding",
+  "params": {
+    "file": "tst_000000_Stop_7.cmd.params",
+    "offset": 0,
+    "length": 30096,
+    "crc": 2900819553
+  },
+  "cases": [
+    {
+      "name": "tst_000000_Stop_7",
+      "model": "kws_ref_model",
+      "sample": "tst_000000_Stop_7",
+      "source": "public_mlperf_tiny_mfcc",
+      "label": 7,
+      "source_file": "tst_000000_Stop_7.bin",
+      "source_commit": "cf7c2f2634608a7c0ea7458ab7cb3379f2863424",
+      "source_blob": "78c0d2457fe9d26d3461efa2283b05273b43bd74",
+      "count": 12,
+      "cmd": {
+        "file": "tst_000000_Stop_7.cmd",
+        "offset": 7667712,
+        "length": 768,
+        "crc": 2620238795
+      },
+      "image": {
+        "file": "tst_000000_Stop_7.cmd.rgbx",
+        "offset": 3735552,
+        "length": 5000,
+        "crc": 96643159
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 12,
+          "stride": 1
+        }
+      ],
+      "reference_file": "tst_000000_Stop_7.litert",
+      "reference_dtype": "int8",
+      "valid_classes": 12,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128
+    },
+    {
+      "name": "tst_000001_Left_2",
+      "model": "kws_ref_model",
+      "sample": "tst_000001_Left_2",
+      "source": "public_mlperf_tiny_mfcc",
+      "label": 2,
+      "source_file": "tst_000001_Left_2.bin",
+      "source_commit": "cf7c2f2634608a7c0ea7458ab7cb3379f2863424",
+      "source_blob": "10f2c2a1c327755179a874d2432dfe16b5d863c4",
+      "count": 12,
+      "cmd": {
+        "file": "tst_000001_Left_2.cmd",
+        "offset": 7667712,
+        "length": 768,
+        "crc": 2620238795
+      },
+      "image": {
+        "file": "tst_000001_Left_2.cmd.rgbx",
+        "offset": 3735552,
+        "length": 5000,
+        "crc": 751716971
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 12,
+          "stride": 1
+        }
+      ],
+      "reference_file": "tst_000001_Left_2.litert",
+      "reference_dtype": "int8",
+      "valid_classes": 12,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128
+    },
+    {
+      "name": "tst_000002_Right_6",
+      "model": "kws_ref_model",
+      "sample": "tst_000002_Right_6",
+      "source": "public_mlperf_tiny_mfcc",
+      "label": 6,
+      "source_file": "tst_000002_Right_6.bin",
+      "source_commit": "cf7c2f2634608a7c0ea7458ab7cb3379f2863424",
+      "source_blob": "bf51d3860ac0f564f2fcd79ea9a5af09411355d2",
+      "count": 12,
+      "cmd": {
+        "file": "tst_000002_Right_6.cmd",
+        "offset": 7667712,
+        "length": 768,
+        "crc": 2620238795
+      },
+      "image": {
+        "file": "tst_000002_Right_6.cmd.rgbx",
+        "offset": 3735552,
+        "length": 5000,
+        "crc": 2049684736
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 12,
+          "stride": 1
+        }
+      ],
+      "reference_file": "tst_000002_Right_6.litert",
+      "reference_dtype": "int8",
+      "valid_classes": 12,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128
+    },
+    {
+      "name": "tst_000003_Up_8",
+      "model": "kws_ref_model",
+      "sample": "tst_000003_Up_8",
+      "source": "public_mlperf_tiny_mfcc",
+      "label": 8,
+      "source_file": "tst_000003_Up_8.bin",
+      "source_commit": "cf7c2f2634608a7c0ea7458ab7cb3379f2863424",
+      "source_blob": "e04575aeed4236be46a479345207c9c897ee5496",
+      "count": 12,
+      "cmd": {
+        "file": "tst_000003_Up_8.cmd",
+        "offset": 7667712,
+        "length": 768,
+        "crc": 2620238795
+      },
+      "image": {
+        "file": "tst_000003_Up_8.cmd.rgbx",
+        "offset": 3735552,
+        "length": 5000,
+        "crc": 1594358386
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 12,
+          "stride": 1
+        }
+      ],
+      "reference_file": "tst_000003_Up_8.litert",
+      "reference_dtype": "int8",
+      "valid_classes": 12,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128
+    },
+    {
+      "name": "tst_000004_On_5",
+      "model": "kws_ref_model",
+      "sample": "tst_000004_On_5",
+      "source": "public_mlperf_tiny_mfcc",
+      "label": 5,
+      "source_file": "tst_000004_On_5.bin",
+      "source_commit": "cf7c2f2634608a7c0ea7458ab7cb3379f2863424",
+      "source_blob": "17b3e208bf64edbd086de780e0c20d5368ab8c2b",
+      "count": 12,
+      "cmd": {
+        "file": "tst_000004_On_5.cmd",
+        "offset": 7667712,
+        "length": 768,
+        "crc": 2620238795
+      },
+      "image": {
+        "file": "tst_000004_On_5.cmd.rgbx",
+        "offset": 3735552,
+        "length": 5000,
+        "crc": 563062403
+      },
+      "heads": [
+        {
+          "address": 809041920,
+          "bytes": 12,
+          "stride": 1
+        }
+      ],
+      "reference_file": "tst_000004_On_5.litert",
+      "reference_dtype": "int8",
+      "valid_classes": 12,
+      "output_offset": 0,
+      "reference_scale": 0.00390625,
+      "reference_zero": -128
+    }
+  ]
+}

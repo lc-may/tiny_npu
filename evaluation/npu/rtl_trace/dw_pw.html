@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TinyNPU · DW 与 PW 实测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#153344;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1080px;margin:auto;padding:28px 20px}h1{margin:6px 0;font-size:clamp(24px,4vw,36px)}p{margin:6px 0;color:#446170}h2{font-size:18px;margin:0 0 10px}a,small{color:#08665b}small{font-weight:700;letter-spacing:.08em}
+section{padding:20px;background:white;border:1px solid #d7e0e4;border-radius:12px;margin:16px 0}select{font:inherit;color:inherit;background:white;border:1px solid #aac1c8;border-radius:6px;padding:7px;max-width:100%}
+.flex{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:20px 0}strong{display:block;font-size:clamp(17px,2.2vw,24px);color:#007367}label{display:block}
+.scroll{overflow:auto}table{border-collapse:collapse;white-space:nowrap;width:100%}td,th{border-bottom:1px solid #e2ebed;text-align:right;padding:8px}th{font-size:13px;color:#466171}td:first-child,th:first-child{text-align:left;padding-left:0}td:nth-child(4){color:#00685e;font-weight:600}
+.track{width:190px;background:#edf1f3;border-radius:2px;position:relative;height:15px}.now{background:#0e8074;height:100%;border-radius:2px}.old{position:absolute;top:-2px;height:19px;width:2px;background:#152e44}
+footer{display:flex;gap:16px;flex-wrap:wrap;margin:20px 0}#summary{padding:10px 14px;background:#ecf6f5;color:#064d46;border-left:3px solid #068173}
+@media(max-width:720px){.tiles{grid-template-columns:1fr;gap:8px}main{padding:16px 10px}section{padding:14px}.tiles div{display:flex;justify-content:space-between}}
+</style></head>
+<body><p style="margin:12px auto;max-width:1000px;padding:0 16px;color:#555">历史评估记录，数据对应页面所列测试条件。<a href="../../../docs/npu_verification_zh.md">当前验证指南</a></p><main>
+<small>TANG NANO 20K　/　32 MAC　/　54 MHz　/　2026-12-28</small>
+<h1>MobileNetV2 的 DW 与 PW 利用率</h1>
+<p>第 3 步 → 第 4 步　·　保持模型、频率和阵列规模不变，提前发出第一个写请求。</p>
+<section>
+<div class="flex"><h2>算子实测</h2><select id="model" aria-label="模型"><option value="ped">0.35 · YOLOv5 行人检测主干</option><option value="full">1.0 · 完整分类模型</option></select></div>
+<div class="tiles" id="cards"></div><div id="summary"></div><p id="note"></p>
+<p>利用率 = 总 MAC ÷ (32 × NPU 实测周期)。按各层工作量合计，包含访存、量化、融合后处理和写回。</p>
+</section>
+<section><div class="flex"><h2>逐层对比</h2>
+<select id="group" aria-label="算子分组"><option value="pair">17 对 DW → 投影 PW</option><option value="DW">DW</option><option value="PW">全部 PW</option><option value="expand">扩展 PW</option><option value="project">投影 PW</option></select>
+<label><input type="checkbox" id="sort"> 按新版耗时排序</label></div>
+<p id="stat"></p><p>深色竖线为原版，绿色条为优化版，满格为 100%。最右列只看 DOT 发射期间的有效路数占比，来自 RTL 仿真。</p>
+<div class="scroll"><table><thead><tr><th>层或块</th><th>原耗时 ms</th><th>新耗时 ms</th><th>新版利用率</th><th>原利用率</th><th>利用率对照</th><th>DOT 路数占比</th></tr></thead><tbody id="detail"></tbody></table></div>
+<p>每对包含 DW 及紧跟的投影 PW，排除扩展层。逐层分别提交，保留融合的 ReLU6 或残差运算。整表时间另行测量。</p></section>
+<footer><a href="npu_dw_pw_pairs.csv">逐块 CSV</a><a href="npu_dw_pw_layers.csv">逐层 CSV</a><a href="npu_dw_pw_summary.csv">分组 CSV</a><a href="npu_steps.html">前 3 步对照</a></footer>
+</main><script>
+const data=__DATA__,el=k=>document.getElementById(k),pct=x=>x.toFixed(2)+'%',ms=x=>x.toFixed(3);
+function draw(){
+ const model=el('model').value, group=el('group').value, m=data[model];
+ const g=m[group],rows=g.rows.slice();
+ el('cards').innerHTML=[['DW','DW'],['全部 PW','PW'],['17 对 DW → 投影 PW','pair']].map(([title,k])=>'<div>'+title+'<strong>'+pct(m[k].a)+' → '+pct(m[k].b)+'</strong></div>').join('');
+ el('summary').textContent=(model==='ped'?'含检测头的整网':'完整分类网络')+'　'+ms(m.time[0])+' → '+ms(m.time[1])+' ms，耗时下降 '+pct(100*(1-m.time[1]/m.time[0]));
+ el('note').textContent=model==='ped'?'真实训练参数，3 张照片各 2 轮。算子分组只统计主干，不含检测颈部和检测头。':'可复现合成 INT8 参数，逐层采样 1 次，连续整表 3 次。全部 PW 包含最终 1×1 卷积。';
+ el('stat').textContent='所选分组合计　'+ms(g.t0)+' → '+ms(g.t1)+' ms　｜　利用率 '+pct(g.a)+' → '+pct(g.b);
+ if(el('sort').checked)rows.sort((a,b)=>b[2]-a[2]);
+ el('detail').innerHTML=rows.map(([title,t0,t1,a,b,lane])=>{
+  const graph='<div class="track"><div class="now" style="width:'+b+'%"></div><span class="old" style="left:'+a+'%"></span></div>';
+  return '<tr>'+[title,ms(t0),ms(t1),pct(b),pct(a),graph,pct(lane)].map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+ }).join('');
+}
+for(const k of ['model','group','sort'])el(k).onchange=draw;
+draw();
+</script></body></html>

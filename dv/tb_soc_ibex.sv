@@ -11,8 +11,7 @@
 //              With +expect_apb_fault, the store goes to UART + 0x010, past the last
 //              UART register. The UART answers PSLVERR, the bridge must turn it into
 //              ERROR, and the core must trap.
-//              With +spi_demo, the demo firmware talks to a model of an external SPI
-//              slave, like the STM32F407 sketch: it answers each byte in upper case
+//              With +spi_demo, the SPI slave model returns each byte in upper case
 //              during the next transfer.
 //              Run it through dv/run_ibex_sim.sh, which builds the firmware first.
 // ==============================================================================
@@ -78,7 +77,7 @@ module tb_soc_ibex;
     always #18.5 clk = ~clk;
 
     soc_top #(
-        .BOOT_HEX_FILE ("sw/firmware_sim.hex"),
+        .BOOT_HEX_FILE ("sdk/out/firmware_sim.hex"),
         .USE_IBEX      (1)
     ) u_dut (
         .clk_27m  (clk),
@@ -115,7 +114,6 @@ module tb_soc_ibex;
     integer     rx_count = 0;
     integer     bad_stop_bits = 0;
     integer     trap_chars = 0;
-    integer     app_traps = 0;
 
     initial begin
         logic [7:0] value;
@@ -130,7 +128,6 @@ module tb_soc_ibex;
                 repeat (BIT_CYCLES) @(posedge clk);
                 if (uart_tx !== 1'b1) bad_stop_bits++;
                 if (value == 8'h21) trap_chars++; // '!' comes from the trap handler
-                if (value == 8'h3F) app_traps++;  // '?' comes from an application trap
                 if (rx_count < 256) rx_log[rx_count] = value;
                 rx_count++;
             end
@@ -171,6 +168,7 @@ module tb_soc_ibex;
     wire        cpu_hready = u_dut.cpu_hready;
     wire        cpu_hresp  = u_dut.cpu_hresp;
     integer     fetches = 0;
+    integer sram_fetches = 0;
     integer     first_fetches_seen = 0;
     logic [31:0] first_fetch = 32'hxxxx_xxxx;
     integer     error_responses = 0;
@@ -216,7 +214,7 @@ module tb_soc_ibex;
     endtask
 
     // ---- Bootloader (docs/boot_protocol.md) ----
-    // The application image, from sw/app_hello.bin, one little-endian word per line.
+    // SDK FreeRTOS SRAM image, one little-endian word per line.
     logic [31:0] app_words [0:8191];
     integer      app_len = 0;
 
@@ -264,7 +262,7 @@ module tb_soc_ibex;
         string       app;
         logic [31:0] crc;
         integer      fetches_before;
-        if (!$value$plusargs("app=%s", app)) app = "sw/app_hello.hex";
+        if (!$value$plusargs("app=%s", app)) app = "sdk/out/sram.hex";
         if (!$value$plusargs("app_len=%d", app_len)) app_len = 0;
         $readmemh(app, app_words);
         crc = app_crc32(app_len);
@@ -314,14 +312,14 @@ module tb_soc_ibex;
         send_image(crc);
         wait_rx(1);
         check("Correct CRC is acknowledged with K", rx_count >= 1 && rx_log[0] === "K");
-        expect_line("APP HELLO");
+        expect_line("FreeRTOS V11.3.3 sram");
         check($sformatf("Application runs from SRAM, %0d fetches", sram_fetches - fetches_before),
               sram_fetches - fetches_before > 50);
 
         // The application's own echo.
         test_echo(8'h3C);
         test_echo(8'hC3);
-        check("No trap in the bootloader or the application", trap_chars == 0 && app_traps == 0);
+        check("No ROM trap or bus error during boot", trap_chars == 0 && error_responses == 0);
         $display("RESULT: %0d checks, %0d failures", checks, failures);
         $finish;
     endtask
@@ -340,7 +338,6 @@ module tb_soc_ibex;
 
     // Instruction fetches the CPU's fetch port takes from SRAM. Read inside the CPU
     // wrapper, because on the shared AHB bus a fetch looks the same as a data read.
-    integer sram_fetches = 0;
 
     always @(posedge clk) begin
         if (rst_n === 1'b1 && u_dut.g_ibex.u_cpu.instr_req === 1'b1 &&

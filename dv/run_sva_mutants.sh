@@ -21,8 +21,9 @@ run_mutant() {
     local name=$1 expected=$2 file=$3 expr=$4
     local dir="$TMP/$name" log="$TMP/$name.log" status
 
-    mkdir -p "$dir"
-    cp -r "$ROOT/rtl" "$ROOT/dv" "$ROOT/sw" "$dir/"
+    mkdir -p "$dir/sdk"
+    cp -r "$ROOT/rtl" "$ROOT/dv" "$dir/"
+    cp -r "$ROOT/sdk/"{Makefile,boot,include,bsp,app} "$dir/sdk/"
     ln -s "$ROOT/third_party" "$dir/third_party"
 
     sed -i "$expr" "$dir/$file"

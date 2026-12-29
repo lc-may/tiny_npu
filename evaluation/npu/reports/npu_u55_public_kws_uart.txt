@@ -1,0 +1,56 @@
+COM27 SRAM p2_full_pipe BOOT=True
+fs_sha256=C44D18AC89E721F7A7C1451638A57A3E0D8A71D558BB60393192A5BCDD7807CC repeat=2
+firmware_sha256=c1e878d62f8b3f457c07d8d53d59e9e4d3e5b491c5e814bb3e6e32b0586a77d6
+YOLO1 baud=500000 device=GW2AR-18C
+W tst_000000_Stop_7.cmd.params addr=0x30000000 bytes=30096 crc=ACE6FE61 PASS
+W tst_000000_Stop_7.cmd.rgbx addr=0x30390000 bytes=5000 crc=05C2A857 PASS
+W tst_000000_Stop_7.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000000_Stop_7-npu rc=0 status=2 index=11 cycles=442810 fetch=1540 exec=441258 reads=26799 writes=18022 hz=54000000 cpu_ticks=221609
+head stride=1 bytes=12 crc=88EB2F60
+tst_000000_Stop_7-npu matched=12 bytes PASS
+W tst_000000_Stop_7.cmd.rgbx addr=0x30390000 bytes=5000 crc=05C2A857 PASS
+W tst_000000_Stop_7.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000000_Stop_7-npu-r2 rc=0 status=2 index=11 cycles=442800 fetch=1542 exec=441246 reads=26799 writes=18022 hz=54000000 cpu_ticks=221609
+head stride=1 bytes=12 crc=88EB2F60
+tst_000000_Stop_7-npu-r2 matched=12 bytes PASS
+W tst_000001_Left_2.cmd.rgbx addr=0x30390000 bytes=5000 crc=2CCE4A6B PASS
+W tst_000001_Left_2.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000001_Left_2-npu rc=0 status=2 index=11 cycles=442782 fetch=1540 exec=441230 reads=26799 writes=18022 hz=54000000 cpu_ticks=221609
+head stride=1 bytes=12 crc=49338EE9
+tst_000001_Left_2-npu matched=12 bytes PASS
+W tst_000001_Left_2.cmd.rgbx addr=0x30390000 bytes=5000 crc=2CCE4A6B PASS
+W tst_000001_Left_2.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000001_Left_2-npu-r2 rc=0 status=2 index=11 cycles=442805 fetch=1543 exec=441250 reads=26799 writes=18022 hz=54000000 cpu_ticks=221609
+head stride=1 bytes=12 crc=49338EE9
+tst_000001_Left_2-npu-r2 matched=12 bytes PASS
+W tst_000002_Right_6.cmd.rgbx addr=0x30390000 bytes=5000 crc=7A2BB500 PASS
+W tst_000002_Right_6.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000002_Right_6-npu rc=0 status=2 index=11 cycles=442749 fetch=1542 exec=441195 reads=26799 writes=18022 hz=54000000 cpu_ticks=221609
+head stride=1 bytes=12 crc=A64B4320
+tst_000002_Right_6-npu matched=12 bytes PASS
+W tst_000002_Right_6.cmd.rgbx addr=0x30390000 bytes=5000 crc=7A2BB500 PASS
+W tst_000002_Right_6.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000002_Right_6-npu-r2 rc=0 status=2 index=11 cycles=442780 fetch=1543 exec=441225 reads=26799 writes=18022 hz=54000000 cpu_ticks=221609
+head stride=1 bytes=12 crc=A64B4320
+tst_000002_Right_6-npu-r2 matched=12 bytes PASS
+W tst_000003_Up_8.cmd.rgbx addr=0x30390000 bytes=5000 crc=5F07FA72 PASS
+W tst_000003_Up_8.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000003_Up_8-npu rc=0 status=2 index=11 cycles=442807 fetch=1540 exec=441255 reads=26799 writes=18022 hz=54000000 cpu_ticks=221609
+head stride=1 bytes=12 crc=5020EE83
+tst_000003_Up_8-npu matched=12 bytes PASS
+W tst_000003_Up_8.cmd.rgbx addr=0x30390000 bytes=5000 crc=5F07FA72 PASS
+W tst_000003_Up_8.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000003_Up_8-npu-r2 rc=0 status=2 index=11 cycles=442832 fetch=1543 exec=441277 reads=26799 writes=18022 hz=54000000 cpu_ticks=221650
+head stride=1 bytes=12 crc=5020EE83
+tst_000003_Up_8-npu-r2 matched=12 bytes PASS
+W tst_000004_On_5.cmd.rgbx addr=0x30390000 bytes=5000 crc=218FA683 PASS
+W tst_000004_On_5.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000004_On_5-npu rc=0 status=2 index=11 cycles=442739 fetch=1542 exec=441185 reads=26799 writes=18022 hz=54000000 cpu_ticks=221609
+head stride=1 bytes=12 crc=D0B9A2DC
+tst_000004_On_5-npu matched=12 bytes PASS
+W tst_000004_On_5.cmd.rgbx addr=0x30390000 bytes=5000 crc=218FA683 PASS
+W tst_000004_On_5.cmd addr=0x30750000 bytes=768 crc=9C2DABCB PASS
+tst_000004_On_5-npu-r2 rc=0 status=2 index=11 cycles=442738 fetch=1542 exec=441184 reads=26799 writes=18022 hz=54000000 cpu_ticks=221609
+head stride=1 bytes=12 crc=D0B9A2DC
+tst_000004_On_5-npu-r2 matched=12 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

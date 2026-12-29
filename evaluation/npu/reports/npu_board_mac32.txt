@@ -1,0 +1,35 @@
+Tang Nano 20K | GW2AR-18C | 2026-12-28 | Gowin V1.9.11.03 Education
+32 MULT9X9, 32 PADD9, 16 independent accumulators (two products per cycle for PW and FC)
+NPU/SDRAM 54 MHz | CPU timer 27 MHz | COM27 115200 8N1
+NPU milliseconds = cycles / 54000
+CPU milliseconds = cpu_ticks / 27000 (tn_submit through tn_wait)
+FPGA SRAM program and verify | model and input resident in SDRAM at timing start
+SHA-256 fpga/npu32/impl/pnr/tangnano20k_npu32.fs
+275525E87372668E67F27E1D0B67F65070419AD8123BCA0CC59FD6A3EDFC67EE
+SHA-256 sdk/out/nputest.frame
+4280800CB8873DD8362FA7F157296FD2E3B27787C620DD907796859DE63938E9
+
+.\sdk\download.ps1 -LoadFpga -Npu32 -NpuTest -Port COM27
+TN v1 96x96 a0.35 synthetic INT8
+IDENTITY PASS 4x8
+QPARAM PASS 4x8
+PW cycles=415382 fetch=96 exec=415285 rd_words=5088 wr_words=27648 npu_hz=54000000 cpu_ticks=207905
+PW PASS bytes=110592 lo=57670 hi=17488 cpu_check_cycles=53174427
+NODES PASS count=54
+NODES PASS count=99
+FUSED54 cycles=3078120 fetch=5242 exec=3072824 rd_words=293518 wr_words=131777 npu_hz=54000000 cpu_ticks=1539257
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+EXPLICIT99 cycles=4590152 fetch=9595 exec=4580458 rd_words=417754 wr_words=256013 npu_hz=54000000 cpu_ticks=2295297
+LOGITS 43 -128 78 59 50 -89 -27 35 -95 -22
+TN v1 224x224 a1.00 synthetic INT8
+NODES PASS count=54
+FULL54 cycles=44002267 fetch=5254 exec=43996959 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=22001332
+LOGITS PASS count=1000
+FULL54 cycles=44002265 fetch=5254 exec=43996957 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=22001332
+LOGITS PASS count=1000
+FULL54 cycles=44002265 fetch=5254 exec=43996957 rd_words=4082648 wr_words=1670098 npu_hz=54000000 cpu_ticks=22001332
+LOGITS PASS count=1000
+NPU PASS
+FreeRTOS V11.3.3 sram+npu
+Ztick
+tick

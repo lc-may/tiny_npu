@@ -3,6 +3,19 @@
 # ==============================================================================
 
 # Gowin EDA Build Artifacts & Logs
+/fpga/xip/
+/fpga/sdram/
+/fpga/npu/
+/fpga/npu32/
+/fpga/yolo/
+/fpga/yolo32/
+/fpga/silu/
+/fpga/early/
+/fpga/route_reg/
+/fpga/post_overlap/
+/fpga/same_upper/
+/fpga/p1_*/
+/fpga/p2_*/
 impl/
 temp/
 *.fs
@@ -40,17 +53,14 @@ obj_dir/
 *.log
 dump.vcd
 
-# Software Build Artifacts (Bare-metal RISC-V Toolchain)
-sw/*.o
-sw/*.elf
-sw/*.bin
-sw/*.hex
-!sw/firmware.hex
-sw/*.dis
-sw/*.map
+# SDK firmware, simulation images and applications
+/sdk/out/
 *.d
 
 # OS & Editor Artifacts
+__pycache__/
+*.pyc
+*.pyo
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -66,6 +76,7 @@ desktop.ini
 *.md
 !README.md
 !/docs/**/*.md
+!/sdk/README.md
 !/third_party/**/*.md
 !LICENSE.md
 !CONTRIBUTING.md

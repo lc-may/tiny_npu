@@ -1,0 +1,98 @@
+COM27 SRAM p2_reuse BOOT=True
+fs_sha256=F7984203F8E15667869E9D438EE8381CF30B4877B344325A15A365DE70F2283D repeat=2
+YOLO1 baud=500000 device=GW2AR-18C
+W resnet50_node38.cmd.params addr=0x30000000 bytes=592896 crc=C0B5D84C PASS
+W resnet50_node38.cmd.rgbx addr=0x30390000 bytes=200704 crc=46E1D33E PASS
+W resnet50_node38.cmd addr=0x30750000 bytes=64 crc=0DF64D63 PASS
+resnet50_node38-npu rc=0 status=2 index=0 cycles=20158308 fetch=112 exec=20158195 reads=7033600 writes=12544 hz=54000000 cpu_ticks=10079368
+head stride=1 bytes=2048 crc=A0AD280B
+head stride=1 bytes=2048 crc=E30FD3F1
+head stride=1 bytes=2048 crc=B6104401
+head stride=1 bytes=2048 crc=40036BFE
+head stride=1 bytes=2048 crc=FFE42756
+head stride=1 bytes=2048 crc=4713B39F
+head stride=1 bytes=2048 crc=DDA06253
+head stride=1 bytes=2048 crc=3E43F58E
+head stride=1 bytes=2048 crc=96BDB7B6
+head stride=1 bytes=2048 crc=5E5DD989
+head stride=1 bytes=2048 crc=F3A4D99D
+head stride=1 bytes=2048 crc=62ACDD02
+head stride=1 bytes=2048 crc=CFA83334
+head stride=1 bytes=2048 crc=DF1CEEF1
+head stride=1 bytes=2048 crc=55A4548F
+head stride=1 bytes=2048 crc=658893EE
+head stride=1 bytes=2048 crc=B73F817E
+head stride=1 bytes=2048 crc=D18E9D6E
+head stride=1 bytes=2048 crc=2E50364C
+head stride=1 bytes=2048 crc=0229DDAD
+head stride=1 bytes=2048 crc=B129CD80
+head stride=1 bytes=2048 crc=B78EC38B
+head stride=1 bytes=2048 crc=68ACD35F
+head stride=1 bytes=2048 crc=1404FAD0
+head stride=1 bytes=1024 crc=CCC8DB9C
+resnet50_node38-npu matched=50176 bytes PASS
+W resnet50_node38.cmd.rgbx addr=0x30390000 bytes=200704 crc=46E1D33E PASS
+W resnet50_node38.cmd addr=0x30750000 bytes=64 crc=0DF64D63 PASS
+resnet50_node38-npu-r2 rc=0 status=2 index=0 cycles=20158293 fetch=112 exec=20158180 reads=7033600 writes=12544 hz=54000000 cpu_ticks=10079368
+head stride=1 bytes=2048 crc=A0AD280B
+head stride=1 bytes=2048 crc=E30FD3F1
+head stride=1 bytes=2048 crc=B6104401
+head stride=1 bytes=2048 crc=40036BFE
+head stride=1 bytes=2048 crc=FFE42756
+head stride=1 bytes=2048 crc=4713B39F
+head stride=1 bytes=2048 crc=DDA06253
+head stride=1 bytes=2048 crc=3E43F58E
+head stride=1 bytes=2048 crc=96BDB7B6
+head stride=1 bytes=2048 crc=5E5DD989
+head stride=1 bytes=2048 crc=F3A4D99D
+head stride=1 bytes=2048 crc=62ACDD02
+head stride=1 bytes=2048 crc=CFA83334
+head stride=1 bytes=2048 crc=DF1CEEF1
+head stride=1 bytes=2048 crc=55A4548F
+head stride=1 bytes=2048 crc=658893EE
+head stride=1 bytes=2048 crc=B73F817E
+head stride=1 bytes=2048 crc=D18E9D6E
+head stride=1 bytes=2048 crc=2E50364C
+head stride=1 bytes=2048 crc=0229DDAD
+head stride=1 bytes=2048 crc=B129CD80
+head stride=1 bytes=2048 crc=B78EC38B
+head stride=1 bytes=2048 crc=68ACD35F
+head stride=1 bytes=2048 crc=1404FAD0
+head stride=1 bytes=1024 crc=CCC8DB9C
+resnet50_node38-npu-r2 matched=50176 bytes PASS
+W resnet50_node67.cmd.params addr=0x30000000 bytes=2365440 crc=6CE29335 PASS
+W resnet50_node67.cmd.rgbx addr=0x30390000 bytes=25088 crc=D33224C9 PASS
+W resnet50_node67.cmd addr=0x30750000 bytes=64 crc=A0B73328 PASS
+resnet50_node67-npu rc=0 status=2 index=0 cycles=36130063 fetch=115 exec=36129947 reads=14173696 writes=6272 hz=54000000 cpu_ticks=18065248
+head stride=1 bytes=2048 crc=18EA83C0
+head stride=1 bytes=2048 crc=72E63D1E
+head stride=1 bytes=2048 crc=6491A5A1
+head stride=1 bytes=2048 crc=ED210695
+head stride=1 bytes=2048 crc=F8607911
+head stride=1 bytes=2048 crc=DC4246E2
+head stride=1 bytes=2048 crc=EA4B98AF
+head stride=1 bytes=2048 crc=0F306694
+head stride=1 bytes=2048 crc=1D80ECB5
+head stride=1 bytes=2048 crc=A370F0C0
+head stride=1 bytes=2048 crc=5E24E17C
+head stride=1 bytes=2048 crc=45E7820F
+head stride=1 bytes=512 crc=526D2714
+resnet50_node67-npu matched=25088 bytes PASS
+W resnet50_node67.cmd.rgbx addr=0x30390000 bytes=25088 crc=D33224C9 PASS
+W resnet50_node67.cmd addr=0x30750000 bytes=64 crc=A0B73328 PASS
+resnet50_node67-npu-r2 rc=0 status=2 index=0 cycles=36130051 fetch=112 exec=36129938 reads=14173696 writes=6272 hz=54000000 cpu_ticks=18065248
+head stride=1 bytes=2048 crc=18EA83C0
+head stride=1 bytes=2048 crc=72E63D1E
+head stride=1 bytes=2048 crc=6491A5A1
+head stride=1 bytes=2048 crc=ED210695
+head stride=1 bytes=2048 crc=F8607911
+head stride=1 bytes=2048 crc=DC4246E2
+head stride=1 bytes=2048 crc=EA4B98AF
+head stride=1 bytes=2048 crc=0F306694
+head stride=1 bytes=2048 crc=1D80ECB5
+head stride=1 bytes=2048 crc=A370F0C0
+head stride=1 bytes=2048 crc=5E24E17C
+head stride=1 bytes=2048 crc=45E7820F
+head stride=1 bytes=512 crc=526D2714
+resnet50_node67-npu-r2 matched=25088 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS
