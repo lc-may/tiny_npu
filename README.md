@@ -4,13 +4,33 @@
 
 A SystemVerilog system-on-chip for the **Sipeed Tang Nano 20K**. It combines a lowRISC Ibex RV32IMC CPU, a 32-bit AHB-Lite interconnect, APB4 peripherals, and an optional INT8 neural network accelerator. The repository includes the RTL, boot firmware, FreeRTOS SDK, model compiler, simulation testbenches, and FPGA build scripts.
 
-You can start with a bare-metal ROM self-test, load a FreeRTOS application over UART, or run inference on TinyNPU. For accelerator development, the same 64-byte command descriptors drive the C11 reference model, the RTL simulator, and the FPGA. This lets you check a new operator on a host before synthesizing hardware.
+[U55-32 comparison](#tinynpu-p4-vs-arm-ethos-u55-32) · [Quick start](#quick-start) · [Architecture](#architecture) · [Memory map](#memory-map) · [Firmware](#firmware-and-boot) · [TinyNPU](#tinynpu) · [FPGA](#fpga-implementation) · [Verification](#verification) · [Repository layout](#repository-layout) · [Documentation](#documentation)
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Memory map](#memory-map) · [Firmware](#firmware-and-boot) · [TinyNPU](#tinynpu) · [FPGA](#fpga-implementation) · [Verification](#verification) · [Repository layout](#repository-layout) · [Documentation](#documentation)
+## TinyNPU P4 vs. Arm Ethos-U55-32
 
-**Manuals** · [SoC architecture (PDF)](docs/architecture_zh.pdf) · [TinyNPU index](docs/npu_index_zh.md) · [C11 reference model](docs/npu_c_model_zh.md) · [All documents](docs/)
+Both designs peak at **32 INT8 multiply-accumulates (MACs) per cycle**. Across four vision models, TinyNPU P4 used **1.19× to 1.38×** the cycles estimated for the Ethos-U55-32 High End configuration.
+
+TinyNPU P4 was **measured on the FPGA at 54 MHz**. Arm Vela 5.3.0 **estimated U55-32 performance at 500 MHz**. The cycle ratio is P4 cycles divided by estimated U55-32 cycles. The two systems have different clocks and memory bandwidths, so their latency ratio is larger.
+
+| Vision model | P4 cycles | U55-32 est. cycles | Cycle ratio | P4 time | U55-32 est. time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Visual Wake Words | 945,730 | 683,885 | 1.38× | 17.514 ms | 1.368 ms |
+| **ResNet8** | **910,410** | **705,230** | **1.29×** | **16.859 ms** | **1.410 ms** |
+| MobileNetV2 | 30,914,139.5 | 22,962,140 | 1.35× | 572.484 ms | 45.924 ms |
+| EfficientNet-Lite0 | 33,984,691.5 | 28,644,550 | 1.19× | 629.346 ms | 57.289 ms |
+
+Both toolchains start from the same quantized TFLite models. Each P4 result averages two batch-1 runs of the same input on the Tang Nano 20K. Timing covers NPU execution through Softmax and excludes preprocessing and UART transfers.
+
+- **Dense 3×3 convolution.** P4 caches input rows and overlaps weight loads with computation. On ResNet8, this cut SDRAM reads by **51.4%** and inference time by **18.7%** compared with P3. P3 remains faster for standalone clipping, lookup tables and concatenation.
+- **Model coverage.** P4 runs all four vision graphs entirely on the NPU. For [keyword spotting](evaluation/npu/reports/npu_p4_dense_uart.txt), Ibex prepares the first convolution's input, and the full CPU/NPU pipeline averages **15.341 ms** across ten runs from quantized audio features. Vela maps all five graphs to the U55-32 without CPU fallback.
+
+[FPGA measurements](evaluation/npu/reports/npu_p4_dense_public_board.csv) · [20 operator comparisons](evaluation/npu/reports/npu_p4_dense_compare.csv) · [P4 design and benchmarks](docs/npu_p4_dense_zh.md) · [U55-32 estimates](evaluation/npu/reports/npu_u55_32_efficiency.csv) · [P3 comparison and methodology](docs/npu_vs_u55_32_zh.md)
 
 ## Quick start
+
+You can start with a bare-metal ROM self-test, load a FreeRTOS application over UART, or run inference on TinyNPU. For accelerator development, the same 64-byte command descriptors drive the C11 reference model, the RTL simulator, and the FPGA. This lets you check a new operator on a host before synthesizing hardware.
+
+**Manuals** · [SoC architecture (PDF)](docs/architecture_zh.pdf) · [TinyNPU index](docs/npu_index_zh.md) · [C11 reference model](docs/npu_c_model_zh.md) · [All documents](docs/)
 
 Run the examples from the repository root. Bash commands target Linux or WSL. Board automation uses Windows PowerShell. The repository includes the [Ibex sources](third_party/ibex/VENDORED.md) and [FreeRTOS kernel](third_party/FreeRTOS-Kernel/).
 
