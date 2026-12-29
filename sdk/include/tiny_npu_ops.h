@@ -30,7 +30,7 @@ enum tn_broadcast { TN_ELEMENTWISE, TN_CHANNEL, TN_SCALAR };
 #define TN_YOLO_SLOT_BYTES 0x10000u
 enum {
     TN_F_RELU6 = 1u << 8, TN_F_ADD = 1u << 9,
-    TN_F_SILU = 1u << 10,  /* TN_FUSE_SILU, Q4.4 PW/DW/DENSE3 only */
+    TN_F_SILU = 1u << 10,  /* TN_FUSE_SILU, Q4.4 PW/DW/DW5/DENSE3 only */
     TN_STEP_SHIFT = 16, TN_ABI_V1 = 1u << 24, TN_LIST_ALIGN = 64
 };
 typedef struct {

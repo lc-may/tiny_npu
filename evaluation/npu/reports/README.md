@@ -23,6 +23,7 @@
 | [P2 视觉模型实测](npu_p2_window_public_board.csv)、[串口日志](npu_p2_window_public_uart.txt) | 四个公开视觉网络的两次板测、RTL 周期、局部池化与双线性指令数，用[验证脚本](../../../dv/p2_compare.py)核对 |
 | [P3 视觉模型板测](npu_p3_stream_public_board.csv)、[串口日志](npu_p3_stream_public_uart.txt) | 四个视觉模型各跑两次。记录逐次周期、输出 CRC、DMA 字数及优化指令数，使用与单算子和 KWS 相同的位流和固件 |
 | [ResNet8 逐层周期](npu_u55_32_resnet8_layers.csv) | P3 流式 RTL 和 Vela High End 逐层对照，含普通 3×3 卷积的窗口准备周期和输入读请求。复现见[对比文档](../../../docs/npu_vs_u55_32_zh.md#7-复现对比) |
+| [TinyNPU 与 U55-32 指令对照](npu_isa_u55_32.csv) | [21 个操作码的对应关系](../../../docs/npu_isa_zh.md#7-arm-ethos-u55-指令对照)，含 27 组 Vela 5.3.0 编译样例的计算启动序列、命令条数和字数 |
 | [五模型效率](npu_u55_32_efficiency.csv)、[20 组单算子](npu_u55_32_probes.csv)、[P3 流式 RTL](npu_p3_stream_rtl.csv)、[单算子与 KWS 串口日志](npu_p3_stream_uart.txt) | [P3 与 U55-32 对比](../../../docs/npu_vs_u55_32_zh.md)采用四个视觉网络、KWS 和 20 组单算子的实板计数。用[回放脚本](../u55/replay_u55_32.py)准备测试包，由[统计脚本](../u55/compare_u55_32.py)核对板测并汇总 Vela 估算、绘图 |
 | `yolo_*` | 检测仿真与实物照片的历史评估 |
 

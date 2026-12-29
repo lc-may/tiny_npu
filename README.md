@@ -24,7 +24,7 @@ Both toolchains start from the same quantized TFLite models. Each P4 result aver
 - **Dense 3×3 convolution.** P4 caches input rows and overlaps weight loads with computation. On ResNet8, this cut SDRAM reads by **51.4%** and inference time by **18.7%** compared with P3. P3 remains faster for standalone clipping, lookup tables and concatenation.
 - **Model coverage.** P4 runs all four vision graphs entirely on the NPU. For [keyword spotting](evaluation/npu/reports/npu_p4_dense_uart.txt), Ibex prepares the first convolution's input, and the full CPU/NPU pipeline averages **15.341 ms** across ten runs from quantized audio features. Vela maps all five graphs to the U55-32 without CPU fallback.
 
-[FPGA measurements](evaluation/npu/reports/npu_p4_dense_public_board.csv) · [20 operator comparisons](evaluation/npu/reports/npu_p4_dense_compare.csv) · [P4 design and benchmarks](docs/npu_p4_dense_zh.md) · [U55-32 estimates](evaluation/npu/reports/npu_u55_32_efficiency.csv) · [P3 comparison and methodology](docs/npu_vs_u55_32_zh.md)
+[FPGA measurements](evaluation/npu/reports/npu_p4_dense_public_board.csv) · [20 operator comparisons](evaluation/npu/reports/npu_p4_dense_compare.csv) · [TinyNPU vs. Ethos-U55 ISA comparison](docs/npu_isa_zh.md#7-arm-ethos-u55-指令对照) · [P4 design and benchmarks](docs/npu_p4_dense_zh.md) · [U55-32 estimates](evaluation/npu/reports/npu_u55_32_efficiency.csv) · [P3 comparison and methodology](docs/npu_vs_u55_32_zh.md)
 
 ## Quick start
 
@@ -142,7 +142,7 @@ The [P0 build](docs/npu_p0_zh.md) uses 32 multiply-accumulate lanes. Tensors use
 | Tensor layout | `UP2`, `CONCAT`, `SLICE`, `IM2COL3` |
 | Bilinear resize | `BILINEAR2` for asymmetric 2× interpolation on `-P2 p2`, `-P2 p3` and `-P2 p4` |
 
-Selected convolutions support fused clipping or SiLU. Pointwise convolution also supports a fused residual add. The [descriptor ABI](docs/npu_config_zh.md) specifies which combinations each bitstream accepts.
+Selected convolutions support fused clipping or SiLU. Pointwise convolution also supports a fused residual add. The [TinyNPU v1 instruction set](docs/npu_isa_zh.md) maps all 21 opcodes to their C implementations and test vectors. See the [configuration and ABI guide](docs/npu_config_zh.md) for bitstream options and registers.
 
 ### Develop and verify an operator
 
@@ -305,6 +305,8 @@ Browse the [documentation directory](docs/) and [architecture diagrams](docs/fig
 | [TinyNPU documentation index](docs/npu_index_zh.md) | Chinese | Reading order and source entry points |
 | [Hardware design](docs/npu_design_zh.md) | Chinese | Clock domains, dispatch, DMA, MAC array, caches, and postprocessing |
 | [Configuration and ABI](docs/npu_config_zh.md) | Chinese | Build variants, registers, descriptors, tensor layout, and quantization |
+| [TinyNPU v1 instruction set](docs/npu_isa_zh.md) | Chinese | Opcode encodings, operands, integer arithmetic, and a worked C model example |
+| [TinyNPU vs. Arm Ethos-U55 ISA comparison](docs/npu_isa_zh.md#7-arm-ethos-u55-指令对照) | Chinese | All 21 TinyNPU opcodes mapped to U55 operations, with [Vela command counts](evaluation/npu/reports/npu_isa_u55_32.csv) |
 | [C11 reference model](docs/npu_c_model_zh.md) | Chinese | Single operators, command lists, traces, and hardware comparisons |
 | [Usage guide](docs/npu_usage_zh.md) | Chinese | SDK calls, tiling, model preparation, simulation, and board tests |
 | [Verification guide](docs/npu_verification_zh.md) | Chinese | Directed tests, full-pipeline regression, timing, and board evidence |

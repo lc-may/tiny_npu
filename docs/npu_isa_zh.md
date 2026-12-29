@@ -1,0 +1,343 @@
+# TinyNPU v1 指令集与 C 模型对照
+
+[文档总览](npu_index_zh.md) · [寄存器与配置](npu_config_zh.md) · [C11 模型使用指南](npu_c_model_zh.md) · [Arm Ethos-U55 指令对照](#7-arm-ethos-u55-指令对照)
+
+TinyNPU 的一条指令是一个 **64 字节的 `tn_op_desc`**，描述一次张量运算。纯 NPU 的 `.cmd` 文件由这些描述符顺序拼接而成，没有文件头或结束指令。执行从给定基址开始，完成 `count` 条或遇到第一处错误时停止。[TNHY 混合计划](npu_hybrid_zh.md)由软件解析，只有其中的 NPU 指令段交给 `tn_model_run`。
+
+编码取自 [SDK 的 `tiny_npu_ops.h`](../sdk/include/tiny_npu_ops.h)。[`tn_model_check`](../tools/tinynpu/tn_model.c#L56-L167) 校验描述符，[`tn_model_layout`](../tools/tinynpu/tn_model.c#L169-L192) 在校验通过后给出各操作数的字节数。下表链接到 [`execute`](../tools/tinynpu/tn_model.c#L384-L482) 的各条执行路径。第 6 节用 `PW + ADD` 演示如何从原始指令字复算输出。
+
+## 1. 操作码速查
+
+取 `opcode = cmd & 0xff`。表中 `Ci = cin`、`Co = cout`，`K` 为单个输出通道的内积长度。除特别标明的维度外，输出保持输入的高、宽和通道数。`S` 表示高和宽各自变为 `ceil(输入长度 / 步长)`。最后一列是 [`dv/tn_model_vectors.py`](../dv/tn_model_vectors.py) 中的用例名，生成的文件名为 `<用例名>.cmd`。
+
+| 编号 | SDK 操作码 | 运算与专用字段 | C 实现 | 示例向量 |
+| ---: | --- | --- | --- | --- |
+| 1 | `TN_CONV3` | RGB 3×3 卷积，`Ci=3`，`K=27`，空间尺寸 S，输出 Co 通道 | [`mac`](../tools/tinynpu/tn_model.c#L248-L318) | `conv_rgb` |
+| 2 | `TN_PW` | 1×1 卷积，`K=Ci`，输出 Co 通道，可融合残差加法 | [`mac`](../tools/tinynpu/tn_model.c#L293-L312) | `pw_add` |
+| 3 | `TN_DW` | 逐通道 3×3 卷积，`Ci=Co`，`K=9`，空间尺寸 S | [`mac`](../tools/tinynpu/tn_model.c#L293-L312) | `dw3` |
+| 4 | `TN_ADD` | 与同形 RHS 相加，`zx=zm`，D12–D15 分别缩放两路 | [`residual`](../tools/tinynpu/tn_model.c#L222-L226) | `add` |
+| 5 | `TN_RELU6` | 用 D11 的上下限直接裁剪 INT8 输入，范围由软件给定 | [`execute`](../tools/tinynpu/tn_model.c#L401-L404) | `relu` |
+| 6 | `TN_GAP` | 每通道先减 `zx` 再求全图均值，加 `zy`，输出 1×1×Ci | [`execute`](../tools/tinynpu/tn_model.c#L405-L415) | `gap` |
+| 7 | `TN_FC` | 全连接，1×1×Ci → 1×1×Co，`K=Ci`，尾通道填 `zy` | [`mac`](../tools/tinynpu/tn_model.c#L281-L314) | `fc_tail` |
+| 8 | `TN_UP2` | 最近邻放大，高宽各翻倍，每个像素复制到 2×2 区域 | [`execute`](../tools/tinynpu/tn_model.c#L420-L428) | `up2` |
+| 9 | `TN_CONCAT` | 每像素先写 X 再写 RHS，`Co>Ci`，RHS 有 `Co-Ci` 个通道，`zr=zx` | [`execute`](../tools/tinynpu/tn_model.c#L429-L435) | `concat` |
+| 10 | `TN_SLICE` | 每像素取通道区间 `[D12,D12+Co)`，D12 须为 4 的倍数，`D12+Co≤Ci` | [`execute`](../tools/tinynpu/tn_model.c#L436-L440) | `slice` |
+| 11 | `TN_MAX5` | 固定 5×5 最大池化，步长 1，四边各补 2，只比较有效像素 | [`pool`](../tools/tinynpu/tn_model.c#L354-L382) | `max5` |
+| 12 | `TN_IM2COL3` | 按 `[ky][kx][ic]` 展平 3×3 窗口，空间尺寸 S，`Co=9×Ci`，越界填 `zx` | [`execute`](../tools/tinynpu/tn_model.c#L444-L451) | `im2col` |
+| 13 | `TN_SILU` | 逐元素 SiLU，输入输出为有符号 Q4.4，`zx=zy=0` | [`silu`](../tools/tinynpu/tn_model.c#L214-L220) | `silu` |
+| 14 | `TN_DENSE3` | 普通 3×3 卷积，`K=9×Ci`，空间尺寸 S，输出 Co 通道 | [`mac`](../tools/tinynpu/tn_model.c#L248-L318) | `dense_small` |
+| 15 | `TN_MAXPOOL` | D12 指定窗口，按显式补边计算输出高宽，取有效像素最大值 | [`pool`](../tools/tinynpu/tn_model.c#L354-L382) | `maxpool` |
+| 16 | `TN_AVGPOOL` | 窗口和尺寸同 MAXPOOL，对有效像素的原始 INT8 值求均值 | [`pool`](../tools/tinynpu/tn_model.c#L354-L382) | `avgpool` |
+| 17 | `TN_DW5` | 逐通道 5×5 卷积，`Ci=Co`，`K=25`，空间尺寸 S | [`mac`](../tools/tinynpu/tn_model.c#L293-L312) | `dw5` |
+| 18 | `TN_LUT` | 按输入的无符号字节查 INT8 表，D12 选共享表或 16 张通道表 | [`execute`](../tools/tinynpu/tn_model.c#L456-L462) | `lut16` |
+| 19 | `TN_MUL` | 两路去零点后相乘，D12/D13 缩放，D14 选广播方式，D15 为 0 | [`execute`](../tools/tinynpu/tn_model.c#L463-L473) | `mul1` |
+| 20 | `TN_SOFTMAX` | 1×1×Ci 向量，查 Q20 指数表并归一化，`zy=-128`，D12–D15 全为 0 | [`softmax`](../tools/tinynpu/tn_model.c#L320-L333) | `softmax` |
+| 21 | `TN_BILINEAR2` | 双线性放大，高宽各翻倍，`win×(Ci/4)≤2047` 个字，D12–D15 全为 0 | [`bilinear2`](../tools/tinynpu/tn_model.c#L335-L352) | `p2_bilinear_3_5_12` |
+
+### C 模型配置与指令范围
+
+模型按 [`tn_model_profile`](../tools/tinynpu/tn_model.h#L13-L19) 查询 [`last_op[profile]`](../tools/tinynpu/tn_model.c#L56-L61)，得到当前配置允许的最大操作码。下表按枚举顺序列出累积能力。实际位流与编译选项见[配置手册](npu_config_zh.md)。
+
+| C 模型配置 | 可用编号 | 需要区分的功能 |
+| --- | --- | --- |
+| `TN_MODEL_BASELINE` | 1–7 | 基础 16/32 路 MAC |
+| `TN_MODEL_YOLO` | 1–14 | 增加扩展张量槽，支持独立 `TN_SILU` |
+| `TN_MODEL_SILU` | 1–14 | 开放融合标志 `TN_F_SILU` |
+| `TN_MODEL_POOL` | 1–16 | 增加可配置窗口的局部池化 |
+| `TN_MODEL_DW5` | 1–17 | 增加 5×5 逐通道卷积 |
+| `TN_MODEL_LUT` | 1–18 | 共享查找表 |
+| `TN_MODEL_MUL` | 1–19 | 增加乘法和第二常量区 |
+| `TN_MODEL_P1_FULL` | 1–19 | 支持 16 张通道表 |
+| `TN_MODEL_P2_DENSE`、`TN_MODEL_P2_REUSE` | 1–19 | DENSE3 的 Ci 上限从 140 提高到 1280，并允许融合裁剪 |
+| `TN_MODEL_FULL_PIPE`、`TN_MODEL_P0_TILE` | 1–20 | 增加 Softmax。`-P2 p0` 和 `-P2 p1` 均选 `TN_MODEL_P0_TILE` |
+| `TN_MODEL_P2_WINDOW`、`TN_MODEL_P3_STREAM`、`TN_MODEL_P4_DENSE` | 1–21 | 对应 `-P2 p2`、`-P2 p3`、`-P2 p4`，均支持原生双线性放大，DMA 读字数可随配置变化 |
+
+## 2. 解码 64 字节描述符
+
+每条指令有 16 个小端 32 位字，`Dn` 的字节偏移为 `4×n`。同一字内按低位到高位列出字段。[编译器](../tools/tinynpu/backend.py#L458-L466)和[测试向量](../dv/tn_model_vectors.py#L23-L34)均用 Python `struct` 格式 `<6I6H4B6bH4I` 打包。
+
+| 字 | `tn_op_desc` 字段 | 含义 |
+| --- | --- | --- |
+| D0 | `cmd` | 版本、步长、融合标志、操作码 |
+| D1、D2、D3 | `x`、`rhs`、`y` | 输入、第二输入、输出的 SDRAM 字节地址 |
+| D4、D5 | `weights`、`qparams` | 权重与量化记录地址，或同一张表的地址 |
+| D6、D7、D8 | `hin, win`、`cin, cout`、`hout, wout` | 每字两个无符号 16 位数，先低后高 |
+| D9 | `top, bottom, left, right` | 四个无符号 8 位补边长度 |
+| D10 | `zx, zm, zr, zy` | 四个 INT8 零点，分别对应 X、MAC 中间结果、RHS、Y |
+| D11 | `clip_min, clip_max, reserved` | 两个 INT8 裁剪端点，高 16 位保留，写 0 |
+| D12–D15 | `lhs_mul, lhs_shift, rhs_mul, rhs_shift` | 两组 32 位无符号乘数和移位量，部分指令另有定义，见速查表 |
+
+### D0 指令头
+
+```c
+uint32_t cmd = TN_ABI_V1 | (s << TN_STEP_SHIFT) | flags | opcode;
+```
+
+| 位 | 字段 | 合法值 |
+| --- | --- | --- |
+| `[31:24]` | ABI | 固定为 1，`TN_ABI_V1 = 0x01000000` |
+| `[23:18]`、`[15:11]` | 保留 | 必须为 0 |
+| `[17:16]` | 步长 `s` | 通常为 1。只有 CONV3、DW、IM2COL3、DENSE3、MAXPOOL、AVGPOOL、DW5 可设为 2 |
+| `[10]` | `TN_F_SILU` | 从 `TN_MODEL_SILU` 起，允许 PW、DW、DENSE3 和已启用的 DW5，要求 `zm=zy=0` |
+| `[9]` | `TN_F_ADD` | 仅 PW，D2 必须提供与输出同形的 RHS |
+| `[8]` | `TN_F_RELU6` | CONV3、PW、DW、DW5 可用。DENSE3 从 `TN_MODEL_P2_DENSE` 起可用 |
+| `[7:0]` | `opcode` | 从 1 到当前配置的上限 |
+
+三个融合标志最多设置一个。独立 `TN_RELU6`、`TN_ADD`、`TN_SILU` 均用自己的操作码，`flags=0`。独立或融合裁剪都要求 `clip_min≤clip_max`。构造时建议先将描述符清零。模型会检查 D0 保留位，忽略 D11 的 `reserved` 和各算子未使用的字段。
+
+### 实例解码 · ped035 第一条卷积
+
+在仓库根目录用小端 Linux 或 WSL 读取 [`ped.cmd`](../evaluation/npu/yolo/ped035/ped.cmd) 的前 64 字节。每行从左至右是四个字，左侧是文件偏移。
+
+```bash
+od -Ax -tx4 -N64 -w16 evaluation/npu/yolo/ped035/ped.cmd
+```
+
+```text
+000000 01020101 30390000 00000000 304d0000
+000010 30000000 300001b0 00e000e0 00100003
+000020 00700070 01010101 00000000 00006000
+000030 00000000 00000000 00000000 00000000
+000040
+```
+
+- D0 的 `0x01020101` 选中 ABI v1、步长 2、`TN_F_RELU6` 和 `TN_CONV3`。D11 的低两字节是 `00 60`，输出裁剪到 `[0,96]`。
+- D1、D3 指向 `TN_A` 和 `TN_B`。D6–D8 解出 `224×224×3 → 112×112×16`。D9 四边都是 1，本条使用对称补边。
+- D4 为 `0x30000000`，D5 为 `0x300001b0`。本例权重占 `27×16=432` 字节，恰好等于两地址之差。量化记录还需 `12×16=192` 字节。
+
+## 3. 形状、地址与操作数长度
+
+### 张量与指令表
+
+张量为单张 INT8 NHWC4。记 `C4(c) = 4×ceil(c/4)`，每像素按通道连续存储，低字节在前。`tn_model_layout` 给出的 `x`、`y` 分别为 `hin×win×C4(Ci)` 和 `hout×wout×C4(Co)` 字节。`hin, win` 均在 1–224，`Ci, Co` 均在 1–1280，且遵循以下规则。
+
+- 除 CONV3 和 Softmax 外，输入通道数必须是 4 的倍数。CONV3 只读 RGB，每像素的第 4 字节不参与点积。Softmax 可接收任意合法通道数。
+- 除 FC 和 Softmax 外，输出通道数必须是 4 的倍数。最后一组不足 4 个有效通道时，FC 的补位写 `zy`，Softmax 的补位写 `-128`。
+- D1–D5 中用到的地址必须是 4 字节对齐的 SoC 地址。在主机镜像中用 `sdram + (addr - TN_MODEL_BASE)` 定位，`TN_MODEL_BASE=0x30000000`，镜像大小为 8 MiB。
+
+| 用途 | 地址和跨度规则 |
+| --- | --- |
+| X、Y、RHS | 从 `TN_A=0x30390000`、`TN_B=0x304d0000`、`TN_C=0x30610000` 三个槽首地址中选择，每槽最多 `0x140000` 字节。从 YOLO 起还可用 `0x30760000 + i×0x10000`，`i=0..9`，每槽 64 KiB。Y 必须与所有输入分槽，X 和 RHS 可同址 |
+| D4、D5 | MAC 权重与量化记录均放在 `[0x30000000,0x30390000)`，两段可以分开。从 `TN_MODEL_MUL` 起也可一起放在 `[TN_PARAM2,TN_LIST)`，即 `[0x30630000,0x30750000)`。使用第二常量区时，软件须将整张指令表中 C 槽的张量限制在前 128 KiB。LUT 和 Softmax 只使用第一常量区 |
+| 指令表 | `list≥TN_LIST=0x30750000`，64 字节对齐，`count>0`。`list+64×count` 在 BASELINE 下最多为 `0x30800000`，其余配置最多为 `0x30760000`。从 `TN_LIST` 开始分别最多容纳 11264 和 1024 条 |
+
+D2 仅由 ADD、融合 ADD、CONCAT 和 MUL 使用。`sizes.rhs` 对两种加法等于 `sizes.y`，对 CONCAT 等于 `sizes.y - sizes.x`，对 MUL 随广播方式变化。`tn_model_layout` 只报告缓冲区字节数，重复读取会使 DMA 流量超过缓冲区大小。
+
+### D9 补边与输出尺寸
+
+[`pixel`](../tools/tinynpu/tn_model.c#L232-L238) 将输出位置 `(oy,ox)` 和核内坐标 `(ky,kx)` 映射到输入位置 `(oy×s+ky-top, ox×s+kx-left)`。高宽两轴分别检查。
+
+- **CONV3、DW、DENSE3、IM2COL3** 的窗口半径 `r=1`，**DW5** 的 `r=2`。每轴前后补边可为 `(r,r)`。步长 2 且该轴输入长度为偶数时，还可用 `(r-1,r)`。两种写法的输出长度相同，窗口起点相差一个像素。SDK 的 [`tn_same_upper3` 和 `tn_same_upper5`](../sdk/include/tiny_npu_ops.h#L49-L60) 会在符合条件的轴上选后者。MAC 跳过越界采样，等效于输入补 `zx`。
+- **MAX5** 固定四边补 2。**MAXPOOL、AVGPOOL** 用 `D12 = 256×Kh + Kw`，核高宽各为 1–5，高 16 位为 0。每边补 0–2 且小于该轴核长 `k`。每轴 `out = 1 + floor((in + before + after - k)/s)`，结果须在 1–224。三种池化都跳过越界样本。
+- **其他指令**要求 D9 为 0，步长为 1。UP2、BILINEAR2 的输出像素数是输入的四倍。模型检查完整输出长度，较早未启用 `TN_WINDOW_FAST` 的 RTL 对超过 65535 像素的 UP2 可能低估跨度，见[跨度保护说明](npu_c_model_zh.md)。
+
+## 4. 按 C 模型复算结果
+
+下面的 `sat8` 和 `sat32` 分别饱和到有符号 8 位和 32 位范围。`round` 表示取最近整数，正负半值都向远离零的方向取整。[`scale`](../tools/tinynpu/tn_model.c#L198-L207) 用于 MAC、ADD 和 MUL，`m` 在 `0..0x7fffffff`，`sft` 在 `0..31`。
+
+```text
+scale(v, m, sft) = sat32(round(signed32(v) × m / 2^sft))
+```
+
+`signed32` 取低 32 位并按补码解释。因此点积加偏置后先按 32 位回绕，再做 64 位乘法。**除六条 MAC 指令和 ADD、LUT、MUL、SOFTMAX 外，模型均要求 `zx=zy`**。尺度由软件维护，描述符只存零点和整数变换参数。
+
+### MAC、裁剪与 SiLU
+
+CONV3、PW、DW、FC、DENSE3、DW5 共用 [`mac`](../tools/tinynpu/tn_model.c#L248-L318)。D4 指向零点为 0 的 INT8 权重，长度 `K×C4(Co)` 字节。每四个输出通道组成一组 OC4，存放顺序是 `[组][ky][kx][输入通道][组内通道]`，最右维连续。DW 和 DW5 每路只使用对应输入通道，省去输入通道这一维。
+
+D5 指向 `C4(Co)` 条 [`tn_qparam`](../sdk/include/tiny_npu_ops.h#L61-L64)，每条按顺序存放 `int32_t bias`、`uint32_t mul`、`uint32_t shift`，共 12 字节。FC 的物理补位也要分配权重和有效量化记录。每个有效输出通道按以下顺序计算。
+
+```text
+acc = bias + Σ((x - zx) × weight)
+v   = scale(acc, mul, shift) + zm
+mid = sat8(v)
+```
+
+- 无融合时写 `mid`。这里使用 `zm`，模型允许它与 `zy` 不同。通常应设 `zm=zy`，让后续指令按正确零点读取。
+- `TN_F_RELU6` 把 `v` 限制到 `[clip_min, clip_max]`。独立 `TN_RELU6` 对输入字节直接应用这个区间。
+- `TN_F_SILU` 将 `mid` 交给 `silu`。独立 `TN_SILU` 直接使用输入。二者都将整数 `q` 解释为 `q/16`，输出码等价于 `round(q / (1 + exp(-q/16)))`。模型用整数分段实现，[测试](../dv/tb_tn_model.c#L71-L78)遍历全部 256 个输入。
+- `TN_F_ADD` 将已饱和的 `mid` 作为左操作数，再按下节计算残差。
+
+### ADD 与 MUL
+
+独立 ADD 取 `L=X`，要求 `zx=zm`。PW 融合 ADD 取 `L=mid`。两种情况均调用 [`residual`](../tools/tinynpu/tn_model.c#L222-L226)，两路分别舍入，再用 64 位整数相加。
+
+```text
+ADD   y = sat8(scale(L - zm, D12, D13) + scale(rhs - zr, D14, D15) + zy)
+MUL   y = sat8(scale((x - zx) × (rhs - zr), D12, D13) + zy)
+```
+
+MUL 的 D15 必须为 0。按扁平字节下标 `i` 读取 X 时，D14 决定 RHS 的取值方式。
+
+| D14 | 模式 | RHS 取值 | `sizes.rhs` 字节数 |
+| ---: | --- | --- | --- |
+| 0 | `TN_ELEMENTWISE` | `rhs[i]` | `sizes.x` |
+| 1 | `TN_CHANNEL` | `rhs[i % Ci]` | `Ci` |
+| 2 | `TN_SCALAR` | `rhs[0]` | 4 |
+
+### 均值与双线性插值
+
+[`mean(sum,n)`](../tools/tinynpu/tn_model.c#L209-L212) 对 `sum/n` 做最近整数舍入。GAP 计算 `mean(Σ(x-zx), n) + zy`，AVGPOOL 计算 `mean(Σx, n)`，后者的 `n` 只统计窗口内的有效像素。[主机测试](../dv/tb_tn_model.c#L63-L70)给出了能区分两者的输入。某通道有两个值 `[0,1]`，`zx=zy=1`，GAP 得到 `round(-0.5)+1=0`，AVGPOOL 得到 `round(0.5)=1`。
+
+BILINEAR2 使用非对称坐标。对每个输出轴坐标 `i`，取 `floor(i/2)` 和 `ceil(i/2)`，超过末端时夹到最后一个输入位置。两轴组合成四个采样点，重复点也计入。四个原始 INT8 值相加后调用一次 `mean(sum,4)`，中间不做水平或垂直舍入。
+
+### LUT 与 Softmax
+
+两者都要求 `D4=D5`。`tn_model_layout` 仅把表长计入 `sizes.weights`，`sizes.qparams=0`。
+
+- **LUT** 以 `(uint8_t)x` 作下标，例如 `-1` 查第 255 号表项。D12 为 0 时所有通道共享 256 字节。D12 为 16 时要求 `Ci=Co=16` 且配置至少为 `TN_MODEL_P1_FULL`，按 `[通道][256]` 排列，共 4096 字节。查得的 INT8 值直接写回。
+- **Softmax** 读取 256 个小端 `uint32_t` Q20 指数值，共 1024 字节。软件通常按 `round(exp(-delta × 输入尺度 × beta) × 2^20)` 建表。只在有效通道内取最大值 `M`，计算 `e[c] = min(table[M-x[c]], 2^20)`，令 `sum = Σe[c]`。若 `sum>0`，写 `min(255, round(256×e[c]/sum)) - 128`，输出尺度为 `1/256`。总和为 0 时所有通道写 `-128`，尾部补位始终写 `-128`。
+
+## 5. 执行顺序与错误定位
+
+[`tn_model_step`](../tools/tinynpu/tn_model.c#L495-L499) 直接接收主机描述符，索引为 0。[`tn_model_run`](../tools/tinynpu/tn_model.c#L501-L516) 从镜像中逐条复制描述符，每条成功后调用可选的 `trace` 回调。两者都经 `execute` 先校验再运算。下表按检查顺序排列。
+
+| 返回值 | `status` | 检查位置与常见原因 |
+| --- | --- | --- |
+| 1 `TN_MODEL_LIST` | `0x104` | 仅 `run` 检查指令表，基址、对齐、条数或末地址非法 |
+| 2 `TN_MODEL_HEADER` | `0x204` | ABI、D0 保留位、操作码、步长或融合条件非法，包括所选配置不支持该指令 |
+| 3 `TN_MODEL_ADDRESS` | `0x304` | 必需的基址未按 4 字节对齐或在 SDRAM 之外 |
+| 4 `TN_MODEL_EXEC` | `0x404` | 形状、槽首地址、跨度、补边、专用字段或量化记录非法 |
+| 0 `TN_MODEL_OK` | `0x002` | 成功，整表完成时 `index=count-1` |
+
+例如，`x=TN_A+1` 返回 3，`x=TN_A+4` 虽然对齐，却没有指向槽首，返回 4。若同时设置 D0 保留位，则优先返回 2。`tn_model_check` 和 `tn_model_layout` 不读内存，无法预检量化记录的内容。执行时 `mac` 按 OC4 检查每条记录，连 FC 补位的非法移位量也会触发错误 4。`index` 停在出错指令，已经写出的数据保留。
+
+以上是 C 模型的检查规则。[ONNX 编译后端](../tools/tinynpu/backend.py#L93-L201)还会检查张量尺度、输出像素数等条件。例如，未融合 ADD 的 MAC 在编译时要求 `zm=zy`，直接调用 C 模型时允许二者不同。
+
+[`TN_MODEL_INVALID=-1`、`TN_MODEL_TRACE_ERROR=-2`](../tools/tinynpu/tn_model.h#L31-L39) 分别表示主机参数错误和回调中止。`read_words`、`write_words` 以 32 位字统计执行阶段的 DMA，排除描述符取指。周期数需从 RTL 或实板读取。
+
+## 6. 可运行示例 · PW 融合残差
+
+下面复现 [`dv/tb_tn_model.c` 的算术测试](../dv/tb_tn_model.c#L28-L43)。把 16 个原始字直接装入指令表，令 `tn_model_run` 从 `TN_LIST` 取指。D0 为 `TN_ABI_V1 | (1u << TN_STEP_SHIFT) | TN_F_ADD | TN_PW`。X 和 RHS 各占一个字，四个零点均为 0。
+
+```c
+#include "tn_model.h"
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    static uint8_t ram[TN_MODEL_BYTES];
+    const tn_model model = {ram, sizeof ram, TN_MODEL_P4_DENSE};
+    const uint32_t words[16] = {
+        0x01010202, 0x30390000, 0x30610000, 0x304d0000,  // D0–D3
+        0x30000000, 0x30000080, 0x00010001, 0x00040004,  // D4–D7
+        0x00010001, 0, 0, 0,                            // D8–D11
+        1, 1, 1, 1                                      // D12–D15
+    };
+    const int8_t x[4] = {1, -1, 3, -3};
+    const tn_qparam q[4] = {{0,1,1}, {0,1,1}, {0,1,1}, {0,1,1}};
+    for (int i = 0; i < 4; ++i) ram[5*i] = 1;  // 4×4 单位矩阵
+    memcpy(ram + 128, q, sizeof q);
+    memcpy(ram + (TN_A - TN_MODEL_BASE), x, sizeof x);
+    memcpy(ram + (TN_C - TN_MODEL_BASE), x, sizeof x);
+    memcpy(ram + (TN_LIST - TN_MODEL_BASE), words, sizeof words);
+
+    tn_model_result r;
+    int rc = tn_model_run(&model, TN_LIST, 1, &r, NULL, NULL);
+    if (rc) return rc;
+    const int8_t *y = (const int8_t *)ram + (TN_B - TN_MODEL_BASE);
+    printf("%d %d %d %d\n", y[0], y[1], y[2], y[3]);
+    printf("status=%u index=%u read=%u write=%u\n",
+           r.status, r.index, r.read_words, r.write_words);
+    return 0;
+}
+```
+
+将代码保存为 `/tmp/tn_pw_add.c`，在仓库根目录的 Linux 或 WSL 终端运行。
+
+```bash
+cc -std=c11 -O2 -iquote sdk/include -iquote tools/tinynpu \
+   /tmp/tn_pw_add.c tools/tinynpu/tn_model.c -o /tmp/tn_pw_add
+/tmp/tn_pw_add
+# 2 -2 3 -3
+# status=2 index=0 read=18 write=1
+```
+
+1. PW 的权重为单位矩阵，四条量化记录都将点积除以 2，舍入后 `mid=[1,-1,2,-2]`。
+2. D12–D15 都为 1，左右分支各除以 2 并独立舍入，分别得到 `[1,-1,1,-1]` 和 `[1,-1,2,-2]`。相加得到 `[2,-2,3,-3]`。
+3. 读取 X、权重、量化记录、RHS 分别用 1、4、12、1 个字，共 18 个字。写回 Y 用 1 个字。
+
+要复跑速查表中的全部操作码，在仓库根目录执行以下命令。默认的 `full_pipe` 回归只覆盖前 20 个操作码。P4 的 `.cmd` 和逐条输出 `.reference.tensors` 位于 `work/p1/tn_model_p4/`。
+
+```bash
+TN_P2=p4 bash dv/run_tn_model.sh
+```
+
+## 7. Arm Ethos-U55 指令对照
+
+**两套指令集不能 1∶1 对应，也不能互相执行对方的二进制。** TinyNPU 把一次张量运算的参数放在一条 64 字节描述符中。U55 先用 `NPU_SET_*` 设置可复用的状态，再用 `NPU_OP_*` 启动计算、发起 DMA 或同步。一个算子可以分多次启动，同一种启动命令也能通过配置实现不同算子。例如 `TN_CONV3`、`TN_PW`、`TN_DENSE3` 和 `TN_FC` 都能用 U55 的卷积命令实现。
+
+### 7.1 U55 的计算命令
+
+下表给出 [Arm Ethos-U55 TRM 第 4.6 节](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18?token=#page=81)中的四类计算启动命令。编码是 U55 的 `cmd0` 命令号，模式由参数指定。`cmd0` 占一个 32 位字，`cmd1` 还带一个 32 位数据字。命令条数、字数和计算启动次数要分别统计。
+
+| U55 命令 | 命令号 | 下表简写和常用模式 |
+| --- | --- | --- |
+| `NPU_OP_CONV` | `0x002` | `CONV`，普通卷积、逐点卷积和全连接等 |
+| `NPU_OP_DEPTHWISE` | `0x003` | `DEPTHWISE`，逐通道卷积 |
+| `NPU_OP_POOL` | `0x005` | `POOL.MAX` 为 0，`POOL.AVG` 为 1，`POOL.REDUCE_SUM` 为 2 |
+| `NPU_OP_ELEMENTWISE` | `0x006` | `ELEMENTWISE.MUL` 为 0，`ELEMENTWISE.ADD` 为 1，还可选择减法、移位等 |
+
+例如 TinyNPU 的操作码 2 是 PW，U55 的 `0x002` 可以启动多种卷积。TinyNPU 的操作码 4 是 ADD，U55 的加法则用 `0x006` 配参数 1。即使操作码碰巧相等，字段布局、权重编码和量化记录也要按目标重新生成。
+
+### 7.2 逐条对照
+
+下表使用 [Vela 5.3.0](https://pypi.org/project/ethos-u-vela/5.3.0/) 编译 INT8 样例，目标为 `ethos-u55-32`、High End、Shared SRAM、Performance。表中 21 个样例有 17 个只需一次计算启动，另外 4 个分别是 PW、CONCAT、SiLU 和 Softmax。形状、量化参数和分块方式都会影响结果。样例名对应[命令流明细 CSV](../evaluation/npu/reports/npu_isa_u55_32.csv)，未在 U55 芯片上执行。
+
+**启动 / 总命令** 的前一项只数四类计算启动，后一项还包括状态设置、DMA、等待和停止。例如 `add` 的 `1 / 61` 表示 1 次计算启动，整个命令流有 61 条命令。
+
+| 编号 | TinyNPU | U55 计算路径 | 启动 / 总命令 | 样例与对应条件 |
+| ---: | --- | --- | ---: | --- |
+| 1 | `TN_CONV3` | `CONV` | 1 / 56 | `rgb3_s2`，RGB 输入，3×3，步长 2 |
+| 2 | `TN_PW` | `CONV` × 2 | 2 / 72 | `pw`，1×1，16→32 通道，Vela 将输出拆成两组各 16 通道 |
+| 3 | `TN_DW` | `DEPTHWISE` | 1 / 63 | `dw3`，3×3，通道倍率 1 |
+| 4 | `TN_ADD` | `ELEMENTWISE.ADD` | 1 / 61 | `add`，同形输入，分支缩放和舍入须另行核对 |
+| 5 | `TN_RELU6` | `POOL.AVG` 1×1 ＋ 裁剪 | 1 / 51 | `relu6`，单独执行时用 1×1 传递输入，输出上下限设为 0 和 96 |
+| 6 | `TN_GAP` | `POOL.AVG` 16×16 | 1 / 51 | `gap` 用全窗口平均池化。同形状的 `MEAN` 编译路径见下文 |
+| 7 | `TN_FC` | `CONV` | 1 / 56 | `fc`，256→10 的全连接复用卷积命令 |
+| 8 | `TN_UP2` | 最近邻放大 ＋ `POOL.AVG` 1×1 | 1 / 51 | `nearest2`，通过 `NPU_SET_IFM_UPSCALE` 配置输入放大 |
+| 9 | `TN_CONCAT` | `POOL.AVG` 1×1 × 2 | 2 / 55 | `concat`，两个输入分别写入输出的不同通道区间 |
+| 10 | `TN_SLICE` | 输入地址偏移 ＋ `POOL.AVG` 1×1 | 1 / 51 | `slice`，从 16 通道中取 `[4,12)`，将结果写入独立输出 |
+| 11 | `TN_MAX5` | `POOL.MAX` 5×5 | 1 / 51 | `max5`，步长 1，SAME 补边 |
+| 12 | `TN_IM2COL3` | 人工构造的 `CONV` | 1 / 56 | `im2col`，用选择权重显式展开窗口，U55 无专用 IM2COL 命令 |
+| 13 | `TN_SILU` | `POOL.AVG` 1×1 ＋ Sigmoid 查表 → `ELEMENTWISE.MUL` | 2 / 83 | `silu`，按 `x × sigmoid(x)` 构图，中间量化会改变部分输出 |
+| 14 | `TN_DENSE3` | `CONV` | 1 / 56 | `dense3_c64`，普通 3×3，64→64 通道 |
+| 15 | `TN_MAXPOOL` | `POOL.MAX` 3×3 | 1 / 51 | `max3_s2`，步长 2，VALID |
+| 16 | `TN_AVGPOOL` | `POOL.AVG` 2×2 | 1 / 51 | `avg2_s2`，步长 2，VALID。带补边时还需核对有效样本数和舍入 |
+| 17 | `TN_DW5` | `DEPTHWISE` | 1 / 63 | `dw5`，与 DW 共用同类命令，窗口改为 5×5 |
+| 18 | `TN_LUT` | DMA 装表，`POOL.AVG` 1×1 ＋ LUT 激活 | 1 / 58 | `hard_swish`，验证共享表。`D12=16` 的逐通道表不能直接套用 |
+| 19 | `TN_MUL` | `ELEMENTWISE.MUL` | 1 / 59 | `mul_channel`，第二输入为 1×1×16，按通道广播 |
+| 20 | `TN_SOFTMAX` | `POOL.MAX` → 减法与查表 → 移位 → `POOL.REDUCE_SUM` → 定点归一化 | 27 / 339 | `softmax`，10 类，2 次池化类启动和 25 次逐元素启动 |
+| 21 | `TN_BILINEAR2` | 最近邻放大 ＋ `POOL.AVG` 2×2 | 1 / 51 | `bilinear2`，非对称坐标，右、下各补 1。放大和池化在同一次启动中完成 |
+
+### 7.3 融合、改写与数值差异
+
+- **融合标志会改变命令序列。** `TN_F_RELU6` 可用 U55 的[激活上下限](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18?token=#page=85)表示。`TN_F_ADD` 在 TinyNPU 上直接融合到 PW，`pw_add` 样例在 U55 上生成两次 `CONV` 和一次 `ELEMENTWISE.ADD`。`TN_F_SILU` 要保留中间 Q4.4 饱和语义，应核对查表内容或拆分后的量化结果。
+- **相同数学运算有多种写法。** 对同一个 16×16×16 输入，`gap` 用 `AVERAGE_POOL_2D` 生成一次 `POOL.AVG`，`gap_mean` 沿 H、W 运行 `MEAN` 则生成 `DEPTHWISE` 和 `ELEMENTWISE.MUL`。反过来，步长 2 的 1×1 卷积在 TinyNPU 要用 `DW + PW`，U55 的 `pw_s2` 直接给卷积配置步长，再按输出通道分两次启动。
+- **显式展开窗口有额外成本。** `im2col` 用 5×6×4 输入，3×3 SAME 卷积生成 36 通道。每个输出通道只选一个 `[ky,kx,ic]`，权重实值为 1，其他权重和偏置为 0。输入输出零点均为 −5。此例的 LiteRT 参考输出与 `tn_model_step` 的 1080 字节一致。若展开结果仅供下一层卷积使用，可先判断能否直接使用原卷积，省去展开张量。
+- **SiLU 有可复算的反例。** `silu` 的输入输出均为 Q4.4，`LOGISTIC` 中间张量的尺度为 `1/256`、零点为 −128，再与输入做 `MUL`。用 LiteRT 2.1.2 的 `BUILTIN_REF` 遍历全部 256 个 INT8 码，`−82、−46、46、82` 四个输入与 [C 模型 `silu`](../tools/tinynpu/tn_model.c#L214-L220) 相差 1。例如输入码 46，TinyNPU 输出 44，分两步量化得到 43。该差异来自两个软件参考路径，不能据此推断 U55 芯片输出。
+
+### 7.4 如何核对命令数
+
+[明细 CSV](../evaluation/npu/reports/npu_isa_u55_32.csv) 的 `probes.py` 行来自[原有 20 组构图用例](../evaluation/npu/u55/probes.py)，输入和编译产物的 SHA-256 均与[归档](../evaluation/npu/reports/npu_u55_32_probes.csv)一致。`supplement` 行是补充构图，覆盖 `slice`、`max5`、`im2col`、`silu`、`gap_mean`、`avg_pad` 和 `pw_add`。其中 `avg_pad` 使用 3×3、步长 1、SAME 均值池化。`tiny_mapping` 表示对应的 TinyNPU 运算，`compute_sequence` 按实际顺序列出 U55 计算启动。
+
+在安装了仓库 [U55 评估依赖](../evaluation/npu/u55/requirements.txt)的环境中，从仓库根目录复现 `softmax` 样例。可将样例名换成任一 `probes.py` 行的 `probe` 值。
+
+```bash
+out=$(mktemp -d)
+PYTHONPATH=evaluation/npu/u55 python -B - "$out" softmax <<'PY'
+from pathlib import Path
+from probes import build, cases
+import sys
+case = next(c for c in cases() if c[0] == sys.argv[2])
+Path(sys.argv[1], "probe.tflite").write_bytes(build(case))
+PY
+vela --config Arm/vela.ini --system-config Ethos_U55_High_End_Embedded \
+     --memory-mode Shared_Sram --accelerator-config ethos-u55-32 \
+     --optimise Performance --verbose-register-command-stream \
+     --output-dir "$out" "$out/probe.tflite" > "$out/commands.txt"
+grep -E ' - NPU_OP_(CONV|DEPTHWISE|POOL|ELEMENTWISE)[[:space:]]' "$out/commands.txt" | wc -l
+# 27
+```
+
+统计时对照了 Vela 日志与编译产物中的 COP1 命令流。`command_count` 逐条计数，`stream_words` 按 32 位字计数。两者都只统计寄存器命令流，排除 COP1 外层头部。性能对比另见 [TinyNPU 与 U55-32 的同模型评估](npu_vs_u55_32_zh.md)。

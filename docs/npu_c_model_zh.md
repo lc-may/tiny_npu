@@ -1,6 +1,6 @@
 # TinyNPU C11 参考模型
 
-[文档总览](npu_index_zh.md) · [描述符和定点约定](npu_config_zh.md) · [验证指南](npu_verification_zh.md)
+[文档总览](npu_index_zh.md) · [TinyNPU v1 指令集](npu_isa_zh.md) · [描述符和定点约定](npu_config_zh.md) · [验证指南](npu_verification_zh.md)
 
 [tn_model.c](../tools/tinynpu/tn_model.c) 和 [tn_model.h](../tools/tinynpu/tn_model.h) 提供 TinyNPU v1 指令级功能模型。它直接使用 SDK 的 [tn_op_desc 和 tn_qparam](../sdk/include/tiny_npu_ops.h)。主机只需小端 C11 编译器和标准库。核心计算不使用浮点、文件、全局可变状态或动态内存，多个实例各自持有 SDRAM 镜像。
 
@@ -69,7 +69,7 @@ cc -std=c11 -O2 -iquote sdk/include -iquote tools/tinynpu \
 | 卷积与分类 | CONV3、PW、DW、DW5、DENSE3、FC。NHWC4 数据、OC4 权重、SAME_UPPER、每通道量化及融合裁剪、PW 残差和 SiLU |
 | 逐点 | ADD、RELU6、SILU、LUT、MUL。共享或 16 通道查表，逐元素、逐通道和标量广播 |
 | 池化与归约 | GAP、MAX5、MAXPOOL、AVGPOOL、SOFTMAX。局部池化排除补边，Softmax 只处理有效通道，Q20 表项限幅 |
-| 数据重排 | UP2、CONCAT、SLICE、IM2COL3。重排保留原始字节，窗口越界用输入零点补齐 |
+| 数据重排与放大 | UP2、CONCAT、SLICE、IM2COL3 保留原始字节，IM2COL3 窗口越界用输入零点补齐。BILINEAR2 对四个采样值求和后一次舍入 |
 
 加偏置后的结果按 32 位回绕，乘法使用 64 位中间值，半值远离零舍入并饱和到 INT32。残差两支分别舍入后用宽位相加。GAP 在去零点后求均值，AVGPOOL 直接对原始 INT8 求均值。FC 尾通道写 `zy`，Softmax 尾通道写 -128。所有物理量化记录都会检查，权重和量化记录可以分开放置。
 
