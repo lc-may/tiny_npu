@@ -56,9 +56,9 @@ static bool valid_scale(uint32_t mul, uint32_t shift) {
 int tn_model_check(tn_model_profile profile, const tn_op_desc *d) {
     static const uint8_t last_op[] = {
         TN_FC, TN_DENSE3, TN_DENSE3, TN_AVGPOOL, TN_DW5, TN_LUT, TN_MUL,
-        TN_MUL, TN_MUL, TN_MUL, TN_SOFTMAX
+        TN_MUL, TN_MUL, TN_MUL, TN_SOFTMAX, TN_SOFTMAX
     };
-    if (!d || (unsigned)profile > TN_MODEL_FULL_PIPE) return TN_MODEL_INVALID;
+    if (!d || (unsigned)profile > TN_MODEL_P0_TILE) return TN_MODEL_INVALID;
     unsigned op = d->cmd & 255, s = stride(d);
     bool clip = d->cmd & TN_F_RELU6, add = d->cmd & TN_F_ADD, silu = d->cmd & TN_F_SILU;
     bool pool = op == TN_MAXPOOL || op == TN_AVGPOOL;
@@ -249,15 +249,18 @@ static int mac(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
     int8_t *y = at(m, d->y);
     unsigned op = d->cmd & 255, k = dot_length(d), side = kernel_size(op);
     bool dw = op == TN_DW || op == TN_DW5;
-    bool wide = op == TN_DENSE3 && d->cin > 140;
+    bool expanded = m->profile == TN_MODEL_P0_TILE;
+    bool share = expanded && d->cin <= 452 && d->cout >= 8;
+    bool wide = op == TN_DENSE3 && d->cin > 140 && !share;
     bool spatial = dw || op == TN_CONV3;
     unsigned depth = dw ? 1 : d->cin, xi = align4(d->cin), yo = align4(d->cout);
     unsigned pixels = (unsigned)d->hout * d->wout;
 
     /* Match the order of OC4 parameter checks and partial writes on error.
-     * PW, FC and small DENSE3 load four pixels per tile-cache entry. The
-     * other paths process the full map for one OC4 before the next group. */
-    unsigned tile = spatial || wide ? pixels : 4 * (1024 / (k / 4));
+     * PW, FC and tiled DENSE3 stripe pixels over four cache banks.
+     * Other paths process the full map for one OC4 before the next group. */
+    unsigned bank_words = expanded && k > 4 ? 2048 : 1024;
+    unsigned tile = spatial || wide ? pixels : 4 * (bank_words / (k / 4));
     unsigned wide_reads = wide ? patch_reads(d, 0, pixels) : 0;
     bool reuse = m->profile >= TN_MODEL_P2_REUSE && d->cin <= 452;
     for (unsigned first = 0; first < pixels; first += tile) {
@@ -438,7 +441,7 @@ static int execute(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
 static bool ready(const tn_model *m, tn_model_result *r) {
     if (!r) return false;
     memset(r, 0, sizeof *r);
-    return m && m->sdram && m->bytes >= TN_MODEL_BYTES && (unsigned)m->profile <= TN_MODEL_FULL_PIPE;
+    return m && m->sdram && m->bytes >= TN_MODEL_BYTES && (unsigned)m->profile <= TN_MODEL_P0_TILE;
 }
 
 static int finish(tn_model_result *r, int err) {

@@ -8,7 +8,12 @@ module tn_operand_cache (
     input wire [7:0] cx, col,
     input wire [2:0] line_bank, tx, ty,
     input wire [1:0] row,
-    input wire [10:0] offset, inner, k,
+    input wire [10:0] offset, inner,
+`ifdef TN_P0_TILE
+    input wire [11:0] k,
+`else
+    input wire [10:0] k,
+`endif
 `ifdef TN_P2_REUSE
     // 权重驻留时，激活仍按段内 k 读取；weight_k 是 OC4 组内绝对 K。
     input wire [11:0] weight_k,
@@ -26,7 +31,11 @@ module tn_operand_cache (
     localparam AW=10;
 `endif
     wire [10:0] xwrite=spatial ? {line_bank,col} : offset+inner;
+`ifdef TN_P0_TILE
+    wire [10:0] xread=offset+{1'b0,k[11:2]};
+`else
     wire [10:0] xread=offset+{2'd0,k[10:2]};
+`endif
     genvar bank;
     generate for (bank=0;bank<4;bank=bank+1) begin: cache
         reg [31:0] xbuf[0:(1<<AW)-1];

@@ -9,6 +9,10 @@ if [[ ${TN_YOLO:-0} != 1 || ${TN_PACKED:-0} != 1 ]]; then
 fi
 mkdir -p work
 bridge_opts=()
+if [[ ${TN_P2:-} == p0 ]]; then
+    TN_P2=full_pipe
+    TN_P0=${TN_P0:-tile,fast,write,chain}
+fi
 if [[ ${TN_P2:-} == full_timed || ${TN_P2:-} == full_pipe ]]; then
     bridge_opts+=(-DTN_P2_CPU_RDATA)
 fi
@@ -75,6 +79,21 @@ if [[ ${TN_YOLO:-0} == 1 ]]; then
         extra+=(-DTN_FUSE_SILU)
         cflags+=" -DTN_FUSE_SILU"
     fi
+fi
+if [[ -n ${TN_P0:-} ]]; then
+    [[ ${TN_P2:-} == full_pipe && ${TN_P1:-} == full && ${TN_MAC32:-0} == 1 && ${TN_YOLO:-0} == 1 ]] ||
+        { echo "P0 needs P2 full_pipe, P1 full, YOLO and MAC32"; exit 2; }
+    IFS=, read -ra features <<<"$TN_P0"
+    for feature in "${features[@]}"; do
+        case "$feature" in
+            tile) extra+=(-DTN_P0_TILE); cflags+=" -DTN_P0_TILE" ;;
+            fast) extra+=(-DTN_P0_FAST) ;;
+            write) extra+=(-DTN_P0_WRITE) ;;
+            chain) [[ ,$TN_P0, == *,write,* ]] || { echo "chain requires write"; exit 2; }
+                   extra+=(-DTN_P0_CHAIN) ;;
+            *) echo "Unknown P0 feature $feature"; exit 2 ;;
+        esac
+    done
 fi
 if [[ ${TN_HYBRID:-0} == 1 ]]; then
     [[ ${TN_YOLO:-0} == 1 && ${TN_P2:-} == full_pipe ]] || { echo "Hybrid requires P2 full_pipe and YOLO"; exit 2; }

@@ -12,7 +12,9 @@ from sdk.app.u55_models.tools.common import P1_ROOT, REPO_ROOT, packet, write_ve
 
 BASE, A, B, C = 0x30000000, 0x30390000, 0x304D0000, 0x30610000
 PARAM2, LIST, SCRATCH = 0x30630000, 0x30750000, 0x30760000
-FOLDER = P1_ROOT / "tn_model"
+P0 = bool(os.environ.get("TN_P0")) or os.environ.get("TN_P2") == "p0"
+P0_CASES = P0 or os.environ.get("TN_P0_CASES") == "1"
+FOLDER = P1_ROOT / ("tn_model_p0" if P0 else "tn_model_p0_base" if P0_CASES else "tn_model")
 PED = REPO_ROOT / "evaluation/npu/yolo/ped035"
 DESC = struct.Struct("<6I6H4B6bH4I")
 CLIP, ADD, SILU = 256, 512, 1024
@@ -90,6 +92,18 @@ def vectors():
     for name, ci, params in (("softmax", 5, table), ("softmax_zero", 3, bytes(1024)),
                              ("softmax_cap", 1280, b"\xff" * 1024)):
         yield simple(name, 20, h=1, w=1, ci=ci, zeros=(1, 0, 0, -128), params=params)
+
+    if P0_CASES:
+        # Use the same extended suite on both builds. Cover both sides of K=2048,
+        # the largest resident patch, single OC4 fallback and partial tiles.
+        yield mac("p0_k2016", 14, 3, 7, 224, 8, flags=SILU)
+        yield mac("p0_k2052", 14, 3, 7, 228, 12, flags=CLIP)
+        yield mac("p0_k4068", 14, 6, 8, 452, 8, 2)
+        yield mac("p0_one_group", 14, 4, 7, 256, 4)
+        yield mac("p0_dense256", 14, 16, 16, 256, 256)
+        yield mac("p0_pw", 2, 3, 11, 1024, 12, flags=ADD)
+        yield mac("p0_pw_c4", 2, 65, 65, 4, 8)
+        yield simple("p0_gap", 6, h=3, w=7, ci=320, out=(1, 1))
 
     # A small graph with four live outputs, so all intermediate bytes can
     # also be read back from the board after a single list submission.
@@ -172,7 +186,7 @@ def compare(board):
                                         case["read_words"], case["write_words"]):
             raise ValueError(f"{name}: RTL counts differ from standalone C")
         if board:
-            folder = FOLDER / "board-p2_full_pipe"
+            folder = FOLDER / ("board-p2_p0" if P0 else "board-p2_full_pipe")
             raw = (folder / (name + "-npu.raw")).read_bytes()
             stats = json.loads((folder / (name + "-npu.json")).read_text())
             if raw != (FOLDER / (name + ".gold")).read_bytes() or (

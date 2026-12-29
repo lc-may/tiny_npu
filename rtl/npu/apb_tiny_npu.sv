@@ -25,10 +25,25 @@ module apb_tiny_npu (
     wire request_valid=go ? req : fetch;
     wire [20:0] request_word=go ? data_addr : pc;
     wire request_write=go && write_en;
+`ifdef TN_P0_FAST
+    wire [10:0] request_count=go ? data_count : 11'd16;
+`else
     wire [10:0] request_count=go ? data_count : 11'd1;
+`endif
     wire [9:0] request_stride=go ? data_stride : 10'd1;
     wire [31:0] data_wdata;
     wire request_ready;
+`ifdef TN_P0_WRITE
+    // Up to three posted stores (output register, spill slot, controller).
+    // Count from enqueue through physical completion, including a same-page
+    // handoff where dma_done and dma_ready can be true on the same cycle.
+    reg [1:0] stores;
+    wire drained=stores==0;
+    wire read_done=dma_done && drained;
+    reg posted_ack;
+`else
+    wire read_done=dma_done;
+`endif
 `ifdef TN_P2_DMA_ACK
     // 物理控制器每拍可返回一字。将应答与读数据同步打一拍，在
     // SDRAM 数据寄存器和执行器写入/量化路径之间建立时序边界。
@@ -37,12 +52,12 @@ module apb_tiny_npu (
     reg [31:0] response_data_q;
     always @(posedge clk or negedge rst_n)
         if (!rst_n) response_valid_q<=0;
-        else response_valid_q<=dma_done;
+        else response_valid_q<=read_done;
     always @(posedge clk) response_data_q<=dma_rdata;
     wire response_done=response_valid_q;
     wire [31:0] response_data=response_data_q;
 `else
-    wire response_done=dma_done;
+    wire response_done=read_done;
     wire [31:0] response_data=dma_rdata;
 `endif
 `ifdef TN_P2_DMA
@@ -56,13 +71,56 @@ module apb_tiny_npu (
     reg [10:0] queued_count;
     reg [9:0] queued_stride;
     reg [31:0] queued_wdata;
+`ifdef TN_P0_WRITE
+    reg spill;
+    reg [20:0] spill_word;
+    reg [31:0] spill_data;
+    assign request_ready=request_write ? (!spill && stores!=3) : (!pending && drained);
+    wire push=request_valid && request_ready;
+    wire push_store=push && request_write;
+    wire pop=pending && dma_ready;
+    wire save_spill=push_store && pending && !pop;
+    wire retire_store=dma_done && !drained;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            pending<=0; spill<=0; stores<=0; posted_ack<=0;
+        end else begin
+            // tn_route waits for a one-cycle posted ack. YREQ can advance
+            // immediately, and never treats this pulse as read data.
+            posted_ack<=push_store;
+            case ({push_store,retire_store})
+                2'b10: stores<=stores+1'b1;
+                2'b01: stores<=stores-1'b1;
+                default: stores<=stores;
+            endcase
+            if (pop) begin pending<=spill || push; spill<=0; end
+            else if (push) begin pending<=1; spill<=pending; end
+        end
+    end
+    always @(posedge clk) begin
+        if (save_spill) begin
+            spill_word<=request_word;
+            spill_data<=data_wdata;
+        end
+        if (pop && spill) begin
+            queued_word<=spill_word; queued_wdata<=spill_data;
+            // Both entries are writes, so direction/count/stride stay the same.
+        end else if (push && !save_spill) begin
+            queued_word<=request_word; queued_wdata<=data_wdata;
+            queued_count<=request_count; queued_stride<=request_stride;
+            queued_write<=request_write;
+        end
+    end
+`else
     assign request_ready=!pending;
+`endif
     assign dma_valid=pending;
     assign dma_word=queued_word;
     assign dma_write=queued_write;
     assign dma_count=queued_count;
     assign dma_stride=queued_stride;
     assign dma_wdata=queued_wdata;
+`ifndef TN_P0_WRITE
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) pending<=0;
         else if (pending) begin
@@ -76,6 +134,7 @@ module apb_tiny_npu (
         queued_stride<=request_stride;
         queued_wdata<=data_wdata;
     end
+`endif
 `else
     assign request_ready=dma_ready;
     assign dma_valid=request_valid;
@@ -110,6 +169,11 @@ module apb_tiny_npu (
         .clk(clk), .rst_n(rst_n), .go(go), .d(desc), .finished(finished), .failed(failed),
         .req(req), .write_en(write_en), .word_addr(data_addr), .wdata(data_wdata),
         .read_count(data_count), .read_stride(data_stride),
-        .ready(request_ready), .ack(response_done && go), .rdata(response_data)
+        .ready(request_ready), .rdata(response_data),
+`ifdef TN_P0_WRITE
+        .drained(drained), .ack((response_done || posted_ack) && go)
+`else
+        .ack(response_done && go)
+`endif
     );
 endmodule

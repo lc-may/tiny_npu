@@ -7,7 +7,11 @@
 #include <string.h>
 
 static uint8_t ram[TN_MODEL_BYTES];
+#ifdef TN_P0_TILE
+static const tn_model model = {ram, sizeof ram, TN_MODEL_P0_TILE};
+#else
 static const tn_model model = {ram, sizeof ram, TN_MODEL_FULL_PIPE};
+#endif
 
 static size_t read_region(const char *path, uint32_t address, size_t capacity) {
     FILE *file = fopen(path, "rb");

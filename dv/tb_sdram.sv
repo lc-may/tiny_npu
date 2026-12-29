@@ -52,6 +52,9 @@ module tb_sdram;
     reg [2:0] q=0;
     reg opened=0, init=0;
     integer n=0, last_ref=0, maxgap=0, refs=0, lane;
+`ifdef TN_P0_CHAIN
+    integer chained=0, last_write=-10, row_writes=0;
+`endif
     assign dq=q[2] ? mem[col2] : 32'bz;
     always @(posedge sc) begin
         n=n+1;
@@ -73,9 +76,23 @@ module tb_sdram;
             3'b011: begin
                 if (opened || !init) $fatal(1,"bad activate");
                 row={ba,a}; opened=1;
+`ifdef TN_P0_CHAIN
+                row_writes=0;
+`endif
             end
             3'b100, 3'b101: begin
-                if (!opened || (!we && !a[10]) || ba!==row[12:11]) $fatal(1,"bad row/auto-precharge");
+                if (!opened || ba!==row[12:11]) $fatal(1,"bad row/bank");
+`ifdef TN_P0_CHAIN
+                if (!we) begin
+                    if (n-last_write<2) $fatal(1,"adjacent write commands");
+                    last_write=n;
+                    row_writes=row_writes+1;
+                    if (row_writes>32) $fatal(1,"write series too long");
+                    if (!a[10]) chained=chained+1;
+                end
+`else
+                if (!we && !a[10]) $fatal(1,"write without auto-precharge");
+`endif
                 opened=!a[10];
                 if (we) begin
                     col <= {row,a[7:0]};
@@ -161,6 +178,15 @@ module tb_sdram;
             for (i=0;i<250;i=i+1) access(0,'h30000000,2,'hab34cdef,0);
         join
 `ifdef TANG_NPU
+`ifdef TN_P0_CHAIN
+        if (chained<1900) $fatal(1,"same-page write chain did not run");
+        // CPU traffic must be serviced between bursts even with a full queue.
+        fork
+            stream(1,1024);
+            for (i=0;i<128;i=i+1) access(0,'h30000000,2,'hab34cdef,0);
+        join
+        $display("PASS chained writes: %0d open-row WRITE commands",chained);
+`endif
         read_run(251,1280,1);
         read_run(99,7,320);
         fork

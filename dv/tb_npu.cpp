@@ -12,7 +12,11 @@ using Vapb_tiny_npu = Vtb_tn_stream;
 #ifdef TN_CHECK_MODEL
 #include <algorithm>
 #include "tn_model.h"
+#ifdef TN_P0_TILE
+static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P0_TILE};
+#else
 static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_FULL_PIPE};
+#endif
 #endif
 #ifdef TN_HYBRID
 #include "tiny_npu_hybrid.h"
@@ -431,6 +435,21 @@ static void check_model_errors() {
     d.cmd|=0x800;
     memcpy(mem+(LIST-BASE)+64,&d,64);
     run(2,true,0x204);
+#ifdef TN_P0_TILE
+    // With tile-first DENSE3, a bad second OC4 leaves only the first
+    // 12 pixels of OC4 #0 in memory. Test both sides of the 2044-word split.
+    d={};
+    d.cmd=TN_ABI_V1 | (1u<<TN_STEP_SHIFT) | TN_DENSE3;
+    d.hin=d.hout=3; d.win=d.wout=7; d.cin=256; d.cout=8;
+    d.x=TN_A; d.y=TN_B; d.weights=BASE; d.qparams=BASE+9*256*8;
+    memset(mem,0,9*256*8+96);
+    memset(mem+(TN_B-BASE),0x77,3*7*8);
+    d.top=d.bottom=d.left=d.right=1;
+    mem[9*256*8+95]=1;
+    memcpy(mem+(LIST-BASE),&d,64);
+    run(1,true);
+    assert(read_reg(40)==12);
+#endif
     puts("PASS C/RTL errors: status, index, partial writes, DMA word counts");
 }
 #endif

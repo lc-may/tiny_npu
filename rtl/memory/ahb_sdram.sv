@@ -52,7 +52,17 @@ module ahb_sdram (
     wire restart=1'b0;
 `endif
     wire grant_slot = idle && (!pending || prefer_dma);
+`ifdef TN_P0_CHAIN
+    // BL=1 column chaining only for already queued DMA writes in this row.
+    // Never defer refresh or CPU arbitration to extend a series of writes.
+    wire write_column;
+    wire chain_write=write_column && active && owner_dma && saved_wr &&
+                     dma_valid && dma_write && dma_word[20:8]==dma_word_q[20:8] &&
+                     !pending && !due && !(&page_beat);
+    assign dma_ready = (grant_slot && !restart) || chain_write;
+`else
     assign dma_ready = grant_slot && !restart;
+`endif
     wire grant_dma = (dma_valid || restart) && grant_slot;
     wire grant_cpu = idle && pending && !grant_dma;
     wire launch = grant_cpu || grant_dma;
@@ -60,7 +70,11 @@ module ahb_sdram (
     wire complete = active && !busy;
     wire cpu_done = complete && !owner_dma;
 `ifdef TANG_NPU
+`ifdef TN_P0_CHAIN
+    assign dma_done = chain_write || (owner_dma && (saved_wr ? complete : read_valid));
+`else
     assign dma_done = owner_dma && (saved_wr ? complete : read_valid);
+`endif
 `else
     assign dma_done = complete && owner_dma;
 `endif
@@ -120,6 +134,12 @@ module ahb_sdram (
 `ifdef TANG_NPU
             read_valid<=data_ready;
             if (grant_dma) begin page_beat<=0; resume_read<=0; end
+`ifdef TN_P0_CHAIN
+            if (chain_write) begin
+                dma_word_q<=dma_word; dma_data_q<=dma_wdata;
+                page_beat<=page_beat+1'b1;
+            end
+`endif
             if (read_column && owner_dma) begin
                 dma_word_q<=dma_word_q+{11'd0,stride};
                 words_left<=words_left-1'b1;
@@ -135,6 +155,9 @@ module ahb_sdram (
 `ifdef TANG_NPU
     sdram #(.FREQ(54_000_000)) u_nestang (
         .read_column(read_column), .more_columns(more_columns),
+`ifdef TN_P0_CHAIN
+        .write_column(write_column), .more_writes(chain_write),
+`endif
 `else
     sdram #(.FREQ(27_000_000)) u_nestang (
 `endif

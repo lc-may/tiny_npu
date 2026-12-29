@@ -10,6 +10,9 @@ module tn_engine (
     output reg [20:0] word_addr,
     output reg [10:0] read_count, output reg [9:0] read_stride,
     output reg [31:0] wdata,
+`ifdef TN_P0_WRITE
+    input wire drained,
+`endif
     input wire ready, ack,
     input wire [31:0] rdata
 );
@@ -23,8 +26,13 @@ module tn_engine (
         GINIT=35, GREQ=36, GWAIT=37, DIV_INIT=38, DIVIDE=39, DIV_END=40,
         DONE=41, ERROR=42, PRIME=43, DIV_STORE=44, PAD=45, CHECK_SIZE=46;
     reg [5:0] state;
-    assign finished=state==DONE;
-    assign failed=state==ERROR;
+`ifdef TN_P0_WRITE
+    wire retire=drained;
+`else
+    wire retire=1'b1;
+`endif
+    assign finished=state==DONE && retire;
+    assign failed=state==ERROR && retire;
     wire [7:0] op=d[7:0];
 
     // 1. 静态字段在整个 EXEC 期间不变。D1..D5 是字节地址，去掉低两位。
@@ -60,11 +68,30 @@ module tn_engine (
     wire [9:0] xi_calc,yo_calc,tile_words_calc;
     wire [10:0] klen_calc;
     reg [9:0] xi,yo,tile_words;
-    reg [10:0] klen,tile_offset_limit;
+    reg [10:0] tile_offset_limit;
+`ifdef TN_P0_TILE
+    // A complete 3x3 OC4 fits both 2048-word weight banks through Cin=452.
+    // Keep all patches in X RAM while walking the output groups.
+    wire share_patch=d[7:0]==14 && d[224+:16]>140 && d[224+:16]<=452 && d[240+:16]>=8;
+    wire [11:0] patch_k={1'b0,d[224+:11]}+{d[224+:9],3'b0};
+    wire [9:0] block_words=share_patch ? patch_k[11:2] : tile_words_calc;
+    reg [11:0] klen;
+`else
+    reg [10:0] klen;
+`endif
     always @(posedge clk) if (state==LAUNCH) begin
-        xi<=xi_calc; yo<=yo_calc; tile_words<=tile_words_calc; klen<=klen_calc;
+        xi<=xi_calc; yo<=yo_calc;
+`ifdef TN_P0_TILE
+        tile_words<=block_words;
+        klen<=share_patch ? patch_k : {1'b0,klen_calc};
+        // 2048 words per bank. Use 1024 for one-word pixels so a tile
+        // stays within the 13-bit loaded/chunk counters (8192 would wrap).
+        tile_offset_limit<=(block_words==1 ? 11'd1024 : 11'd0)-{block_words,1'b0};
+`else
+        tile_words<=tile_words_calc; klen<=klen_calc;
         // 旧判断 offset+2*tile_words>1024 改为单次比较。
         tile_offset_limit<=11'd1024-{tile_words_calc,1'b0};
+`endif
     end
 `else
     wire [9:0] xi, yo, tile_words;
@@ -116,7 +143,15 @@ module tn_engine (
     reg [15:0] remaining;
     reg [18:0] vleft;
     reg [12:0] loaded, chunk;
-    reg [10:0] offset, inner, k;
+    reg [10:0] offset, inner;
+`ifdef TN_P0_TILE
+    reg [11:0] k;
+`else
+    reg [10:0] k;
+`endif
+`ifdef TN_P0_FAST
+    reg [7:0] gap_left;
+`endif
     reg [1:0] row, rgb;
     reg [3:0] qi, issue_no;
     reg bad_q;
@@ -156,7 +191,11 @@ module tn_engine (
                      (wide_y<{7'b0,d[288]}) ||
                      wide_x>=wide_end_x || wide_y>=wide_end_y;
     always @(posedge clk) if (state==LAUNCH) begin
+`ifdef TN_P0_TILE
+        wide_dense<=dense && d[224+:16]>140 && !share_patch;
+`else
         wide_dense<=dense && d[224+:16]>140;
+`endif
         wide_end_x<=wi[7:0]+{7'b0,d[304]};
         wide_end_y<=hi[7:0]+{7'b0,d[288]};
         wide_origin<=(d[304] ? {11'b0,xi_calc} : 21'd0)+
@@ -195,11 +234,15 @@ module tn_engine (
     // 超过缓存容量仍走 P2 分段读取路径。无需扩展累加器。
     reg weight_reuse, resident_ready;
     reg [11:0] resident_base,resident_index;
-    wire [11:0] cache_weight_index=weight_reuse ? resident_index : {1'b0,k};
+    wire [11:0] cache_weight_index=weight_reuse ? resident_index : 12'(k);
     wire use_resident=weight_reuse && resident_ready;
     always @(posedge clk) begin
         if (state==LAUNCH)
+`ifdef TN_P0_TILE
+            weight_reuse<=dense && d[224+:16]>140 && d[224+:16]<=452 && !share_patch;
+`else
             weight_reuse<=dense && d[224+:16]>140 && d[224+:16]<=452;
+`endif
         if (state==GROUP) resident_ready<=0;
         else if (state==REDUCE && weight_reuse && wide_last_tap)
             resident_ready<=1;
@@ -207,7 +250,7 @@ module tn_engine (
         // 地址路径每拍执行 base+k 的组合加法。
         if (state==WIDE_TILE) resident_base<=0;
         else if (state==REDUCE && weight_reuse && !wide_last_tap)
-            resident_base<=resident_base+{1'b0,klen};
+            resident_base<=resident_base+{1'b0,klen[10:0]};
         if (state==WIDE_NEXT && row==last_row) resident_index<=resident_base;
         else if (state==WWAIT && ack)
             resident_index<=k+1'b1==klen ? resident_base : resident_index+1'b1;
@@ -279,9 +322,20 @@ module tn_engine (
 `ifdef TN_P2_DENSE
             WIDE_XREQ: read_count={1'b0,xi};
 `endif
+`ifdef TN_P0_FAST
+            GREQ: begin read_count=wi[10:0]; read_stride=yo; end
+            VREQ: word_addr=xp;
+`else
             VREQ, GREQ: word_addr=xp;
+`endif
             PATCH: begin read_count=wi[10:0]; read_stride=xi; end
-            WREQ: begin word_addr=wp; read_count=klen; end
+            WREQ: begin
+                word_addr=wp; read_count=klen[10:0];
+`ifdef TN_P0_TILE
+                // Split a long OC4 at an aligned boundary. K <= 4068.
+                if (klen[11]) read_count=k==0 ? 11'd2044 : klen[10:0]+11'd4;
+`endif
+            end
             QREQ: begin word_addr=qp; read_count=12; end
             RREQ: word_addr=rptr;
             YREQ: begin req=can_write; word_addr=yp; write_en=1; end
@@ -367,6 +421,9 @@ module tn_engine (
                         if (wide_dense) begin k<=0; state<=PRIME; end
                         else state<=QREQ;
                     end
+`ifdef TN_P0_TILE
+                    else if (klen[11] && k==2043) state<=WREQ;
+`endif
                 end
                 QREQ: if (ready) begin bad_q<=0; state<=QWAIT; end
                 QWAIT: if (ack) begin
@@ -506,10 +563,20 @@ module tn_engine (
                 GINIT: begin
                     xp<=xb+og_ext; remaining<=ipix; state<=GREQ;
                 end
-                GREQ: if (ready) state<=GWAIT;
+                GREQ: if (ready) begin
+`ifdef TN_P0_FAST
+                    gap_left<=wi[7:0];
+`endif
+                    state<=GWAIT;
+                end
                 GWAIT: if (ack) begin
                     xp<=xp+ystep; remaining<=remaining-1'b1; issue_no<=0;
+`ifdef TN_P0_FAST
+                    gap_left<=gap_left-1'b1;
+                    state<=remaining==1 ? DIV_INIT : gap_left==1 ? GREQ : GWAIT;
+`else
                     state<=remaining==1 ? DIV_INIT : GREQ;
+`endif
                 end
                 DIV_INIT: state<=DIVIDE;
                 DIVIDE: if (div_last) state<=DIV_END;
@@ -518,9 +585,14 @@ module tn_engine (
                     issue_no<=issue_no+1'b1;
                     state<=lane==3 ? YREQ : DIV_INIT;
                 end
-                // 写确认后推进地址。ADV 优先遍历同行像素，再切换行或通道组。
+                // With a FIFO, the enqueue edge owns both address and data.
+                // Reads and retirement are fenced until the last physical ack.
+`ifdef TN_P0_WRITE
+                YREQ: if (can_write && ready) begin
+`else
                 YREQ: if (can_write && ready) state<=YWAIT;
                 YWAIT: if (ack) begin
+`endif
                     if (vector) begin
                         yp<=yp+1'b1; vleft<=vleft-1'b1;
                         state<=vleft==1 ? DONE : VREQ;
@@ -568,7 +640,7 @@ module tn_engine (
                 ROUTE_START: state<=dense ? TILE : ROUTE_WAIT;
                 ROUTE_WAIT: if (route_done) state<=DONE;
 `endif
-                DONE, ERROR: state<=IDLE;
+                DONE, ERROR: if (retire) state<=IDLE;
                 default: state<=ERROR;
             endcase
         end

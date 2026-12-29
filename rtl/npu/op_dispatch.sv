@@ -138,7 +138,12 @@ module op_dispatch (
                 FETCH: if (dma_ready) state<=DATA;
                 DATA: if (dma_done) begin
                     word_no<=word_no+1'b1;
+`ifdef TN_P0_FAST
+                    // One aligned 16-word DMA request for the entire descriptor.
+                    state<=word_no==15 ? CHECK : DATA;
+`else
                     state<=word_no==15 ? CHECK : FETCH;
+`endif
                 end
                 CHECK: begin
                     if (bad_header || bad_addr) begin

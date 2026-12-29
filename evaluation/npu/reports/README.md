@@ -8,9 +8,11 @@
 | `npu_step*`、`npu_dw_pw*`、`owlet_*` | 迭代优化实验、DW/PW 利用率及结构预算 |
 | `cnn_*`、`npu_mbv2*`、`npu_resnet8*` | 固定模型与算子测试、Vela 对照、逐层与调度数据 |
 | `npu_p1_*`、`npu_p2_*` | P1/P2 各阶段仿真、资源和板测结果 |
+| [P0 RTL 对照](npu_p0_compare.csv)、[板测](npu_p0_board.csv)、[视觉模型](npu_p0_public_board.csv) | [P0 优化](../../../docs/npu_p0_zh.md)的 42 组测试与四个网络用时，附[算子日志](npu_p0_uart.txt)和[模型日志](npu_p0_public_uart.txt) |
 | [npu_c_model.csv](npu_c_model.csv)、[UART 日志](npu_c_model_uart.txt) | [C11 参考模型](../../../docs/npu_c_model_zh.md)、RTL 和 P2 full_pipe 实板的 34 组输出及计数对比 |
 | `npu_hybrid_fpga_*` | TNHY 混合 Runtime 实体 FPGA 回归、各模式 UART 与 CPU/NPU 时间统计 |
 | `npu_u55_public_*`、`npu_u55_kws_*` | 固定公开模型 U55 Vela 编译、TinyNPU 转换、参考数值与 FPGA 实测记录 |
+| [五模型效率](npu_u55_32_efficiency.csv)、[20 组单算子](npu_u55_32_probes.csv)、[P0 流式 RTL](npu_u55_32_p0_rtl.csv) | [P0 与 U55-32 对比](../../../docs/npu_vs_u55_32_zh.md)采用视觉模型实板计数、[KWS 和单算子仿真](../u55/replay_p0.py)，由[统计脚本](../u55/compare_u55_32.py)汇总 Vela 估算并绘图 |
 | `yolo_*` | 检测仿真与实物照片的历史评估 |
 
 常用记录入口包括 [P2 FPGA 资源及位流 SHA-256](npu_p2_fpga.csv)、[P2 板测明细](npu_p2_board.csv)、[P2 full_pipe RTL 回归](npu_p2_full_pipe_rtl.csv)、[P2 full_pipe 串口记录](npu_p2_full_pipe_p2_final_uart.txt) 和 [20 个固定规格对照](npu_p2_probes.csv)。

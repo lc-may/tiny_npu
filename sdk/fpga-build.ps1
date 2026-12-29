@@ -2,7 +2,7 @@ param([switch]$CheckOnly, [switch]$Sdram, [switch]$Npu, [switch]$Npu32,
       [switch]$Yolo, [switch]$Silu, [switch]$EarlyWrite, [switch]$RouteReg,
       [switch]$PostOverlap, [switch]$SameUpper,
       [ValidateSet('pool','dw5','lut','mul','full')][string]$P1,
-      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe')][string]$P2)
+      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0')][string]$P2)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 if ($P2) { $P1='full' }

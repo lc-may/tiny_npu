@@ -1,5 +1,7 @@
 # 公开 Ethos-U55 模型移植与 TinyNPU FPGA 验证
 
+[TinyNPU P0 与 Ethos-U55-32 对比](npu_vs_u55_32_zh.md)使用相同的五个 TFLite 文件，提供 P0 视觉模型板测、KWS 与单算子 RTL 仿真，以及两套 Arm 参考系统的 Vela 估算。
+
 ## 1. 模型与目标平台
 
 目标是将可由 Arm Ethos-U55 执行的公开预训练量化网络转换为 TinyNPU ABI v1 指令列表、权重和量化参数，并在 Tang Nano 20K 的 `P2 full_pipe` 实体 FPGA 上执行。板上 CPU 为 Ibex RV32IMC（27 MHz），NPU 和 SDRAM 控制器为 54 MHz，可用 SDRAM 为 8 MiB。

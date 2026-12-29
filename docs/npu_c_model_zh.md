@@ -56,7 +56,9 @@ cc -std=c11 -O2 -iquote sdk/include -iquote tools/tinynpu \
 
 ## 2. 配置和数值边界
 
-默认测试使用 `TN_MODEL_FULL_PIPE`。枚举按硬件能力排列。基础 16/32 路使用 `TN_MODEL_BASELINE`，YOLO 至 P1 使用对应枚举，P2 timing 使用 `TN_MODEL_P1_FULL`，dense 和 reuse 分别使用 `TN_MODEL_P2_DENSE`、`TN_MODEL_P2_REUSE`，P2 full、full_timed、full_pipe 使用 `TN_MODEL_FULL_PIPE`。只改变节拍的选项共用功能配置。本次全算子硬件验证选用 full_pipe。
+默认测试使用 `TN_MODEL_FULL_PIPE`。枚举按硬件能力排列。基础 16/32 路使用 `TN_MODEL_BASELINE`，YOLO 至 P1 使用对应枚举，P2 timing 使用 `TN_MODEL_P1_FULL`，dense 和 reuse 分别使用 `TN_MODEL_P2_DENSE`、`TN_MODEL_P2_REUSE`，P2 full、full_timed、full_pipe 使用 `TN_MODEL_FULL_PIPE`。只改变节拍的选项共用功能配置。
+
+[P0 构建](npu_p0_zh.md)启用 `TN_P0_TILE` 时选择 `TN_MODEL_P0_TILE`。同一条描述符的分块、DMA 读字数和量化参数错误时已写出的范围可能随配置改变。运行 `TN_P2=p0 bash dv/run_tn_model.sh --rtl` 会自动匹配 C 与 RTL 的配置，并增加 8 组边界用例。
 
 | 功能 | 覆盖内容 |
 | --- | --- |

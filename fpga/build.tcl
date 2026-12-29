@@ -30,8 +30,9 @@ if {$npu} {
             if {$p1 eq "mul" || $p1 eq "full"} {add_file ../../rtl/npu/tn_mul.sv}
         }
         if {[info exists p2]} {
+            if {$p2 eq "p0"} {add_file ../../rtl/fpga/p2_full_pipe_config.sv}
             add_file ../../rtl/fpga/p2_${p2}_config.sv
-            if {$p2 eq "full" || $p2 eq "full_timed" || $p2 eq "full_pipe"} {
+            if {$p2 eq "full" || $p2 eq "full_timed" || $p2 eq "full_pipe" || $p2 eq "p0"} {
                 add_file ../../rtl/npu/tn_softmax.sv
             }
         }

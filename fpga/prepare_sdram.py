@@ -83,5 +83,26 @@ stream = replace_once(stream, """{READ, T_RCD+CAS}: begin
             data_ready <= 1'b1;
         end""", "")
 stream = replace_once(stream, "state <= INIT;\n        data_ready", "state <= INIT;\n        read_delay <= 0;\n        data_ready")
+# P0 keeps BL=1. The final WRITE still observes the original tWR/tRP.
+# An intermediate WRITE leaves the row open, with a NOP before the next column.
+stream = replace_once(stream, "input more_columns,", """input more_columns,
+`ifdef TN_P0_CHAIN
+    input more_writes, output write_column,
+`endif""")
+stream = replace_once(stream, "assign read_column =", """`ifdef TN_P0_CHAIN
+assign write_column = state==WRITE && cycle==T_RCD;
+`endif
+assign read_column =""")
+stream = replace_once(stream, """{WRITE, T_RCD}: begin
+            {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= CMD_Write;
+            SDRAM_A[10] <= 1'b1;""", """{WRITE, T_RCD}: begin
+            {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= CMD_Write;
+`ifdef TN_P0_CHAIN
+            if (more_writes) cycle <= 4'd0;
+            SDRAM_A[10] <= !more_writes;
+`else
+            SDRAM_A[10] <= 1'b1;
+`endif
+""")
 (DEST / "sdram_stream.v").write_text(stream)
 print(f"Sipeed NESTang {COMMIT} -> {DEST}")

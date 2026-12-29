@@ -24,10 +24,10 @@ cd tiny_npu
 Start here to explore the accelerator without an FPGA. You need a C11 compiler available as `cc` and Python 3 with its standard library. The repository includes the weights and commands for the [ped035 detector](evaluation/npu/yolo/ped035/).
 
 ```bash
-bash dv/run_tn_model.sh
+TN_P2=p0 bash dv/run_tn_model.sh
 ```
 
-The suite exercises all 20 opcodes and a 128-command detection graph. A successful run ends with `PASS C model: 34 lists, 20 opcodes, 164 tensors, 3180540 bytes`. See the [C model guide](docs/npu_c_model_zh.md) for a standalone C example.
+The suite exercises all 20 opcodes and a 128-command detection graph. A successful run ends with `PASS C model: 42 lists, 20 opcodes, 172 tensors, 3281220 bytes`. See the [C model guide](docs/npu_c_model_zh.md) for a standalone C example.
 
 ### Simulate the SoC
 
@@ -112,7 +112,7 @@ For XIP, the CPU window starts at U2 Flash offset `0x400000`. The board shares t
 
 TinyNPU is a descriptor-driven INT8 accelerator. Ibex writes a command list into SDRAM, submits the base address and count over APB, and polls for completion. The accelerator fetches each descriptor, validates its fields, performs DMA and computation, and records the last command index, cycle counts, and DMA word counts.
 
-The full `P2 full_pipe` build uses 32 multiply-accumulate lanes. Tensors use NHWC layout with channels padded to groups of four. Weights are packed by groups of four output channels. Per-channel bias, multiplier, and shift records control integer requantization.
+The [P0 build](docs/npu_p0_zh.md) uses 32 multiply-accumulate lanes. Tensors use NHWC layout with channels padded to groups of four. Weights are packed by groups of four output channels. Per-channel bias, multiplier, and shift records control integer requantization.
 
 | Operator family | Supported operations in the full build |
 | --- | --- |
@@ -126,12 +126,12 @@ Selected convolutions support fused clipping or SiLU. Pointwise convolution also
 ### Develop and verify an operator
 
 1. Define the operation in the [shared ABI header](sdk/include/tiny_npu_ops.h). Implement validation, buffer sizes, and arithmetic in the [C11 model](tools/tinynpu/tn_model.c). Use `tn_model_step` for a single operation or `tn_model_run` to capture a sequence of intermediate tensors.
-2. Add known answers to the [C tests](dv/tb_tn_model.c) and packed inputs to the [vector generator](dv/tn_model_vectors.py). Run `bash dv/run_tn_model.sh`.
+2. Add known answers to the [C tests](dv/tb_tn_model.c) and packed inputs to the [vector generator](dv/tn_model_vectors.py). Run `TN_P2=p0 bash dv/run_tn_model.sh`.
 3. Implement the corresponding [accelerator RTL](rtl/npu/). Run the command below to compare each tensor, status, index, and DMA word count against the C model.
 4. Run the [FPGA test](#run-the-tinynpu-board-suite) with the same inputs and read back the outputs. Use RTL or board counters for performance measurements. The C model is functional and does not predict clock cycles.
 
 ```bash
-bash dv/run_tn_model.sh --rtl
+TN_P2=p0 bash dv/run_tn_model.sh --rtl
 ```
 
 The RTL test needs Icarus Verilog, Verilator 5, a host C/C++ toolchain, Make, and Python 3. It uses the streaming SDRAM controller by default. Set `TN_STREAM=0` to exercise the DMA interface with variable response latency.
@@ -140,7 +140,7 @@ SDRAM builds and simulations use [prepare_sdram.py](fpga/prepare_sdram.py) to st
 
 ### Compile and run a network
 
-The [model compiler](tools/tinynpu/) accepts supported static, batch-one ONNX graphs. It calibrates activations, quantizes weights, allocates SDRAM, and emits packed commands and tensors for `P2 full_pipe`. PyTorch users can export a model to ONNX. The optional `--hybrid` mode partitions supported CPU operations and NPU command sequences into a shared-memory execution plan.
+The [model compiler](tools/tinynpu/) accepts supported static, batch-one ONNX graphs. It calibrates activations, quantizes weights, allocates SDRAM, and emits packed commands and tensors for the TinyNPU v1 ABI used by P0. PyTorch users can export a model to ONNX. The optional `--hybrid` mode partitions supported CPU operations and NPU command sequences into a shared-memory execution plan.
 
 To try the compiler with a small residual classifier, use a Python 3.12 environment and a fresh output directory.
 
@@ -164,6 +164,7 @@ The target device is the **Gowin GW2AR-LV18QN88C8/I7**. Select a hardware config
 | `sdk/fpga-build.ps1 -Sdram` | XIP plus 8 MiB of SDRAM |
 | `sdk/fpga-build.ps1 -Npu` or `-Npu32` | XIP, SDRAM, and the first seven NPU opcodes with 16 or 32 MAC lanes |
 | `sdk/fpga-build.ps1 -P2 full_pipe` | Full 20-opcode accelerator and pipelined SDRAM interface |
+| `sdk/fpga-build.ps1 -P2 p0` | Same 20 opcodes with wider activation reuse, grouped DMA reads and queued same-page writes |
 
 See the [configuration matrix](docs/npu_config_zh.md) for the intermediate YOLO, P1, and P2 builds.
 
@@ -193,16 +194,16 @@ The test checks the FreeRTOS banner, serial echo, and heartbeat. After editing [
 
 ### Run the TinyNPU board suite
 
-First run `bash dv/run_tn_model.sh --rtl` in WSL to create the test plan and reference tensors. Then run the following in PowerShell. This temporarily replaces the running FPGA configuration and overwrites the SDRAM test buffers.
+First run `TN_P2=p0 bash dv/run_tn_model.sh --rtl` in WSL to create the test plan and reference tensors. Then run the following in PowerShell. This temporarily replaces the running FPGA configuration and overwrites the SDRAM test buffers.
 
 ```powershell
-.\sdk\fpga-build.ps1 -P2 full_pipe
-.\sdk\fpga-build.ps1 -P2 full_pipe -CheckOnly
-.\sdk\yolo-board.ps1 -P2 full_pipe -Suite tn_model -Port COM27
-wsl.exe -d Ubuntu2204 -- python3 -B -m dv.tn_model_vectors --board
+.\sdk\fpga-build.ps1 -P2 p0
+.\sdk\fpga-build.ps1 -P2 p0 -CheckOnly
+.\sdk\yolo-board.ps1 -P2 p0 -Suite tn_model_p0 -Port COM27
+wsl.exe -d Ubuntu2204 -- env TN_P2=p0 python3 -B -m dv.tn_model_vectors --board
 ```
 
-The final command compares saved board data with the reference and writes `work/p1/tn_model/results.csv`. The [board test guide](docs/npu_usage_zh.md) also covers the smaller NPU variants and application-specific test plans.
+The final command compares saved board data with the reference and writes `work/p1/tn_model_p0/results.csv`. The [board test guide](docs/npu_usage_zh.md) also covers the smaller NPU variants and application-specific test plans.
 
 ## Verification
 
@@ -215,15 +216,15 @@ The final command compares saved board data with the reference and writes `work/
 | [`bash dv/run_sdram.sh`](dv/run_sdram.sh) | Memory arbitration, masks, refresh, and strided DMA |
 | [`bash dv/run_tn_mac.sh`](dv/run_tn_mac.sh) | 16- and 32-lane MAC arrays, including Gowin primitives when `GOWIN_PRIM` points to `prim_sim.v` |
 | [`bash dv/run_hybrid_runtime.sh`](dv/run_hybrid_runtime.sh) | Host-side CPU kernels, plan validation, timeouts, and NPU error propagation |
-| [`bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) | The full operator suite and detector graph against the C11 model |
+| [`TN_P2=p0 bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) | The full operator suite and detector graph against the C11 model |
 
 ### Recorded FPGA and simulation results
 
-The [archived P2 full_pipe implementation](evaluation/npu/reports/npu_p2_fpga.csv) used 17,053 of 20,736 logic units, 6,706 of 15,915 registers, 44 of 46 block RAMs, and 20 of 24 DSP blocks. Its estimated maximum frequency was 59.735 MHz. The NPU runs at 54 MHz on the board.
+The [P0 implementation](docs/npu_p0_zh.md) uses 17,225 of 20,736 logic units, 6,773 of 15,915 registers, 44 of 46 block RAMs, and 20 of 24 DSP blocks for the complete SoC. The NPU runs at 54 MHz. Its estimated maximum frequency after routing is 56.988 MHz.
 
-The [P2 full_pipe comparison](evaluation/npu/reports/npu_c_model.csv) covers 34 command lists and all 20 opcodes. The simulator checked **164 tensors totaling 3,180,540 bytes**. The board returned **26,116 bytes** that matched the C model, and DMA read and write counts agreed for all 34 lists. The [UART log](evaluation/npu/reports/npu_c_model_uart.txt) records the bitstream and firmware hashes.
+The [P0 regression](evaluation/npu/reports/npu_p0_board.csv) covers 42 command lists and all 20 opcodes. The simulator checked **172 tensors totaling 3,281,220 bytes**. The board returned **126,796 bytes** that matched the C model. DMA read and write counts agreed for all 42 lists. The [UART log](evaluation/npu/reports/npu_p0_uart.txt) records the bitstream and firmware hashes.
 
-The difference in byte counts comes from tensor reuse. The simulator captures each layer before the next command can overwrite it. For `ped035`, the board reads the three final detection heads after all 128 commands finish. This test uses a deterministic synthetic input to check numerical agreement. See the [public model measurements](evaluation/npu/reports/npu_u55_public_summary.csv) for separate inference timings and comparisons with LiteRT.
+The simulator captures each layer before the next command can overwrite it. For `ped035`, the board reads the three final detection heads after all 128 commands finish. This test uses a deterministic synthetic input. See the [P0 and Ethos-U55-32 comparison](docs/npu_vs_u55_32_zh.md) for measured vision model timings, RTL results and Vela estimates.
 
 ### Design limits
 
@@ -270,9 +271,11 @@ Browse the [documentation directory](docs/) and [architecture diagrams](docs/fig
 | [C11 reference model](docs/npu_c_model_zh.md) | Chinese | Single operators, command lists, traces, and hardware comparisons |
 | [Usage guide](docs/npu_usage_zh.md) | Chinese | SDK calls, tiling, model preparation, simulation, and board tests |
 | [Verification guide](docs/npu_verification_zh.md) | Chinese | Directed tests, full-pipeline regression, timing, and board evidence |
+| [P0 optimizations](docs/npu_p0_zh.md) | Chinese | Feature switches, streaming RTL comparison, FPGA cost and measured latency |
 | [PyTorch and ONNX toolchain](docs/npu_toolchain_zh.md) | Chinese | Export, calibration, INT8 compilation, and validation |
 | [Hybrid CPU/NPU runtime](docs/npu_hybrid_zh.md) | Chinese | Graph partitioning, CPU kernels, shared buffers, and TNHY plans |
 | [Public model porting](docs/npu_u55_models_zh.md) · [SDK application](sdk/app/u55_models/README.md) | Chinese | Quantized TFLite models, Vela checks, conversion, and FPGA inference |
+| [TinyNPU P0 vs. Arm Ethos-U55-32](docs/npu_vs_u55_32_zh.md) | Chinese | P0 FPGA timings for four vision networks, RTL results for KWS and 20 operator tests, and U55-32 Vela estimates |
 | [Evaluation archive](evaluation/npu/reports/README.md) | Chinese | CSV results, raw UART records, and experiment reports |
 
 ## License

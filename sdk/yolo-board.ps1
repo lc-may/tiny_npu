@@ -3,7 +3,7 @@ param([string]$Port='COM27',[switch]$Slow,[switch]$Mac16,[switch]$Silu,[switch]$
       [switch]$RouteReg,[switch]$PostOverlap,[switch]$SameUpper,[switch]$ProfileOps,
       [ValidateSet('offset','native','resnet8','mbv2')][string]$Classifier,
       [ValidateSet('pool','dw5','lut','mul','full')][string]$P1,
-      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe')][string]$P2,
+      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0')][string]$P2,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Suite,
       [ValidateRange(1,100)][int]$Repeat=1,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$RunTag,
@@ -34,8 +34,8 @@ if ($Suite) {
 } else {
     $plan=Get-Content -LiteralPath "$dir\plan.json" -Raw | ConvertFrom-Json
 }
-if (($plan.cases | Where-Object { $_.hybrid }) -and $P2 -ne 'full_pipe') {
-    throw 'Hybrid plan requires -P2 full_pipe and the current SDK runtime'
+if (($plan.cases | Where-Object { $_.hybrid }) -and $P2 -notin @('full_pipe','p0')) {
+    throw 'Hybrid plan requires -P2 full_pipe or p0 and the current SDK runtime'
 }
 $variant=if ($Mac16) {'yolo'} else {'yolo32'}
 $modes=@('base','ped')
