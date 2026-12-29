@@ -28,6 +28,7 @@ LIST = 0x30750000
 SDRAM_SIZE = 0x800000
 BOARD_INPUT_LIMIT = 224 * 224 * 4
 TARGET = "p2_full_pipe"
+WINDOW_TARGET = "p2_p2"
 
 
 def read_samples(path: Path, expected_shape: tuple[int, ...]) -> np.ndarray:
@@ -102,8 +103,9 @@ def metrics(actual: np.ndarray, expected: np.ndarray) -> dict:
             "cosine": float(np.clip(np.dot(actual, expected) / norm, -1, 1)) if norm else None}
 
 
-def build_reference(path: Path, compiler: str) -> None:
+def build_reference(path: Path, compiler: str, window_fast: bool = False) -> None:
     subprocess.run([compiler, "-std=c11", "-O2", "-UNDEBUG",
+                    *(["-DTN_WINDOW_FAST"] if window_fast else []),
                     "-iquote", str(ROOT / "sdk/include"),
                     str(Path(__file__).with_name("reference_runner.c")),
                     str(Path(__file__).with_name("tn_model.c")),
@@ -157,8 +159,10 @@ def instruction_quantization(steps: list[dict]) -> list[dict]:
 def compile_model(model_path: Path, calibration_path: Path, output: Path,
                   validation_path: Path | None = None, labels_path: Path | None = None,
                   samples: int = 3, compiler: str = "cc", max_error: float | None = None,
-                  *, fuse_residuals: bool = True, hybrid: bool = False) -> dict:
+                  *, fuse_residuals: bool = True, hybrid: bool = False, target: str = TARGET) -> dict:
     """Compile one static FP32 graph and create CPU-reference test cases."""
+    if target not in (TARGET, WINDOW_TARGET):
+        raise ValueError(f"unsupported target {target}")
     if samples < 1:
         raise ValueError("--samples must be positive")
     if max_error is not None and (not np.isfinite(max_error) or max_error < 0):
@@ -182,7 +186,8 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
             raise ValueError("labels must be an integer .npy vector matching validation samples")
 
     ranges = calibrate(model, calibration)
-    steps, tensors, input_name, output_names = lower(model, ranges, fuse_residuals=fuse_residuals, hybrid=hybrid)
+    steps, tensors, input_name, output_names = lower(
+        model, ranges, fuse_residuals=fuse_residuals, hybrid=hybrid, window_fast=target == WINDOW_TARGET)
     package = (compile_hybrid_ir if hybrid else compile_ir)(steps, tensors, input_name, output_names)
     suffix = ".hybrid" if hybrid else ".cmd"
     input_info = tensors[input_name]
@@ -222,7 +227,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
 
         with tempfile.TemporaryDirectory(prefix="tn-ref-") as ref_dir:
             reference = Path(ref_dir) / "reference_runner"
-            build_reference(reference, compiler)
+            build_reference(reference, compiler, target == WINDOW_TARGET)
             for index in range(min(samples, len(validation))):
                 sample = validation[index:index + 1]
                 stem = f"sample_{index:04d}"
@@ -285,6 +290,8 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
                 cases.append(case)
 
         plan = {"model": model_path.stem, "cases": cases}
+        if target == WINDOW_TARGET:
+            plan["target"] = target
         if package["params"]:
             plan["params"] = packet(stage / "model.params", BASE)
         if package["params2"]:
@@ -302,7 +309,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
                 summary["fp32_top1_accuracy"] = sum(item["fp32_top1"] == item["label"] for item in classifier_reports) / len(reports)
                 summary["int8_top1_accuracy"] = sum(item["int8_top1"] == item["label"] for item in classifier_reports) / len(reports)
         json_file(stage / "accuracy.json", summary)
-        manifest = {"compiler_version": __version__, "target": TARGET, "abi": "0x544e0101",
+        manifest = {"compiler_version": __version__, "target": target, "abi": "0x544e0101",
                     "format": "hybrid_v1" if hybrid else "npu_v1",
                     "fuse_residuals": fuse_residuals,
                     "onnx_sha256": sha256(model_path), "optimized_onnx_sha256": sha256(stage / "optimized.onnx"),
@@ -343,7 +350,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
 def verify_package(folder: Path, *, existing: bool = False) -> list[dict]:
     folder = folder.resolve()
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    if manifest["target"] != TARGET:
+    if manifest["target"] not in (TARGET, WINDOW_TARGET):
         raise ValueError(f"unsupported package target {manifest['target']}")
     for name, expected_hash in manifest.get("artifact_sha256", {}).items():
         if Path(name).name != name:
@@ -362,7 +369,8 @@ def verify_package(folder: Path, *, existing: bool = False) -> list[dict]:
     if not existing:
         env = dict(os.environ, TN_STREAM="1", TN_MAC32="1", TN_YOLO="1", TN_FUSE_SILU="1",
                    TN_EARLY_WRITE="1", TN_ROUTE_REG="1", TN_POST_OVERLAP="1", TN_PACKED="1",
-                   TN_DUMP_TENSORS="1", TN_P1="full", TN_P2="full_pipe", TN_SAME_CHECKS="0",
+                   TN_DUMP_TENSORS="1", TN_P1="full", TN_P2="p2" if manifest["target"] == WINDOW_TARGET else "full_pipe",
+                   TN_SAME_CHECKS="0",
                    TN_DWPW_TRACE="0", TN_HYBRID="1" if hybrid else "0")
         subprocess.run(["bash", str(ROOT / "dv/run_npu.sh"), *map(str, commands)], cwd=ROOT, env=env, check=True)
     rows = []
@@ -396,5 +404,5 @@ def verify_package(folder: Path, *, existing: bool = False) -> list[dict]:
                 raise ValueError(f"{stem}: RTL command or tensor counter mismatch")
             rows.append({"sample": stem, "commands": count, "checked_bytes": size, "cycles": cycles,
                          "read_words": reads, "write_words": writes, "ms_at_54mhz": cycles / 54000})
-    json_file(folder / "rtl_verification.json", {"target": TARGET, "result": "PASS", "cases": rows})
+    json_file(folder / "rtl_verification.json", {"target": manifest["target"], "result": "PASS", "cases": rows})
     return rows

@@ -127,8 +127,21 @@ module tn_engine (
 `ifdef TN_FUSE_SILU
     wire [7:0] post_act, packed_byte;
 `endif
-    tn_route u_route(.clk(clk),.rst_n(rst_n),.start(state==ROUTE_START),
-        .active(state==ROUTE_WAIT || (dense && state==XWAIT)),
+`ifdef TN_WINDOW_FAST
+    // Capture the selection after pitch is available. Large and padded
+    // pools retain the scalar path. Geometry rejects oversized BILINEAR2.
+    reg window;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) window<=0;
+        else if (state==LAUNCH)
+            window<=op==21 || (step2 && d[319:288]==0 && pitch_words[16:11]==0 &&
+                ((op==15 && d[399:384]==16'h303) || (op==16 && d[399:384]==16'h202)));
+    end
+`else
+    wire window=0;
+`endif
+    tn_route u_route(.clk(clk),.rst_n(rst_n),.start(state==ROUTE_START && !window),
+        .active((state==ROUTE_WAIT && !window) || (dense && state==XWAIT)),
         .patch_valid(patch_valid),.patch_pad(patch_pad),
 `ifdef TN_FUSE_SILU
         .post_byte(packed_byte),.post_act(post_act),
@@ -298,7 +311,23 @@ module tn_engine (
 `else
     wire fill_weight=state==WWAIT && ack;
 `endif
+`ifdef TN_WINDOW_FAST
+    wire win_req, win_wr, win_done, win_fill;
+    wire [1:0] win_bank;
+    wire [20:0] win_addr;
+    wire [10:0] win_index, win_length;
+    wire [31:0] win_data;
+    tn_window u_window(.clk(clk),.rst_n(rst_n),.start(state==ROUTE_START && window),
+        .active(state==ROUTE_WAIT && window),.ready(ready),.read_ack(read_ack),
+        .d(d),.pitch(pitch_words[10:0]),.pixels(pixels),.req(win_req),.wr(win_wr),
+        .done(win_done),.addr(win_addr),.length(win_length),.data(win_data),
+        .fill(win_fill),.bank(win_bank),.index(win_index));
+`endif
     tn_operand_cache u_operands(
+`ifdef TN_WINDOW_FAST
+        .window(window),.window_fill(win_fill),.window_index(win_index),
+        .window_bank(win_bank),.window_word(rdata),
+`endif
         .clk(clk), .spatial(spatial), .step2(step2), .xfill(xfill),
         .wfill(fill_weight), .fill_word(fill_word), .weight_word(rdata),
         .cx(cx), .col(col), .line_bank(line_no[2:0]), .tx(tx), .ty(ty), .row(row),
@@ -395,7 +424,13 @@ module tn_engine (
             YREQ: begin req=can_write; word_addr=yp; write_en=1; end
 `ifdef TN_YOLO
             ROUTE_WAIT: begin
-                req=route_req; write_en=route_wr; word_addr=route_addr; wdata=route_data;
+`ifdef TN_WINDOW_FAST
+                if (window) begin
+                    req=win_req; write_en=win_wr; word_addr=win_addr; wdata=win_data;
+                    read_count=win_length;
+                end else
+`endif
+                begin req=route_req; write_en=route_wr; word_addr=route_addr; wdata=route_data; end
             end
             XWAIT: begin
                 req=dense && route_req; word_addr=route_addr; read_count={1'b0,xi};
@@ -708,7 +743,12 @@ module tn_engine (
                 end
 `ifdef TN_YOLO
                 ROUTE_START: state<=dense ? TILE : ROUTE_WAIT;
-                ROUTE_WAIT: if (route_done) state<=DONE;
+                ROUTE_WAIT:
+`ifdef TN_WINDOW_FAST
+                    if (window ? win_done : route_done) state<=DONE;
+`else
+                    if (route_done) state<=DONE;
+`endif
 `endif
                 DONE, ERROR: if (retire) state<=IDLE;
                 default: state<=ERROR;

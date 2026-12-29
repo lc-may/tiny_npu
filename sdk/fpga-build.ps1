@@ -2,7 +2,7 @@ param([switch]$CheckOnly, [switch]$Sdram, [switch]$Npu, [switch]$Npu32,
       [switch]$Yolo, [switch]$Silu, [switch]$EarlyWrite, [switch]$RouteReg,
       [switch]$PostOverlap, [switch]$SameUpper,
       [ValidateSet('pool','dw5','lut','mul','full')][string]$P1,
-      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0','p1')][string]$P2)
+      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0','p1','p2')][string]$P2)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 if ($P2) { $P1='full' }
@@ -64,11 +64,14 @@ if ($Npu) {
         throw "Expected $lanes PADD9 instances in the NPU array. Check input selection."
     }
     Write-Host "Verified $lanes PADD9 and $lanes MULT9X9 instances in u_mac"
-    if ($P2 -eq 'p1') {
+    if ($P2 -in 'p1','p2') {
         foreach ($unit in 'u_bl4','u_dma','u_xip') {
             if ($resource -notmatch ('<SubModule name="{0}"' -f $unit)) {
-                throw "P1 build missing $unit in synthesis report"
+                throw "$P2 build missing $unit in synthesis report"
             }
+        }
+        if ($P2 -eq 'p2' -and $resource -notmatch '<SubModule name="u_window"') {
+            throw 'P2 build missing window engine'
         }
         Write-Host 'Verified BL4 SDRAM, queued DMA and Flash XIP'
     }

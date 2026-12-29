@@ -51,8 +51,7 @@ def compare():
         raise ValueError(f"Missing P0 cases: {list(baseline)}")
 
 
-def public_cases():
-    src = WORK / "p0_public"
+def public_cases(src=WORK / "p0_public"):
     selected = [c for c in cases(src) if c["sample"] == SAMPLE]
     if {c["model"] for c in selected} != {"vww", "resnet8", "mbv2", "lite0"} or len(selected) != 4:
         raise ValueError("Prepare the four public classifiers before running this step")
@@ -64,11 +63,11 @@ def public_cases():
         yield c, cycles
 
 
-def prepare(variant="p0"):
-    src, dst = WORK / "p0_public", WORK / (variant + "_first")
+def prepare(variant="p0", src=WORK / "p0_public"):
+    dst = WORK / (variant + "_first")
     dst.mkdir(exist_ok=True)
     selected = []
-    for c, _ in public_cases():
+    for c, _ in public_cases(src):
         for key in ("cmd", "params", "params2", "image"):
             if key in c:
                 filename = c[key]["file"]

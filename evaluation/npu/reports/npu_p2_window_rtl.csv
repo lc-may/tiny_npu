@@ -1,0 +1,4 @@
+kind,case,build,commands,rtl_cycles,reads,writes,trace_bytes,output_bytes,litert_unequal,litert_max_lsb,top1_equal,crc32
+probe,avg2_s2,p2,1,2917,1024,256,1024,1024,0,0,,2A7ACE47
+probe,bilinear2,p2,1,26039,1024,4096,16384,16384,0,0,,E6FB224A
+probe,max3_s2,p2,1,2621,900,196,784,784,0,0,,3F805B5F

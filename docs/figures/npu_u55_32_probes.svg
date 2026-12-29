@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="768" viewBox="0 0 1020 768" role="img" aria-labelledby="title desc">
+  <title id="title">TinyNPU P2 实测周期与 U55-32 High End 估算周期之比</title>
+  <desc id="desc">20 组算子按周期比从低到高排列。绿色标出双线性放大和两种局部池化。竖线表示两侧周期相等。</desc>
+  <rect width="1020" height="768" rx="12" fill="#f8fafc"/>
+  <g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#162c41" font-size="17">
+    <text x="28" y="39" font-size="23" font-weight="bold">P2 实测周期 ÷ U55-32 High End 估算周期</text>
+    <rect x="744" y="23" width="16" height="16" rx="3" fill="#007969"/>
+    <text x="770" y="38">P2 窗口加速</text>
+    <text x="28" y="73" fill="#476175">越低越好　·　1× 表示周期相同　·　s2 表示步长 2　·　周期比未计入时钟频率差异</text>
+    <text x="28" y="137">DW 5×5</text><rect x="222" y="122" width="129.84" height="17" rx="2" fill="#4668a7"/><text x="987" y="137" text-anchor="end" font-weight="600" fill="#4668a7">0.56×</text>
+    <text x="28" y="169">FC 256→10</text><rect x="222" y="154" width="141.72" height="17" rx="2" fill="#4668a7"/><text x="987" y="169" text-anchor="end" font-weight="600" fill="#4668a7">0.61×</text>
+    <text x="28" y="201">双线性放大 2 倍</text><rect x="222" y="186" width="174.53" height="17" rx="2" fill="#007969"/><text x="987" y="201" text-anchor="end" font-weight="600" fill="#007969">0.75×</text>
+    <text x="28" y="233">同形 ADD</text><rect x="222" y="218" width="194.00" height="17" rx="2" fill="#4668a7"/><text x="987" y="233" text-anchor="end" font-weight="600" fill="#4668a7">0.84×</text>
+    <text x="28" y="265">DW 3×3</text><rect x="222" y="250" width="208.54" height="17" rx="2" fill="#4668a7"/><text x="987" y="265" text-anchor="end" font-weight="600" fill="#4668a7">0.90×</text>
+    <text x="28" y="297">3×3 最大池化 · s2</text><rect x="222" y="282" width="215.43" height="17" rx="2" fill="#007969"/><text x="987" y="297" text-anchor="end" font-weight="600" fill="#007969">0.93×</text>
+    <text x="28" y="329">2×2 均值池化 · s2</text><rect x="222" y="314" width="223.94" height="17" rx="2" fill="#007969"/><text x="987" y="329" text-anchor="end" font-weight="600" fill="#007969">0.97×</text>
+    <text x="28" y="361">RGB 3×3 · s2</text><rect x="222" y="346" width="240.98" height="17" rx="2" fill="#4668a7"/><text x="987" y="361" text-anchor="end" font-weight="600" fill="#4668a7">1.04×</text>
+    <text x="28" y="393">PW 16→32</text><rect x="222" y="378" width="254.46" height="17" rx="2" fill="#4668a7"/><text x="987" y="393" text-anchor="end" font-weight="600" fill="#4668a7">1.10×</text>
+    <text x="28" y="425">DW 3×3 · s2</text><rect x="222" y="410" width="256.62" height="17" rx="2" fill="#4668a7"/><text x="987" y="425" text-anchor="end" font-weight="600" fill="#4668a7">1.11×</text>
+    <text x="28" y="457">Softmax</text><rect x="222" y="442" width="286.33" height="17" rx="2" fill="#4668a7"/><text x="987" y="457" text-anchor="end" font-weight="600" fill="#4668a7">1.23×</text>
+    <text x="28" y="489">3×3 · 64→64</text><rect x="222" y="474" width="305.19" height="17" rx="2" fill="#4668a7"/><text x="987" y="489" text-anchor="end" font-weight="600" fill="#4668a7">1.32×</text>
+    <text x="28" y="521">按通道 MUL</text><rect x="222" y="506" width="358.84" height="17" rx="2" fill="#4668a7"/><text x="987" y="521" text-anchor="end" font-weight="600" fill="#4668a7">1.55×</text>
+    <text x="28" y="553">3×3 · 256→256</text><rect x="222" y="538" width="439.36" height="17" rx="2" fill="#4668a7"/><text x="987" y="553" text-anchor="end" font-weight="600" fill="#4668a7">1.89×</text>
+    <text x="28" y="585">PW 16→32 · s2</text><rect x="222" y="570" width="442.24" height="17" rx="2" fill="#4668a7"/><text x="987" y="585" text-anchor="end" font-weight="600" fill="#4668a7">1.91×</text>
+    <text x="28" y="617">最近邻放大 2 倍</text><rect x="222" y="602" width="444.91" height="17" rx="2" fill="#4668a7"/><text x="987" y="617" text-anchor="end" font-weight="600" fill="#4668a7">1.92×</text>
+    <text x="28" y="649">通道拼接</text><rect x="222" y="634" width="448.05" height="17" rx="2" fill="#4668a7"/><text x="987" y="649" text-anchor="end" font-weight="600" fill="#4668a7">1.93×</text>
+    <text x="28" y="681">ReLU6</text><rect x="222" y="666" width="448.49" height="17" rx="2" fill="#4668a7"/><text x="987" y="681" text-anchor="end" font-weight="600" fill="#4668a7">1.93×</text>
+    <text x="28" y="713">全局平均池化</text><rect x="222" y="698" width="480.84" height="17" rx="2" fill="#4668a7"/><text x="987" y="713" text-anchor="end" font-weight="600" fill="#4668a7">2.07×</text>
+    <text x="28" y="745">Hard Swish</text><rect x="222" y="730" width="655.38" height="17" rx="2" fill="#4668a7"/><text x="987" y="745" text-anchor="end" font-weight="600" fill="#4668a7">2.82×</text>
+    <path d="M222.00 113v641" stroke="#b4c3d1" stroke-dasharray="4 3"/><text x="222.00" y="104" text-anchor="middle">0×</text>
+    <path d="M454.00 113v641" stroke="#142e46" stroke-dasharray="4 3"/><text x="454.00" y="104" text-anchor="middle">1×</text>
+    <path d="M686.00 113v641" stroke="#b4c3d1" stroke-dasharray="4 3"/><text x="686.00" y="104" text-anchor="middle">2×</text>
+    <path d="M918.00 113v641" stroke="#b4c3d1" stroke-dasharray="4 3"/><text x="918.00" y="104" text-anchor="middle">3×</text>
+  </g>
+</svg>

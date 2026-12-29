@@ -12,7 +12,9 @@ using Vapb_tiny_npu = Vtb_tn_stream;
 #ifdef TN_CHECK_MODEL
 #include <algorithm>
 #include "tn_model.h"
-#ifdef TN_P0_TILE
+#ifdef TN_WINDOW_FAST
+static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P2_WINDOW};
+#elif defined(TN_P0_TILE)
 static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P0_TILE};
 #else
 static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_FULL_PIPE};
@@ -388,6 +390,20 @@ static void check_route_limits() {
     d.rhs=0; d.cmd=header|TN_PW; d.weights=TN_PARAM2; d.qparams=LIST-4; reject();
     assert(read_reg(36)==0 && read_reg(40)==0);
     puts("PASS P1 invalid pool, LUT, DW5, MUL and parameter bank descriptors");
+#ifdef TN_WINDOW_FAST
+    d={}; d.cmd=header|TN_BILINEAR2; d.x=TN_A; d.y=TN_B;
+    d.hin=1; d.win=128; d.hout=2; d.wout=256;
+    d.cin=d.cout=64; reject(); // 2048 words in one row
+    d.cin=d.cout=4; d.zy=-1; reject();
+    d.zy=0; d.bottom=1; reject();
+    d.bottom=0; d.lhs_mul=2; reject();
+    d.lhs_mul=0; d.hout=1; reject();
+    d.hin=d.win=224; d.hout=d.wout=448; d.cin=d.cout=8;
+    reject(); // area exceeds 16 bits and the full output exceeds one slot
+    d.cmd=header|TN_UP2; reject();
+    assert(!read_reg(36) && !read_reg(40));
+    puts("PASS P2 invalid row, quantization, padding, reserved fields, shape and full span");
+#endif
 #endif
 #ifdef TN_P2_DENSE
     // The new wide convolution must reject invalid descriptors before

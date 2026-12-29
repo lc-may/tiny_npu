@@ -12,10 +12,11 @@ from sdk.app.u55_models.tools.common import P1_ROOT, REPO_ROOT, packet, write_ve
 
 BASE, A, B, C = 0x30000000, 0x30390000, 0x304D0000, 0x30610000
 PARAM2, LIST, SCRATCH = 0x30630000, 0x30750000, 0x30760000
-P1 = os.environ.get("TN_P2") == "p1"
+P2 = os.environ.get("TN_P2") == "p2"
+P1 = P2 or os.environ.get("TN_P2") == "p1"
 P0 = P1 or bool(os.environ.get("TN_P0")) or os.environ.get("TN_P2") == "p0"
 P0_CASES = P0 or os.environ.get("TN_P0_CASES") == "1"
-FOLDER = P1_ROOT / ("tn_model_p1" if P1 else "tn_model_p0" if P0 else
+FOLDER = P1_ROOT / ("tn_model_p2" if P2 else "tn_model_p1" if P1 else "tn_model_p0" if P0 else
                     "tn_model_p0_base" if P0_CASES else "tn_model")
 PED = REPO_ROOT / "evaluation/npu/yolo/ped035"
 DESC = struct.Struct("<6I6H4B6bH4I")
@@ -130,6 +131,23 @@ def vectors():
         yield simple("p1_mul_tail", 19, ci=12, rhs=data(180), scales=(7, 5, 0, 0))
         yield mac("p1_pw_max", 2, 3, 9, 1280, 8)
 
+    if P2:
+        for h, w, ci in [(16, 16, 16), (3, 3, 4), (9, 10, 12), (6, 7, 44),
+                         (5, 11, 16), (4, 32, 256)]:
+            for op, k, name in [(15, 3, "max3"), (16, 2, "avg2")]:
+                yield simple(f"p2_{name}_{h}_{w}_{ci}", op, h=h, w=w, ci=ci, step=2,
+                             out=((h-k)//2+1, (w-k)//2+1), scales=(257*k, 0, 0, 0),
+                             zeros=(-17, 0, 0, -17))
+        for h, w, ci in [(1, 1, 4), (1, 5, 8), (7, 1, 4), (3, 5, 12), (8, 10, 44),
+                         (16, 16, 16), (2, 31, 264)]:
+            yield simple(f"p2_bilinear_{h}_{w}_{ci}", 21, h=h, w=w, ci=ci,
+                         out=(2*h, 2*w), zeros=(5, 0, 0, 5))
+        # Same input, legacy two-stage and native results in separate slots.
+        cmd = (desc(8, 7, 9, 8, 8, out=(14, 18), y=C) +
+               desc(16, 14, 18, 8, 8, x=C, pads=(0, 1, 0, 1), scales=(514, 0, 0, 0)) +
+               desc(21, 7, 9, 8, 8, out=(14, 18), y=SCRATCH))
+        yield "p2_equivalence", cmd, data(7*9*8), b"", b"", b""
+
 
 def generate(runner):
     FOLDER.mkdir(parents=True, exist_ok=True)
@@ -177,10 +195,15 @@ def generate(runner):
             print(f"PASS ped035: three heads, {len(gold)} bytes equal independent scalar reference")
         else:
             assert trace.read_bytes() == gold
+        if name == "p2_equivalence":
+            assert gold[2016:4032] == gold[4032:]
         (FOLDER / (name + ".gold")).write_bytes(gold)
         cases.append(case)
-    assert codes == set(range(1, 21))
-    (FOLDER / "plan.json").write_text(json.dumps(dict(cases=cases), indent=2) + "\n")
+    assert codes == set(range(1, 22 if P2 else 21))
+    plan = dict(cases=cases)
+    if P2:
+        plan["target"] = "p2_p2"
+    (FOLDER / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
     print(f"PASS C model: {len(cases)} lists, {len(codes)} opcodes, "
           f"{sum(c['count'] for c in cases)} tensors, {4*sum(c['write_words'] for c in cases)} bytes")
 
@@ -197,7 +220,7 @@ def compare(board):
                                         case["read_words"], case["write_words"]):
             raise ValueError(f"{name}: RTL counts differ from standalone C")
         if board:
-            folder = FOLDER / ("board-p2_p1" if P1 else "board-p2_p0" if P0 else "board-p2_full_pipe")
+            folder = FOLDER / ("board-p2_p2" if P2 else "board-p2_p1" if P1 else "board-p2_p0" if P0 else "board-p2_full_pipe")
             raw = (folder / (name + "-npu.raw")).read_bytes()
             stats = json.loads((folder / (name + "-npu.json")).read_text())
             if raw != (FOLDER / (name + ".gold")).read_bytes() or (

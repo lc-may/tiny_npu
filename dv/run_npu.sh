@@ -10,6 +10,11 @@ fi
 mkdir -p work
 bridge_opts=()
 p1_memory=0
+window_fast=0
+if [[ ${TN_P2:-} == p2 ]]; then
+    TN_P2=p1
+    window_fast=1
+fi
 if [[ ${TN_P2:-} == p1 ]]; then
     p1_memory=1
     TN_P0=tile,fast,write,chain
@@ -44,6 +49,10 @@ if [[ ${TN_STREAM:-0} == 1 ]]; then
         mkdir -p work/dw_pw
         extra+=(-DTN_DWPW_TRACE evaluation/npu/rtl_trace/probe.sv)
     fi
+fi
+if [[ $window_fast == 1 ]]; then
+    extra+=(-DTN_WINDOW_FAST)
+    cflags+=" -DTN_WINDOW_FAST"
 fi
 if [[ ${TN_MAC32:-0} == 1 ]]; then
     extra+=(-DTN_MAC32)

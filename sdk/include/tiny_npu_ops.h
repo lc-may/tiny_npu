@@ -20,8 +20,10 @@ enum tn_opcode {
     TN_LUT,  /* weights == qparams, 256 bytes indexed by (uint8_t)x.
               * P1 full: lhs_mul=16 selects 16 channel-major tables for C=16. */
     TN_MUL,  /* lhs_mul / 2^lhs_shift, rhs_mul = tn_broadcast, rhs_shift = 0 */
-    TN_SOFTMAX /* P2 full. 1x1xC, output scale 1/256, zy=-128.
+    TN_SOFTMAX, /* P2 full. 1x1xC, output scale 1/256, zy=-128.
                 * D4=D5: 256 uint32_t Q20 exp(-delta*scale*beta) entries. */
+    TN_BILINEAR2 /* TN_WINDOW_FAST only. Asymmetric 2x, clamp edges, same INT8 domain.
+                  * Step=1, no pads, D12..D15=0. Input row <= 2047 NHWC4 words. */
 };
 enum tn_broadcast { TN_ELEMENTWISE, TN_CHANNEL, TN_SCALAR };
 #define TN_YOLO_SCRATCH 0x30760000u

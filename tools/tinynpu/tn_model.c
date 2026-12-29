@@ -56,9 +56,9 @@ static bool valid_scale(uint32_t mul, uint32_t shift) {
 int tn_model_check(tn_model_profile profile, const tn_op_desc *d) {
     static const uint8_t last_op[] = {
         TN_FC, TN_DENSE3, TN_DENSE3, TN_AVGPOOL, TN_DW5, TN_LUT, TN_MUL,
-        TN_MUL, TN_MUL, TN_MUL, TN_SOFTMAX, TN_SOFTMAX
+        TN_MUL, TN_MUL, TN_MUL, TN_SOFTMAX, TN_SOFTMAX, TN_BILINEAR2
     };
-    if (!d || (unsigned)profile > TN_MODEL_P0_TILE) return TN_MODEL_INVALID;
+    if (!d || (unsigned)profile > TN_MODEL_P2_WINDOW) return TN_MODEL_INVALID;
     unsigned op = d->cmd & 255, s = stride(d);
     bool clip = d->cmd & TN_F_RELU6, add = d->cmd & TN_F_ADD, silu = d->cmd & TN_F_SILU;
     bool pool = op == TN_MAXPOOL || op == TN_AVGPOOL;
@@ -99,7 +99,9 @@ int tn_model_check(tn_model_profile profile, const tn_op_desc *d) {
     } else {
         unsigned radius = kernel_size(op) / 2;
         unsigned h = (d->hin + s - 1) / s, w = (d->win + s - 1) / s;
-        if (op == TN_UP2) { h *= 2; w *= 2; }
+        if (op == TN_UP2 || op == TN_BILINEAR2) { h *= 2; w *= 2; }
+        if (op == TN_BILINEAR2 && (d->win * (ci / 4) > 2047 ||
+            d->lhs_mul || d->lhs_shift || d->rhs_mul || d->rhs_shift)) return TN_MODEL_EXEC;
         if (op == TN_GAP) h = w = 1;
         if (d->hout != h || d->wout != w ||
             !same_axis(d->hin, d->top, d->bottom, radius, s) ||
@@ -107,8 +109,7 @@ int tn_model_check(tn_model_profile profile, const tn_op_desc *d) {
             return TN_MODEL_EXEC;
     }
 
-    /* Use full lengths even for UP2. Hardware truncates opix to 16 bits in
-     * its span check. Never let that admit a write outside a host slot. */
+    /* Both resize outputs can exceed 65535 pixels. Check the full physical span. */
     uint32_t in = (uint32_t)d->hin * d->win * align4(ci), out = output_bytes(d);
     if (!fits(profile, d->x, in) || !fits(profile, d->y, out) || d->x == d->y ||
         (rhs && d->y == d->rhs) || ((clip || op == TN_RELU6) && d->clip_min > d->clip_max))
@@ -249,7 +250,7 @@ static int mac(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
     int8_t *y = at(m, d->y);
     unsigned op = d->cmd & 255, k = dot_length(d), side = kernel_size(op);
     bool dw = op == TN_DW || op == TN_DW5;
-    bool expanded = m->profile == TN_MODEL_P0_TILE;
+    bool expanded = m->profile >= TN_MODEL_P0_TILE;
     bool share = expanded && d->cin <= 452 && d->cout >= 8;
     bool wide = op == TN_DENSE3 && d->cin > 140 && !share;
     bool spatial = dw || op == TN_CONV3;
@@ -321,17 +322,43 @@ static void softmax(const tn_op_desc *d, const int8_t *x, int8_t *y, const int8_
     }
 }
 
-static void pool(const tn_op_desc *d, const int8_t *x, int8_t *y, tn_model_result *r) {
+/* Asymmetric 2x. Clamp each of the four original input coordinates.
+ * Round once after summing raw INT8 values, including negative half ties. */
+static void bilinear2(const tn_op_desc *d, const int8_t *x, int8_t *y) {
+    unsigned pitch = d->win * d->cin;
+    for (unsigned i = 0; i < d->hout; ++i) {
+        unsigned top = i / 2, bottom = (i + 1) / 2;
+        if (bottom == d->hin) bottom = top;
+        for (unsigned j = 0; j < d->wout; ++j) {
+            unsigned left = j / 2, right = (j + 1) / 2;
+            if (right == d->win) right = left;
+            for (unsigned c = 0; c < d->cin; ++c) {
+                unsigned a = left * d->cin + c, b = right * d->cin + c;
+                *y++ = mean(x[top * pitch + a] + x[top * pitch + b] +
+                            x[bottom * pitch + a] + x[bottom * pitch + b], 4);
+            }
+        }
+    }
+}
+
+static void pool(tn_model_profile profile, const tn_op_desc *d, const int8_t *x, int8_t *y, tn_model_result *r) {
     unsigned op = d->cmd & 255;
     unsigned kh = op == TN_MAX5 ? 5 : d->lhs_mul >> 8;
     unsigned kw = op == TN_MAX5 ? 5 : d->lhs_mul & 255;
+    bool fast = profile == TN_MODEL_P2_WINDOW && stride(d) == 2 &&
+        !(d->top | d->bottom | d->left | d->right) && d->win * (d->cin / 4) <= 2047 &&
+        ((op == TN_AVGPOOL && kh == 2 && kw == 2) || (op == TN_MAXPOOL && kh == 3 && kw == 3));
+    if (fast) {
+        /* Every covered input word is read once. VALID can omit the trailing row/column. */
+        r->read_words += ((d->hout - 1) * 2 + kh) * ((d->wout - 1) * 2 + kw) * (d->cin / 4);
+    }
     for (unsigned p = 0; p < (unsigned)d->hout * d->wout; ++p) {
         int taps[25], n = 0;
         for (unsigned ky = 0; ky < kh; ++ky) for (unsigned kx = 0; kx < kw; ++kx) {
             int ip = pixel(d, p, ky, kx);
             if (ip >= 0) taps[n++] = ip * d->cin;
         }
-        r->read_words += n * d->cin / 4;
+        if (!fast) r->read_words += n * d->cin / 4;
         for (int c = 0; c < d->cin; ++c) {
             int best = -128, sum = 0;
             for (int i = 0; i < n; ++i) {
@@ -376,6 +403,10 @@ static int execute(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
         r->read_words += n * words;
         break;
     }
+    case TN_BILINEAR2:
+        bilinear2(d, x, y);
+        r->read_words += (unsigned)d->hin * d->win * (d->cin / 4);
+        break;
     case TN_UP2:
         for (unsigned p = 0; p < pixels; ++p) {
             unsigned ip = (p / d->wout / 2) * d->win + p % d->wout / 2;
@@ -396,7 +427,7 @@ static int execute(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
         r->read_words += words;
         break;
     case TN_MAX5: case TN_MAXPOOL: case TN_AVGPOOL:
-        pool(d, x, y, r);
+        pool(m->profile, d, x, y, r);
         break;
     case TN_IM2COL3:
         for (unsigned p = 0; p < pixels; ++p) for (int t = 0; t < 9; ++t) {
@@ -441,7 +472,7 @@ static int execute(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
 static bool ready(const tn_model *m, tn_model_result *r) {
     if (!r) return false;
     memset(r, 0, sizeof *r);
-    return m && m->sdram && m->bytes >= TN_MODEL_BYTES && (unsigned)m->profile <= TN_MODEL_P0_TILE;
+    return m && m->sdram && m->bytes >= TN_MODEL_BYTES && (unsigned)m->profile <= TN_MODEL_P2_WINDOW;
 }
 
 static int finish(tn_model_result *r, int err) {

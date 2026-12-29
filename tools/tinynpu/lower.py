@@ -1,4 +1,4 @@
-"""Static FP32 ONNX to calibrated TinyNPU P2 full_pipe instructions.
+"""Static FP32 ONNX to calibrated TinyNPU instructions.
 
 Tensor metadata uses logical ONNX NCHW or NC shapes. The backend converts to
 NHWC4. Only explicit, shape-compatible integer implementations are emitted.
@@ -15,7 +15,7 @@ from .frontend import initializers, shapes
 
 CONV3, PW, DW, ADD, CLIP, GAP, FC = range(1, 8)
 UP2, CONCAT, SLICE, DENSE3 = 8, 9, 10, 14
-MAXPOOL, AVGPOOL, DW5, LUT, MUL, SOFTMAX = range(15, 21)
+MAXPOOL, AVGPOOL, DW5, LUT, MUL, SOFTMAX, BILINEAR2 = range(15, 22)
 CPU_RESIZE_LINEAR, CPU_RESIZE_NEAREST, CPU_PAD, CPU_SUB, CPU_TRANSPOSE, CPU_MAXPOOL, CPU_AVGPOOL = range(1, 8)
 CPU_FALLBACKS = {'Resize', 'Pad', 'Sub', 'Transpose', 'MaxPool', 'AveragePool'}
 MAX_I32 = (1 << 31) - 1
@@ -155,7 +155,8 @@ def quantize_weights(weights, bias, sx, sy, zx):
 
 
 class Lowering:
-    def __init__(self, model, ranges, *, hybrid=False):
+    def __init__(self, model, ranges, *, hybrid=False, window_fast=False):
+        self.window_fast = window_fast
         self.model = model
         self.ranges = ranges
         self.shapes = shapes(model)
@@ -657,11 +658,18 @@ class Lowering:
         ih,iw,ci = self.dims(x)
         oh,ow,co = logical_dims(self.shape(y))
         a = attrs(node)
-        if node.op_type!='Resize' or a.get('mode',b'nearest') != b'nearest' or (oh,ow,co)!=(2*ih,2*iw,ci):
-            raise ValueError("Resize supports exact 2x nearest-neighbor NCHW only")
+        method = a.get('mode', b'nearest')
+        linear = method == b'linear' and self.window_fast
+        if node.op_type!='Resize' or (method != b'nearest' and not linear) or (oh,ow,co)!=(2*ih,2*iw,ci):
+            raise ValueError("Resize requires exact 2x NCHW, linear mode needs target p2_p2")
+        if linear and iw * (ci // 4) > 2047:
+            raise ValueError("BILINEAR2 row exceeds 2047 words")
         mode = a.get('coordinate_transformation_mode',b'half_pixel')
         nearest = a.get('nearest_mode',b'round_prefer_floor')
-        if not ((mode==b'asymmetric' and nearest==b'floor') or
+        if linear:
+            if mode != b'asymmetric' or a.get('keep_aspect_ratio_policy', b'stretch') != b'stretch':
+                raise ValueError("BILINEAR2 requires asymmetric coordinates and stretch")
+        elif not ((mode==b'asymmetric' and nearest==b'floor') or
                 (mode in (b'half_pixel',b'pytorch_half_pixel') and nearest in (b'round_prefer_floor',b'round_prefer_ceil'))):
             raise ValueError("Resize coordinate/rounding mode does not equal RTL replication")
         if len(self.shape(x))!=4 or int(a.get('antialias',0)) or a.get('exclude_outside',0):
@@ -688,7 +696,7 @@ class Lowering:
                 raise ValueError("Resize scales must be exact 2x spatial, 1x elsewhere")
         else:
             raise ValueError("Resize requires a constant sizes or scales input")
-        self.emit(UP2,x,y,self.shape(y),domain=self.domain(x))
+        self.emit(BILINEAR2 if linear else UP2,x,y,self.shape(y),domain=self.domain(x))
 
     def cpu_resize(self,node,y,reason):
         x = node.input[0]
@@ -987,6 +995,6 @@ class Lowering:
         self.steps = fused
 
 
-def lower(model, ranges, *, fuse_residuals=True, hybrid=False):
+def lower(model, ranges, *, fuse_residuals=True, hybrid=False, window_fast=False):
     """Return instructions, physical tensor metadata, input and output names."""
-    return Lowering(model,ranges,hybrid=hybrid).lower(fuse_residuals=fuse_residuals)
+    return Lowering(model,ranges,hybrid=hybrid,window_fast=window_fast).lower(fuse_residuals=fuse_residuals)

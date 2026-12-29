@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# C-only by default. --rtl replays packed files on full_pipe or TN_P2=p0/p1.
+# C-only by default. --rtl replays packed files on full_pipe or TN_P2=p0/p1/p2.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $# -gt 1 || ( $# == 1 && $1 != --rtl ) ]]; then
@@ -9,9 +9,9 @@ fi
 export TN_P2=${TN_P2:-full_pipe}
 if [[ $TN_P2 == p0 ]]; then export TN_P0=${TN_P0:-tile,fast,write,chain}; fi
 out=work/tn_model
-if [[ $TN_P2 == p1 ]]; then
+if [[ $TN_P2 == p1 || $TN_P2 == p2 ]]; then
     export TN_P0=tile,fast,write,chain
-    out=work/tn_model_p1
+    out=work/tn_model_$TN_P2
 elif [[ -n ${TN_P0:-} ]]; then out=work/tn_model_p0
 elif [[ ${TN_P0_CASES:-0} == 1 ]]; then out=work/tn_model_p0_base
 fi
@@ -22,6 +22,7 @@ if [[ ${SANITIZE:-0} == 1 ]]; then
 fi
 cc "${flags[@]}" tools/tinynpu/tn_model.c dv/tb_tn_model.c -lm -o "$out/test"
 "$out/test"
+if [[ $TN_P2 == p2 ]]; then flags+=(-DTN_WINDOW_FAST); fi
 if [[ ,${TN_P0:-}, == *,tile,* ]]; then flags+=(-DTN_P0_TILE); fi
 cc "${flags[@]}" tools/tinynpu/tn_model.c tools/tinynpu/reference_runner.c \
     sdk/bsp/tiny_npu_hybrid.c -o "$out/reference_runner"

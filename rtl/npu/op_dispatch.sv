@@ -38,7 +38,11 @@ module op_dispatch (
 `ifdef TN_LUT
 `ifdef TN_MUL
 `ifdef TN_P2_SOFTMAX
+`ifdef TN_WINDOW_FAST
+    localparam MAX_OP=21;
+`else
     localparam MAX_OP=20;
+`endif
 `else
     localparam MAX_OP=19;
 `endif

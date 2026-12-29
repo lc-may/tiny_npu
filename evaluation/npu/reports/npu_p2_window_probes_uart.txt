@@ -1,0 +1,49 @@
+COM27 SRAM p2_p2 BOOT=True
+fs_sha256=BE92F4597FD42E7139F7D65BE83CD653A7731FA9549F6DFE3165CD60CE53B7E8 repeat=2
+firmware_sha256=72dfa203ed7ed1015fbb449874a628fc95ceb891c334e8a6c895001425b91f80
+YOLO1 baud=500000 device=GW2AR-18C
+W avg2_s2.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W avg2_s2.cmd addr=0x30750000 bytes=64 crc=D31777F1 PASS
+avg2_s2-npu rc=0 status=2 index=0 cycles=2918 fetch=23 exec=2894 reads=1024 writes=256 hz=54000000 cpu_ticks=1685
+head stride=1 bytes=1024 crc=2A7ACE47
+avg2_s2-npu matched=1024 bytes PASS
+W avg2_s2.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W avg2_s2.cmd addr=0x30750000 bytes=64 crc=D31777F1 PASS
+avg2_s2-npu-r2 rc=0 status=2 index=0 cycles=2917 fetch=23 exec=2893 reads=1024 writes=256 hz=54000000 cpu_ticks=1685
+head stride=1 bytes=1024 crc=2A7ACE47
+avg2_s2-npu-r2 matched=1024 bytes PASS
+W bilinear2.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W bilinear2.cmd addr=0x30750000 bytes=64 crc=2316DB53 PASS
+bilinear2-npu rc=0 status=2 index=0 cycles=26031 fetch=23 exec=26007 reads=1024 writes=4096 hz=54000000 cpu_ticks=13247
+head stride=1 bytes=2048 crc=51355099
+head stride=1 bytes=2048 crc=E3FCB77B
+head stride=1 bytes=2048 crc=AB9B6D6E
+head stride=1 bytes=2048 crc=A9698CB7
+head stride=1 bytes=2048 crc=A4BE90A9
+head stride=1 bytes=2048 crc=2228BE1A
+head stride=1 bytes=2048 crc=1DE12BC1
+head stride=1 bytes=2048 crc=86F62EE1
+bilinear2-npu matched=16384 bytes PASS
+W bilinear2.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W bilinear2.cmd addr=0x30750000 bytes=64 crc=2316DB53 PASS
+bilinear2-npu-r2 rc=0 status=2 index=0 cycles=26055 fetch=23 exec=26031 reads=1024 writes=4096 hz=54000000 cpu_ticks=13247
+head stride=1 bytes=2048 crc=51355099
+head stride=1 bytes=2048 crc=E3FCB77B
+head stride=1 bytes=2048 crc=AB9B6D6E
+head stride=1 bytes=2048 crc=A9698CB7
+head stride=1 bytes=2048 crc=A4BE90A9
+head stride=1 bytes=2048 crc=2228BE1A
+head stride=1 bytes=2048 crc=1DE12BC1
+head stride=1 bytes=2048 crc=86F62EE1
+bilinear2-npu-r2 matched=16384 bytes PASS
+W max3_s2.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W max3_s2.cmd addr=0x30750000 bytes=64 crc=35D8ED2A PASS
+max3_s2-npu rc=0 status=2 index=0 cycles=2638 fetch=23 exec=2614 reads=900 writes=196 hz=54000000 cpu_ticks=1562
+head stride=1 bytes=784 crc=3F805B5F
+max3_s2-npu matched=784 bytes PASS
+W max3_s2.cmd.rgbx addr=0x30390000 bytes=4096 crc=D9AF6AD5 PASS
+W max3_s2.cmd addr=0x30750000 bytes=64 crc=35D8ED2A PASS
+max3_s2-npu-r2 rc=0 status=2 index=0 cycles=2597 fetch=23 exec=2573 reads=900 writes=196 hz=54000000 cpu_ticks=1521
+head stride=1 bytes=784 crc=3F805B5F
+max3_s2-npu-r2 matched=784 bytes PASS
+FreeRTOS V11.3.3 sram+yolo tick PASS

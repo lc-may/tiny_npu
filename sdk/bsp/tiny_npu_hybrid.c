@@ -217,7 +217,7 @@ static int valid_npu(const tn_op_desc *d, uint32_t flags) {
     uint32_t op = d->cmd & 255u;
     uint32_t step = (d->cmd >> TN_STEP_SHIFT) & 3u;
     if ((d->cmd >> 24) != 1 || (d->cmd & 0x00fcf800u) ||
-        op < TN_CONV3 || op > TN_SOFTMAX || (step != 1 && step != 2) ||
+        op < TN_CONV3 || op > TN_BILINEAR2 || (step != 1 && step != 2) ||
         d->hin > 224u || d->win > 224u || d->cin > 1280u || d->cout > 1280u ||
         (uint32_t)d->hout * d->wout > 65535u ||
         d->reserved || !shape_and_slots(d, flags) || !valid_params(d, flags)) return 0;

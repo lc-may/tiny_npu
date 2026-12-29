@@ -1,4 +1,4 @@
-"""Allocate P2 full_pipe tensor slots and emit the TinyNPU v1 wire ABI."""
+"""Allocate tensor slots and emit the TinyNPU v1 wire ABI."""
 import math
 import struct
 
@@ -23,7 +23,7 @@ F_SILU = 1 << 10
 
 OP_NAMES = ("", "CONV3", "PW", "DW", "ADD", "CLIP", "GAP", "FC", "UP2",
             "CONCAT", "SLICE", "MAX5", "IM2COL3", "SILU", "DENSE3",
-            "MAXPOOL", "AVGPOOL", "DW5", "LUT", "MUL", "SOFTMAX")
+            "MAXPOOL", "AVGPOOL", "DW5", "LUT", "MUL", "SOFTMAX", "BILINEAR2")
 WEIGHTED = {1, 2, 3, 7, 14, 17}
 # Hybrid runtime consumes an aligned header, stage records, and NPU descriptors.
 # Each CPU stage uses the descriptor layout with a separate opcode namespace.
@@ -75,7 +75,7 @@ def _validate_quant(tensor, name):
 
 def _validate_step(step, tensors):
     code = int(step["code"])
-    _require(1 <= code <= 20, f"Unknown opcode {code}")
+    _require(1 <= code < len(OP_NAMES), f"Unknown opcode {code}")
     x = tensors[step["x"]]
     y = tensors[step["y"]]
     rhs = tensors[step["rhs"]] if step["rhs"] is not None else None
@@ -156,15 +156,18 @@ def _validate_step(step, tensors):
         _require(ci == co, "Pooling channel count mismatch")
     elif code == 6:
         _require(oh == 1 and ow == 1, "GAP output must be 1x1")
-    elif code == 8:
-        _require(oh == 2*h and ow == 2*w, "UP2 must double both axes")
+    elif code in (8, 21):
+        _require(oh == 2*h and ow == 2*w, "Resize must double both axes")
+        if code == 21:
+            _require(w * (ci // 4) <= 2047 and not any((lm, ls, rm, rs)),
+                     "BILINEAR2 needs a row of at most 2047 words and zero D12..D15")
     else:
         _require(oh == (h + s - 1) // s and ow == (w + s - 1) // s,
                  "Output must follow hardware SAME geometry")
 
-    if code in (3, 4, 5, 6, 8, 11, 13, 15, 16, 17, 18, 19, 20):
+    if code in (3, 4, 5, 6, 8, 11, 13, 15, 16, 17, 18, 19, 20, 21):
         _require(ci == co, "Input and output channel counts must match")
-    if code in (5, 6, 8, 9, 10, 11, 12, 13, 15, 16):
+    if code in (5, 6, 8, 9, 10, 11, 12, 13, 15, 16, 21):
         _require(_same_domain(x, y), "This opcode requires identical input/output quantization")
     if code == 5:
         _require(zm == zx and lo <= hi, "CLIP requires zm == zx and an ordered interval")

@@ -10,11 +10,14 @@
 | `npu_p1_*`、`npu_p2_*` | P1/P2 各阶段仿真、资源和板测结果 |
 | [P1 访存 RTL 对照](npu_p1_memory_rtl.csv)、[指令板测](npu_p1_memory_board.csv) | [P1.1～P1.4](../../../docs/npu_p1_memory_zh.md) 的 47 组指令、[取指压力测试](npu_p1_memory_fetch.txt)和[板测日志](npu_p1_memory_uart.txt) |
 | [P1 公开网络板测](npu_p1_memory_public_board.csv)、[串口日志](npu_p1_memory_public_uart.txt) | 同一组输入的两轮 P1 板测、P0 实板基线及 P1 流式 RTL 周期 |
+| [P2 指令回归](npu_p2_window_board.csv)、[串口日志](npu_p2_window_uart.txt) | [P2.1～P2.4](../../../docs/npu_p2_window_zh.md) 的 67 组实板测试，附 [ONNX 三算子串联日志](npu_p2_window_onnx_uart.txt) |
+| [P2 单算子板测](npu_p2_window_probes.csv)、[RTL](npu_p2_window_rtl.csv)、[串口日志](npu_p2_window_probes_uart.txt) | 两种池化和 2 倍双线性放大与 P1 的同输入对照，含 Vela High End 估算周期 |
 | [P0 RTL 对照](npu_p0_compare.csv)、[板测](npu_p0_board.csv)、[视觉模型](npu_p0_public_board.csv) | [P0 优化](../../../docs/npu_p0_zh.md)的 42 组测试与四个网络用时，附[算子日志](npu_p0_uart.txt)和[模型日志](npu_p0_public_uart.txt) |
 | [npu_c_model.csv](npu_c_model.csv)、[UART 日志](npu_c_model_uart.txt) | [C11 参考模型](../../../docs/npu_c_model_zh.md)、RTL 和 P2 full_pipe 实板的 34 组输出及计数对比 |
 | `npu_hybrid_fpga_*` | TNHY 混合 Runtime 实体 FPGA 回归、各模式 UART 与 CPU/NPU 时间统计 |
 | `npu_u55_public_*`、`npu_u55_kws_*` | 固定公开模型 U55 Vela 编译、TinyNPU 转换、参考数值与 FPGA 实测记录 |
-| [五模型效率](npu_u55_32_efficiency.csv)、[20 组单算子](npu_u55_32_probes.csv)、[P1 流式 RTL](npu_u55_32_p1_rtl.csv)、[单算子与 KWS 串口日志](npu_u55_32_p1_uart.txt) | [P1 与 U55-32 对比](../../../docs/npu_vs_u55_32_zh.md)采用四个视觉网络、KWS 和 20 组单算子的实板计数。用[回放脚本](../u55/replay_u55_32.py)准备测试包，由[统计脚本](../u55/compare_u55_32.py)核对板测并汇总 Vela 估算、绘图 |
+| [P2 视觉模型实测](npu_p2_window_public_board.csv)、[串口日志](npu_p2_window_public_uart.txt) | 四个公开视觉网络的两次板测、RTL 周期、局部池化与双线性指令数，用[验证脚本](../../../dv/p2_compare.py)核对 |
+| [五模型效率](npu_u55_32_efficiency.csv)、[20 组单算子](npu_u55_32_probes.csv)、[P2 流式 RTL](npu_u55_32_p2_rtl.csv)、[单算子与 KWS 串口日志](npu_u55_32_p2_uart.txt) | [P2 与 U55-32 对比](../../../docs/npu_vs_u55_32_zh.md)采用四个视觉网络、KWS 和 20 组单算子的实板计数。用[回放脚本](../u55/replay_u55_32.py)准备测试包，由[统计脚本](../u55/compare_u55_32.py)核对板测并汇总 Vela 估算、绘图 |
 | `yolo_*` | 检测仿真与实物照片的历史评估 |
 
 常用记录入口包括 [P2 FPGA 资源及位流 SHA-256](npu_p2_fpga.csv)、[P2 板测明细](npu_p2_board.csv)、[P2 full_pipe RTL 回归](npu_p2_full_pipe_rtl.csv)、[P2 full_pipe 串口记录](npu_p2_full_pipe_p2_final_uart.txt) 和 [20 个固定规格对照](npu_p2_probes.csv)。

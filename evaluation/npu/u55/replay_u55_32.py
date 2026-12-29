@@ -1,4 +1,4 @@
-"""Replay fixed operator and KWS fixtures on P1 streaming RTL, and optionally prepare a board suite."""
+"""Replay U55-32 operator and KWS fixtures on TinyNPU and optionally prepare a board suite."""
 import argparse
 import csv
 import json
@@ -14,19 +14,29 @@ import numpy as np
 from ai_edge_litert.interpreter import Interpreter, OpResolverType
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from p1_cases import A, BASE, full_tests, probe
+from p1_cases import A, BASE, descriptor, full_tests, probe
 import p2_cases
 import p2_softmax
 from sdk.app.u55_models.tools import kws_board
 from sdk.app.u55_models.tools.common import P1_ROOT, REPO_ROOT, packet, write_vectors
 
 
-def operators(folder):
+def operators(folder, build, windows_only):
     # Same packers, seeds and RHS placement as the original FPGA suites.
+    paths = []
     for name, cmd, params, image, _ in full_tests():
+        if windows_only and name not in ("max3_s2", "avg2_s2", "bilinear2"):
+            continue
+        if build == "p2" and name == "bilinear2":
+            cmd = descriptor(21, 16, 16, 16, 16, out=(32, 32))
+        paths.append(folder / (name + ".cmd"))
         write_vectors(folder, name, cmd, params, image)
         if name in ("add", "concat", "mul_channel"):
             (folder / (name + ".cmd.rhs")).write_bytes(probe(name)[1][1].tobytes())
+    if windows_only:
+        if len(paths) != 3:
+            raise ValueError("Expected all three P2 window probes")
+        return sorted(paths)
     dense = next(case for case in p2_cases.cases() if case.name == "dense3_c256")
     write_vectors(folder, dense.name, *dense.encode())
     p2_softmax.FOLDER = folder / "softmax_cases"
@@ -34,7 +44,7 @@ def operators(folder):
     for extension in (".cmd", ".cmd.params", ".cmd.rgbx"):
         name = "softmax" + extension
         (folder / name).write_bytes((p2_softmax.FOLDER / name).read_bytes())
-    paths = sorted(folder.glob("*.cmd"))
+    paths = sorted(paths + [folder / (dense.name + ".cmd"), folder / "softmax.cmd"])
     if len(paths) != 20:
         raise ValueError("Expected all 20 probes")
     return paths
@@ -103,7 +113,7 @@ def replay(paths, hybrid, build):
                    crc32=f"{crc32(trace[-final_bytes:]):08X}")
 
 
-def prepare_board(folder, paths, rows, kws_address):
+def prepare_board(folder, paths, rows, kws_address, build):
     cases = []
     for path, row in zip(paths, rows, strict=True):
         hybrid = row["kind"] == "kws_hybrid"
@@ -125,24 +135,35 @@ def prepare_board(folder, paths, rows, kws_address):
             case["rhs"] = packet(folder, path.name + ".rhs", rhs - BASE)
         (folder / (path.stem + ".gold")).write_bytes(Path(str(path) + ".tensors").read_bytes()[-size:])
         cases.append(case)
-    (folder / "plan.json").write_text(json.dumps(dict(target="p2_p1", cases=cases), indent=2) + "\n")
+    (folder / "plan.json").write_text(json.dumps(dict(target="p2_" + build, cases=cases), indent=2) + "\n")
 
 
 def main(build="p1"):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--prepare-board", action="store_true", help="Keep vectors in work/p1/u55_32_p1")
+    parser.add_argument("--prepare-board", action="store_true", help="Keep vectors in work/p1/u55_32_<build>")
+    if build == "p1":
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument("--windows", action="store_true", help="Run only the P2 window probes")
+        mode.add_argument("--p2", action="store_true", help="Run all 20 probes and five KWS samples on P2")
     args = parser.parse_args()
-    if args.prepare_board and build != "p1":
-        parser.error("The board suite requires -P2 p1")
+    windows_only = build == "p1" and args.windows
+    if build == "p1" and (windows_only or args.p2):
+        build = "p2"
+    if args.prepare_board and build == "p0":
+        parser.error("Board suites require -P2 p1 or -P2 p2")
     with TemporaryDirectory(prefix=f"u55-{build}-") as temp:
-        folder = P1_ROOT / "u55_32_p1" if args.prepare_board else Path(temp)
+        # Keep the smaller P2 window regression and its UART evidence separate.
+        suite = "u55_32_p2_all" if build == "p2" and not windows_only else "u55_32_" + build
+        folder = P1_ROOT / suite if args.prepare_board else Path(temp)
         folder.mkdir(parents=True, exist_ok=True)
-        probes = operators(folder)
+        probes = operators(folder, build, windows_only)
         rows = list(replay(probes, False, build))
-        samples, output_address = kws(folder)
-        rows.extend(replay(samples, True, build))
+        samples, output_address = [], None
+        if not windows_only:
+            samples, output_address = kws(folder)
+            rows.extend(replay(samples, True, build))
         if args.prepare_board:
-            prepare_board(folder, probes + samples, rows, output_address)
+            prepare_board(folder, probes + samples, rows, output_address, build)
     writer = csv.DictWriter(sys.stdout, fieldnames=rows[0].keys(), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

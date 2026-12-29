@@ -139,7 +139,30 @@ static void errors(void) {
     assert(tn_model_step(&small, &d, &r) == TN_MODEL_INVALID);
 }
 
+static void windows(void) {
+    const tn_model p2 = {ram, sizeof ram, TN_MODEL_P2_WINDOW};
+    tn_op_desc d = op(TN_BILINEAR2);
+    d.win = 2; d.wout = 4; d.hout = 2; d.zx = d.zy = -17;
+    const int8_t row[] = {-128, 127, 0, 0, -64, 64, -1, 1, 1, 0, -1, 1, 1, 0, -1, 1};
+    memcpy(x, row, 4); memcpy(x+4, row+8, 4);
+    assert(tn_model_check(TN_MODEL_P0_TILE, &d) == TN_MODEL_HEADER);
+    assert(tn_model_step(&p2, &d, &r) == 0 && r.read_words == 2 && r.write_words == 8);
+    assert(!memcmp(y, row, 16) && !memcmp(y+16, row, 16));
+    d.lhs_mul = 1;
+    assert(tn_model_check(p2.profile, &d) == TN_MODEL_EXEC);
+    d.lhs_mul = 0; d.win = 128; d.wout = 256; d.cin = d.cout = 64;
+    assert(tn_model_check(p2.profile, &d) == TN_MODEL_EXEC);
+    d = op(TN_MAXPOOL);
+    d.cmd += 1u << TN_STEP_SHIFT;
+    d.hin = d.win = 6; d.hout = d.wout = 2; d.lhs_mul = 0x303;
+    memset(x, -128, 144); x[4 * (2 * 6 + 2)] = 127;
+    assert(!tn_model_step(&p2, &d, &r) && r.read_words == 25);
+    for (int i = 0; i < 16; ++i) assert(y[i] == (i%4 ? -128 : 127));
+    assert(!tn_model_step(&model, &d, &r) && r.read_words == 36);
+}
+
 int main(void) {
+    windows();
     arithmetic();
     errors();
     puts("PASS TinyNPU C11: arithmetic, SiLU 256/256, tail lanes, DMA counts, list and error handling");

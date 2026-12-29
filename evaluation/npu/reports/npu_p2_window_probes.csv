@@ -1,0 +1,4 @@
+probe,input_crc32,output_crc32,p1_mean_cycles,p2_trial1,p2_trial2,p2_mean_cycles,p2_rtl_cycles,speedup,p2_ms,p1_bytes,p2_bytes,p2_reads,p2_writes,vela_high_end_est_cycles
+avg2_s2,D9AF6AD5,2A7ACE47,23068.0,2918,2917,2917.5,2917,7.9068,0.054028,5120,5120,1024,256,3022
+max3_s2,D9AF6AD5,3F805B5F,20573.0,2638,2597,2617.5,2621,7.8598,0.048472,7840,4384,900,196,2814
+bilinear2,D9AF6AD5,E6FB224A,429915.0,26031,26055,26043,26039,16.5079,0.482278,112656,20480,1024,4096,34630

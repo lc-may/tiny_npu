@@ -81,6 +81,10 @@ module tn_geometry (
 `endif
             mb={6'b0,yo};
         end
+`ifdef TN_WINDOW_FAST
+        // A 2x resize can exceed 65535 output pixels. Use the full input area.
+        else if (calc_ysize && (op==8 || op==21)) begin ma=ipix; mb={4'b0,yo,2'b0}; end
+`endif
         else if (calc_ysize) begin ma=opix; mb={6'b0,yo}; end
     end
     always @(posedge clk) begin
@@ -102,7 +106,14 @@ module tn_geometry (
                     (step2 && !wi[0] && pad[31:16]==16'h0100);
 `ifdef TN_YOLO
     localparam UP2=8, CAT=9, SLICE=10, MAX5=11, COL3=12, SILU=13;
-    wire route=op>=UP2 && !dense && !dw5, upsample=op==UP2;
+    wire route=op>=UP2 && !dense && !dw5;
+`ifdef TN_WINDOW_FAST
+    wire upsample=op==UP2 || op==21;
+    wire bad_resize=op==21 && (|d[511:384] || |pitch_words[16:11]);
+`else
+    wire upsample=op==UP2;
+    wire bad_resize=0;
+`endif
     wire window3=spatial || dense || op==COL3;
 `ifdef TN_POOL
     // D12 两个低字节给出 Kw、Kh。验证 (out-1)*stride <= N+pad-K < out*stride。
@@ -156,7 +167,7 @@ module tn_geometry (
         (op==CAT && (!slot(rb) || rb==yb || zr!=zx || co<=ci)) ||
         (op==SLICE && (|d[415:395] || |d[385:384] || ({5'b0,d[394:384]}+co)>ci)) ||
         (op==COL3 && co!=ci+(ci<<3)) || (op==SILU && zx!=0) ||
-        ((op==UP2 || op==MAX5 || op==SILU) && ci!=co));
+        bad_resize || ((upsample || op==MAX5 || op==SILU) && ci!=co));
 `else
     wire route=0, upsample=0, bad_span=0, bad_route=0;
     wire local_pool=0, pool_bad=0;

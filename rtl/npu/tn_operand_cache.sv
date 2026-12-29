@@ -5,6 +5,12 @@
 module tn_operand_cache (
     input wire clk, spatial, step2, xfill, wfill,
     input wire [31:0] fill_word, weight_word,
+`ifdef TN_WINDOW_FAST
+    input wire window, window_fill,
+    input wire [10:0] window_index,
+    input wire [1:0] window_bank,
+    input wire [31:0] window_word,
+`endif
     input wire [7:0] cx, col,
     input wire [2:0] line_bank, tx, ty,
     input wire [1:0] row,
@@ -39,15 +45,31 @@ module tn_operand_cache (
 `else
     wire [10:0] xread=offset+{2'd0,k[10:2]};
 `endif
+    // Keep the RAM ports synchronous. The two engines are mutually exclusive.
+`ifdef TN_WINDOW_FAST
+    wire [10:0] write_addr_x=window ? window_index : xwrite;
+    wire [31:0] xdata=window ? window_word : fill_word;
+    wire [1:0] write_bank=window ? window_bank : row;
+    wire write_valid=window ? window_fill : xfill;
+`else
+    wire [10:0] write_addr_x=xwrite;
+    wire [31:0] xdata=fill_word;
+    wire [1:0] write_bank=row;
+    wire write_valid=xfill;
+`endif
     genvar bank;
     generate for (bank=0;bank<4;bank=bank+1) begin: cache
         reg [31:0] xbuf[0:(1<<AW)-1];
         reg [31:0] out;
         localparam [7:0] B=bank;
         wire [7:0] sx=cx+{5'b0,tx}+(step2 ? (B<<1) : B);
-        wire [10:0] read_index=spatial ? {ty,sx} : xread;
+        wire [10:0] read_index=
+`ifdef TN_WINDOW_FAST
+            window ? window_index :
+`endif
+            spatial ? {ty,sx} : xread;
         always @(posedge clk) begin
-            if (xfill && (spatial || row==bank)) xbuf[xwrite[AW-1:0]]<=fill_word;
+            if (write_valid && (spatial || write_bank==bank)) xbuf[write_addr_x[AW-1:0]]<=xdata;
             out<=xbuf[read_index[AW-1:0]];
         end
         assign pixels[bank*32+:32]=out;
