@@ -12,9 +12,11 @@ from sdk.app.u55_models.tools.common import P1_ROOT, REPO_ROOT, packet, write_ve
 
 BASE, A, B, C = 0x30000000, 0x30390000, 0x304D0000, 0x30610000
 PARAM2, LIST, SCRATCH = 0x30630000, 0x30750000, 0x30760000
-P0 = bool(os.environ.get("TN_P0")) or os.environ.get("TN_P2") == "p0"
+P1 = os.environ.get("TN_P2") == "p1"
+P0 = P1 or bool(os.environ.get("TN_P0")) or os.environ.get("TN_P2") == "p0"
 P0_CASES = P0 or os.environ.get("TN_P0_CASES") == "1"
-FOLDER = P1_ROOT / ("tn_model_p0" if P0 else "tn_model_p0_base" if P0_CASES else "tn_model")
+FOLDER = P1_ROOT / ("tn_model_p1" if P1 else "tn_model_p0" if P0 else
+                    "tn_model_p0_base" if P0_CASES else "tn_model")
 PED = REPO_ROOT / "evaluation/npu/yolo/ped035"
 DESC = struct.Struct("<6I6H4B6bH4I")
 CLIP, ADD, SILU = 256, 512, 1024
@@ -119,6 +121,15 @@ def vectors():
     yield ("ped035", (PED / "ped.cmd").read_bytes(), image,
            (PED / "ped.cmd.params").read_bytes(), b"", b"")
 
+    if P1:
+        # Keep the existing suite byte-identical. Exercise both banks, tails,
+        # channel wrap inside the vector and the largest four-pixel PW read.
+        yield simple("p1_add_tail", 4, h=5, w=7, ci=4, rhs=data(140), scales=(3, 2, 5, 3))
+        yield simple("p1_mul_wrap", 19, ci=44, rhs=data(44), scales=(7, 5, 1, 0))
+        yield simple("p1_mul_one", 19, ci=4, rhs=data(4), scales=(7, 5, 1, 0))
+        yield simple("p1_mul_tail", 19, ci=12, rhs=data(180), scales=(7, 5, 0, 0))
+        yield mac("p1_pw_max", 2, 3, 9, 1280, 8)
+
 
 def generate(runner):
     FOLDER.mkdir(parents=True, exist_ok=True)
@@ -186,7 +197,7 @@ def compare(board):
                                         case["read_words"], case["write_words"]):
             raise ValueError(f"{name}: RTL counts differ from standalone C")
         if board:
-            folder = FOLDER / ("board-p2_p0" if P0 else "board-p2_full_pipe")
+            folder = FOLDER / ("board-p2_p1" if P1 else "board-p2_p0" if P0 else "board-p2_full_pipe")
             raw = (folder / (name + "-npu.raw")).read_bytes()
             stats = json.loads((folder / (name + "-npu.json")).read_text())
             if raw != (FOLDER / (name + ".gold")).read_bytes() or (

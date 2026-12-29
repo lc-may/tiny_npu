@@ -64,8 +64,8 @@ def public_cases():
         yield c, cycles
 
 
-def prepare():
-    src, dst = WORK / "p0_public", WORK / "p0_first"
+def prepare(variant="p0"):
+    src, dst = WORK / "p0_public", WORK / (variant + "_first")
     dst.mkdir(exist_ok=True)
     selected = []
     for c, _ in public_cases():
@@ -76,7 +76,7 @@ def prepare():
         name = c["name"] + ".gold"
         shutil.copyfile(src / name, dst / name)
         selected.append(c)
-    (dst / "plan.json").write_text(json.dumps(dict(cases=selected, target="p2_p0"), indent=2))
+    (dst / "plan.json").write_text(json.dumps(dict(cases=selected, target="p2_" + variant), indent=2))
 
 
 def public_board():

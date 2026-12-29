@@ -40,6 +40,40 @@ static void edge() {
     static unsigned last_ref;
     dut.eval();
     int off=-1;
+#ifdef TN_MEM_BL4
+    // Model sequential wrap and interrupted bursts at the pins. Read DQM
+    // follows the same two-clock pipeline as the CAS=2 data.
+    static int index, beats, last_column;
+    static bool writing, configured;
+    if (dut.rst_n) {
+        switch (dut.cmd) {
+            case 0: assert(dut.a==0x22); configured=true; break;
+            case 1: assert(row==-1); last_ref=clocks; break;
+            case 2: assert(!beats); row=-1; break;
+            case 3: assert(row==-1 && configured); row=(dut.ba<<11)|dut.a; break;
+            case 4:
+            case 5:
+                assert(row>=0 && (row>>11)==dut.ba && !(dut.a&1024));
+                assert(clocks-last_column>=2);
+                last_column=clocks;
+                index=row*256+(dut.a&255);
+                beats=4; writing=dut.cmd==4;
+                break;
+            default: assert(dut.cmd==7);
+        }
+        if (beats) {
+            if (!dut.mask) {
+                if (writing) {
+                    assert(writable(index*4));
+                    uint32_t value=dut.dq_out;
+                    memcpy(mem+index*4,&value,4);
+                } else off=index*4;
+            } else assert(dut.mask==15);
+            index=(index&~3)|((index+1)&3);
+            --beats;
+        }
+    }
+#else
     if (dut.rst_n) switch(dut.cmd) {
         case 3: assert(row==-1); row=(dut.ba<<11)|dut.a; break;
         case 4:
@@ -57,11 +91,18 @@ static void edge() {
         }
         case 1: assert(row==-1); last_ref=clocks; break;
     }
+#endif
     if (last_ref) assert(clocks-last_ref<450);
     dut.dq_en=(pipe[0]>=0);
     if (dut.dq_en) memcpy(&read_data,mem+pipe[0],4);
     dut.dq_in=read_data;
+#ifdef TN_MEM_BL4
+    // This edge already sampled DQ. Present the next word for the next
+    // falling edge (two SDRAM edges from the corresponding command).
+    pipe[0]=off;
+#else
     pipe[0]=pipe[1]; pipe[1]=off;
+#endif
     dut.eval();
 #else
     static unsigned left,ptr,step;
@@ -449,6 +490,20 @@ static void check_model_errors() {
     memcpy(mem+(LIST-BASE),&d,64);
     run(1,true);
     assert(read_reg(40)==12);
+#endif
+#ifdef TN_MEM_BL4
+    // PW prefetch may fetch OC4 #1 while #0 runs. Invalid Q for #1
+    // must stop the producer before the third group and drain ten stores.
+    d={};
+    d.cmd=TN_ABI_V1 | (1u<<TN_STEP_SHIFT) | TN_PW;
+    d.hin=d.hout=2; d.win=d.wout=5; d.cin=64; d.cout=12;
+    d.x=TN_A; d.y=TN_B; d.weights=BASE; d.qparams=BASE+64*12;
+    memset(mem,0,64*12+144);
+    mem[64*12+95]=1;
+    memset(mem+(TN_B-BASE),0x77,10*12);
+    memcpy(mem+(LIST-BASE),&d,64);
+    run(1,true);
+    assert(read_reg(40)==10 && read_reg(36)==160+2*(64+12));
 #endif
     puts("PASS C/RTL errors: status, index, partial writes, DMA word counts");
 }

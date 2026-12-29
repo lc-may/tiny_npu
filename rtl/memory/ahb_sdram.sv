@@ -1,4 +1,4 @@
-// Single outstanding word on Sipeed's NESTang SDRAM controller (27 MHz).
+// AHB single-word accesses and counted NPU reads share one SDRAM port.
 // The AHB master holds HWDATA until HREADY. A pending transfer therefore
 // remains valid even when a refresh or a DMA word wins arbitration first.
 module ahb_sdram (
@@ -53,7 +53,7 @@ module ahb_sdram (
 `endif
     wire grant_slot = idle && (!pending || prefer_dma);
 `ifdef TN_P0_CHAIN
-    // BL=1 column chaining only for already queued DMA writes in this row.
+    // Chain only already queued DMA writes in this row.
     // Never defer refresh or CPU arbitration to extend a series of writes.
     wire write_column;
     wire chain_write=write_column && active && owner_dma && saved_wr &&
@@ -153,7 +153,13 @@ module ahb_sdram (
     end
 
 `ifdef TANG_NPU
+`ifdef TN_MEM_BL4
+    tn_sdram_bl4 u_bl4 (
+        .linear_read(stride==1),
+        .linear_write(dma_word[7:0]==dma_word_q[7:0]+1'b1),
+`else
     sdram #(.FREQ(54_000_000)) u_nestang (
+`endif
         .read_column(read_column), .more_columns(more_columns),
 `ifdef TN_P0_CHAIN
         .write_column(write_column), .more_writes(chain_write),
@@ -164,7 +170,10 @@ module ahb_sdram (
         .clk(clk), .clk_sdram(clk_sdram), .resetn(rst_n),
         .rd(launch && !wr), .wr(launch && wr), .refresh(refresh),
         .addr({word_addr, 2'b00}), .din(data), .wstrb(use_dma ? 4'hf : cpu_mask),
-        .dout(), .dout32(dout), .busy(busy), .data_ready(data_ready),
+`ifndef TN_MEM_BL4
+        .dout(),
+`endif
+        .dout32(dout), .busy(busy), .data_ready(data_ready),
         .SDRAM_CLK(O_sdram_clk), .SDRAM_CKE(O_sdram_cke), .SDRAM_nCS(O_sdram_cs_n),
         .SDRAM_nRAS(O_sdram_ras_n), .SDRAM_nCAS(O_sdram_cas_n),
         .SDRAM_nWE(O_sdram_wen_n), .SDRAM_A(O_sdram_addr), .SDRAM_BA(O_sdram_ba),

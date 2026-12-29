@@ -14,6 +14,7 @@
 | 指令与执行器 | [run_npu.sh](../dv/run_npu.sh)、[tb_npu.cpp](../dv/tb_npu.cpp) | 提交、错误描述符、指令链、计数以及 C 整数参考逐张量对比 |
 | NPU/SDRAM 联合 | [tb_tn_stream.sv](../dv/tb_tn_stream.sv) | 同一执行器接入 SDRAM 流式控制器，检查功能及周期、读写字数 |
 | [P0 优化](npu_p0_zh.md) | [p0_compare.py](../dv/p0_compare.py) | 42 组同输入 RTL 对照、实板回读和四个公开网络同样本周期对比 |
+| [P1 访存优化](npu_p1_memory_zh.md) | [p1_compare.py](../dv/p1_compare.py) | BL4 引脚及 DMA 队列测试、47 组 C/RTL/FPGA 对照、四个公开网络和布局布线时序 |
 | 检测图 | [run_yolo.sh](../dv/run_yolo.sh)、[compile_yolo.py](../evaluation/npu/yolo/compile_yolo.py) | 合成向量、指令映射及主机检测输出解码 |
 | 实际网络及层 | [evaluation/npu/u55](../evaluation/npu/u55) | P1/P2 算子定向测试、固定公开模型层与分类图、软件数值对照 |
 | FPGA | [fpga-build.ps1](../sdk/fpga-build.ps1)、[yolo-board.ps1](../sdk/yolo-board.ps1) | 布局布线、资源、时序、位流绑定、SDRAM 写入 CRC、CPU/NPU 执行及输出回读 |

@@ -2,6 +2,8 @@
 
 本手册对应当前工程的 SDK、FPGA 构建脚本、RTL 仿真及模型评估程序。寄存器与描述符字段见 [配置手册](npu_config_zh.md)，硬件结构及算子实现见 [设计说明](npu_design_zh.md)，当前源码的验证情况见 [验证说明](npu_verification_zh.md)。以下命令以仓库根目录为基准，分别标明 PowerShell 和 WSL 环境。运行板级测试前需连接 Tang Nano 20K，并将命令中的 `COM27` 替换为实际板载串口。
 
+使用 `-P2 p1` 时，PLL 仍由准备脚本生成，SDRAM 控制器使用仓库内的 [tn_sdram_bl4.sv](../rtl/memory/tn_sdram_bl4.sv)。完整的构建、47 组对照和临时上板流程见 [P1 访存优化](npu_p1_memory_zh.md)。
+
 ## 1. 开发环境与目录
 
 | 环境 | 工具与用途 |

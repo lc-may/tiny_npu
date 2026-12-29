@@ -60,6 +60,8 @@ cc -std=c11 -O2 -iquote sdk/include -iquote tools/tinynpu \
 
 [P0 构建](npu_p0_zh.md)启用 `TN_P0_TILE` 时选择 `TN_MODEL_P0_TILE`。同一条描述符的分块、DMA 读字数和量化参数错误时已写出的范围可能随配置改变。运行 `TN_P2=p0 bash dv/run_tn_model.sh --rtl` 会自动匹配 C 与 RTL 的配置，并增加 8 组边界用例。
 
+[P1 访存构建](npu_p1_memory_zh.md)沿用 `TN_MODEL_P0_TILE`。突发调度和双缓冲保留有效 DMA 字数及错误返回时的已写范围。运行 `TN_P2=p1 bash dv/run_tn_model.sh --rtl` 可对照全部 47 组用例。
+
 | 功能 | 覆盖内容 |
 | --- | --- |
 | 卷积与分类 | CONV3、PW、DW、DW5、DENSE3、FC。NHWC4 数据、OC4 权重、SAME_UPPER、每通道量化及融合裁剪、PW 残差和 SiLU |

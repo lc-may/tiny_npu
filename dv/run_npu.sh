@@ -9,6 +9,12 @@ if [[ ${TN_YOLO:-0} != 1 || ${TN_PACKED:-0} != 1 ]]; then
 fi
 mkdir -p work
 bridge_opts=()
+p1_memory=0
+if [[ ${TN_P2:-} == p1 ]]; then
+    p1_memory=1
+    TN_P0=tile,fast,write,chain
+    TN_P2=p0
+fi
 if [[ ${TN_P2:-} == p0 ]]; then
     TN_P2=full_pipe
     TN_P0=${TN_P0:-tile,fast,write,chain}
@@ -25,9 +31,14 @@ extra=()
 link_extra=()
 cflags=""
 if [[ ${TN_STREAM:-0} == 1 ]]; then
-    python3 fpga/prepare_sdram.py
     top=tb_tn_stream
-    extra=(-DTANG_NPU work/sipeed/sdram_stream.v rtl/memory/ahb_sdram.sv dv/tb_tn_stream.sv)
+    extra=(-DTANG_NPU rtl/memory/ahb_sdram.sv dv/tb_tn_stream.sv)
+    if [[ $p1_memory == 1 ]]; then
+        extra+=(rtl/memory/tn_sdram_bl4.sv)
+    else
+        python3 fpga/prepare_sdram.py
+        extra+=(work/sipeed/sdram_stream.v)
+    fi
     cflags=-DTN_STREAM
     if [[ ${TN_DWPW_TRACE:-0} == 1 ]]; then
         mkdir -p work/dw_pw
@@ -79,6 +90,10 @@ if [[ ${TN_YOLO:-0} == 1 ]]; then
         extra+=(-DTN_FUSE_SILU)
         cflags+=" -DTN_FUSE_SILU"
     fi
+fi
+if [[ $p1_memory == 1 ]]; then
+    extra+=(-DTN_MEM_DMA -DTN_MEM_BL4)
+    cflags+=" -DTN_MEM_BL4"
 fi
 if [[ -n ${TN_P0:-} ]]; then
     [[ ${TN_P2:-} == full_pipe && ${TN_P1:-} == full && ${TN_MAC32:-0} == 1 && ${TN_YOLO:-0} == 1 ]] ||

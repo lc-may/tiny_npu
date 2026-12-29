@@ -12,6 +12,10 @@ module tn_engine (
     output reg [31:0] wdata,
 `ifdef TN_P0_WRITE
     input wire drained,
+`ifdef TN_MEM_DMA
+    output wire [18:0] vector_words,
+    input wire read_ack,
+`endif
 `endif
     input wire ready, ack,
     input wire [31:0] rdata
@@ -142,6 +146,9 @@ module tn_engine (
     reg [9:0] og;
     reg [15:0] remaining;
     reg [18:0] vleft;
+`ifdef TN_MEM_DMA
+    assign vector_words=vleft;
+`endif
     reg [12:0] loaded, chunk;
     reg [10:0] offset, inner;
 `ifdef TN_P0_TILE
@@ -153,6 +160,11 @@ module tn_engine (
     reg [7:0] gap_left;
 `endif
     reg [1:0] row, rgb;
+`ifdef TN_MEM_DMA
+    wire merge_x=row==0 && remaining>=4;
+    reg merged_x;
+    always @(posedge clk) if (state==XREQ && ready) merged_x<=merge_x;
+`endif
     reg [3:0] qi, issue_no;
     reg bad_q;
     wire q_error = ((qi==1 || qi==4 || qi==7 || qi==10) && rdata[31]) ||
@@ -257,13 +269,46 @@ module tn_engine (
         else if (state==DOT) resident_index<=resident_index+{1'b0,kstep};
     end
 `endif
+`ifdef TN_MEM_DMA
+    // Two 2048-word weight slots share the existing even/odd RAMs. Start
+    // the next OC4 during the last two four-pixel blocks. At most eight
+    // stores can then accumulate while the read owns the physical port.
+    // A bad Q record never triggers speculation past its group.
+    reg double_weights, loading, prefetched;
+    reg [11:0] fill_index;
+    always @(posedge clk) if (state==TILE)
+        double_weights<=(op==PW || dense) && !residual && !wide_dense && !klen[11];
+    wire next_weights=double_weights && !prefetched && chunk<=8 && og+1'b1<yo;
+    wire begin_weights=state==ZERO && next_weights && ready;
+    wire weight_beat=loading && read_ack;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            loading<=0; prefetched<=0;
+        end else if (begin_weights) begin
+            loading<=1; prefetched<=1;
+            fill_index<={~og[0],11'd0};
+        end else if (weight_beat) begin
+            fill_index<=fill_index+1'b1;
+            if (fill_index[10:0]+1'b1==klen[10:0]) loading<=0;
+        end else if (state==GROUP && !loading) prefetched<=0;
+    end
+    wire [11:0] read_index=double_weights ? {og[0],k[10:0]} : cache_weight_index;
+    wire [11:0] write_index=loading ? fill_index : read_index;
+    wire fill_weight=(state==WWAIT && ack) || weight_beat;
+`else
+    wire fill_weight=state==WWAIT && ack;
+`endif
     tn_operand_cache u_operands(
         .clk(clk), .spatial(spatial), .step2(step2), .xfill(xfill),
-        .wfill(state==WWAIT && ack), .fill_word(fill_word), .weight_word(rdata),
+        .wfill(fill_weight), .fill_word(fill_word), .weight_word(rdata),
         .cx(cx), .col(col), .line_bank(line_no[2:0]), .tx(tx), .ty(ty), .row(row),
         .offset(offset), .inner(inner), .k(k), .pixels(pixels), .wreg(wreg)
 `ifdef TN_P2_REUSE
+`ifdef TN_MEM_DMA
+        , .weight_k(read_index), .write_k(write_index)
+`else
         , .weight_k(cache_weight_index)
+`endif
 `endif
 `ifdef TN_MAC32
         , .w_odd(w_odd)
@@ -318,7 +363,13 @@ module tn_engine (
         word_addr=xp;
         wdata=word_data;
         case (state)
+`ifdef TN_MEM_DMA
+            // Four consecutive pixels fill one location across all banks.
+            // A tile can only end at row 3 or at the last pixel.
+            XREQ: read_count=merge_x ? {xi[8:0],2'b0} : {1'b0,xi};
+`else
             XREQ: read_count={1'b0,xi};
+`endif
 `ifdef TN_P2_DENSE
             WIDE_XREQ: read_count={1'b0,xi};
 `endif
@@ -329,6 +380,9 @@ module tn_engine (
             VREQ, GREQ: word_addr=xp;
 `endif
             PATCH: begin read_count=wi[10:0]; read_stride=xi; end
+`ifdef TN_MEM_DMA
+            ZERO: begin req=next_weights; word_addr=wp; read_count=klen[10:0]; end
+`endif
             WREQ: begin
                 word_addr=wp; read_count=klen[10:0];
 `ifdef TN_P0_TILE
@@ -355,6 +409,9 @@ module tn_engine (
         if (!rst_n) state<=IDLE;
         else begin
             if (post_tail) issue_no<=issue_no+1'b1;
+`ifdef TN_MEM_DMA
+            if (weight_beat) wp<=wp+1'b1;
+`endif
             case (state)
                 // 初始化几何管线。CHECK_SIZE 之前绝不发出张量请求。
                 IDLE: if (go) state<=INIT;
@@ -387,7 +444,11 @@ module tn_engine (
                 XWAIT: if (tile_valid) begin
                     xp<=xp+1'b1;
                     if (inner+1'b1=={1'b0,tile_words}) begin
+`ifdef TN_MEM_DMA
+                        state<=(dense || (merged_x && row!=3)) ? XWAIT : XREQ;
+`else
                         state<=dense ? XWAIT : XREQ;
+`endif
                         inner<=0; loaded<=loaded+1'b1;
                         remaining<=remaining-1'b1; row<=row+1'b1;
                         if (row==3) offset<=next_offset;
@@ -411,6 +472,10 @@ module tn_engine (
                         cx<=0; cy<=0; remaining<=ho; chunk<=wo[12:0];
                         state<=QREQ;
                     end else
+`endif
+`ifdef TN_MEM_DMA
+                    if (prefetched) state<=loading ? GROUP : QREQ;
+                    else
 `endif
                     state<=WREQ;
                 end
@@ -500,7 +565,12 @@ module tn_engine (
                 // 清累加器，等待 BSRAM 对齐，发射 K 项，排空 DSP 后开始量化。
                 ZERO: begin
                     tx<=0; ty<=cy[2:0];
-                    k<=0; rgb<=0; row<=0; issue_no<=0; state<=PRIME;
+                    k<=0; rgb<=0; row<=0; issue_no<=0;
+`ifdef TN_MEM_DMA
+                    if (!next_weights || ready) state<=PRIME;
+`else
+                    state<=PRIME;
+`endif
                 end
                 PRIME: state<=DOT; // settle the synchronous RAM at k=0 after clear
                 DOT: begin

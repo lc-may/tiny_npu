@@ -17,6 +17,9 @@ module tn_operand_cache (
 `ifdef TN_P2_REUSE
     // 权重驻留时，激活仍按段内 k 读取；weight_k 是 OC4 组内绝对 K。
     input wire [11:0] weight_k,
+`ifdef TN_MEM_DMA
+    input wire [11:0] write_k,
+`endif
 `endif
     output wire [127:0] pixels,
     output wire [31:0] wreg
@@ -59,13 +62,18 @@ module tn_operand_cache (
     localparam WA=10;
     wire [WA:0] weight_addr=k;
 `endif
+`ifdef TN_MEM_DMA
+    wire [WA:0] write_addr=write_k;
+`else
+    wire [WA:0] write_addr=weight_addr;
+`endif
     reg [31:0] weights_even[0:(1<<WA)-1], weights_odd[0:(1<<WA)-1];
     reg [31:0] w_even, odd_data;
     assign w_odd=odd_data;
     reg select_odd;
     always @(posedge clk) begin
-        if (wfill && !weight_addr[0]) weights_even[weight_addr[WA:1]]<=weight_word;
-        if (wfill && weight_addr[0]) weights_odd[weight_addr[WA:1]]<=weight_word;
+        if (wfill && !write_addr[0]) weights_even[write_addr[WA:1]]<=weight_word;
+        if (wfill && write_addr[0]) weights_odd[write_addr[WA:1]]<=weight_word;
         w_even<=weights_even[weight_addr[WA:1]];
         odd_data<=weights_odd[weight_addr[WA:1]];
         select_odd<=weight_addr[0];

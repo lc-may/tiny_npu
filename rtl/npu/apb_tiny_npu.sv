@@ -33,6 +33,12 @@ module apb_tiny_npu (
     wire [9:0] request_stride=go ? data_stride : 10'd1;
     wire [31:0] data_wdata;
     wire request_ready;
+`ifdef TN_MEM_DMA
+    wire drained, posted_ack, response_done;
+    wire [31:0] response_data;
+    wire [18:0] vector_words;
+    tn_mem_dma u_dma(.*);
+`else
 `ifdef TN_P0_WRITE
     // Up to three posted stores (output register, spill slot, controller).
     // Count from enqueue through physical completion, including a same-page
@@ -144,6 +150,7 @@ module apb_tiny_npu (
     assign dma_stride=request_stride;
     assign dma_wdata=data_wdata;
 `endif
+`endif
     // 0x24/0x28 统计读写，0x2c/0x30 返回接口版本和计数器频率。
     // 其他偏移由 op_dispatch 解码。按请求被接受的时刻计数，突发读累加 count。
     assign rd = addr==12'h024 ? reads : addr==12'h028 ? writes :
@@ -171,6 +178,9 @@ module apb_tiny_npu (
         .read_count(data_count), .read_stride(data_stride),
         .ready(request_ready), .rdata(response_data),
 `ifdef TN_P0_WRITE
+`ifdef TN_MEM_DMA
+        .vector_words(vector_words), .read_ack(response_done),
+`endif
         .drained(drained), .ack((response_done || posted_ack) && go)
 `else
         .ack(response_done && go)

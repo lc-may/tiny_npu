@@ -1,6 +1,6 @@
 # TinyNPU 文档总览
 
-本文档集合以当前工作区的 RTL、SDK、构建脚本和仿真入口为依据。目标平台为 Tang Nano 20K，使用 Ibex RV32IMC、8 MiB SDRAM，以及可选的 TinyNPU 加速器。使用 `-P2 p0` 构建当前的完整配置。CPU 为 27 MHz，NPU 与 SDRAM 控制器为 54 MHz。
+本文档集合以当前工作区的 RTL、SDK、构建脚本和仿真入口为依据。目标平台为 Tang Nano 20K，使用 Ibex RV32IMC、8 MiB SDRAM，以及可选的 TinyNPU 加速器。`-P2 p1` 在 `-P2 p0` 的基础上加入 P1.1～P1.4 访存优化，两个配置均已通过实板回归。CPU 为 27 MHz，NPU 与 SDRAM 控制器为 54 MHz。
 
 ## 文档索引
 
@@ -12,10 +12,11 @@
 | [使用指南](npu_usage_zh.md) | 构建工具、SDK API、模型准备、模拟运行、空间分块和板级下载 |
 | [验证指南](npu_verification_zh.md) | 测试入口、当前代码的验证结果、FPGA 静态时序与历史实测证据 |
 | [P0 数据复用与 DMA 优化](npu_p0_zh.md) | `-P2 p0` 的宏、分块和写队列、42 组回归及四个视觉网络的同样本板测 |
+| [P1.1～P1.4 访存优化](npu_p1_memory_zh.md) | 原生 BL4、请求合并、双缓冲、DMA 调度、布局布线及 47 组实板回归 |
 | [模型工具链](npu_toolchain_zh.md) | PyTorch/ONNX 导出、PTQ、AOT 编译、整数/RTL 对比、部署计划及实现路线 |
 | [CPU/NPU 混合执行](npu_hybrid_zh.md) | 算子路由、共享内存分配、TNHY 计划、定点 CPU 内核及 Ibex Runtime |
 | [公开 U55 模型移植](npu_u55_models_zh.md) · [SDK 应用操作](../sdk/app/u55_models/README.md) | 公开量化 TFLite 模型、Vela 兼容性核验、静态转换、SDK 应用及 FPGA 实测 |
-| [TinyNPU P0 与 Arm Ethos-U55-32 对比](npu_vs_u55_32_zh.md) | 硬件与模型覆盖、四个视觉网络的 P0 板测、KWS 和 20 组单算子的 P0 流式 RTL、Vela 估算 |
+| [TinyNPU P1 与 Arm Ethos-U55-32 对比](npu_vs_u55_32_zh.md) | 硬件与模型覆盖、四个视觉网络和 KWS 混合执行的 P1 板测、20 组单算子实测、两套系统的 Vela 估算 |
 | [SoC 地址映射](memory_map.md) | CPU 可见的存储和外设地址 |
 | [通用 SoC/XIP 手册](architecture_zh.md) | 基础 SoC、启动和 FreeRTOS 软件架构，范围为 XIP 构建 |
 

@@ -1,4 +1,4 @@
-// NPU and the staged Sipeed controller. External SDRAM pins are driven
+// NPU and the selected SDRAM controller. External SDRAM pins are driven
 // by the CAS=2 memory model in tb_npu.cpp.
 module tb_tn_stream (
     input wire clk, rst_n, sel, en, wr,
@@ -27,4 +27,24 @@ module tb_tn_stream (
         .O_sdram_cas_n(cmd[1]), .O_sdram_wen_n(cmd[0]), .O_sdram_addr(a),
         .O_sdram_ba(ba), .O_sdram_dqm(mask), .IO_sdram_dq(dq), .*
     );
+`ifdef TN_MEM_DMA
+    // Cross-check the physical DMA handshakes separately from the
+    // consumer counters. Speculation may change order, never word counts.
+    reg [31:0] reads, writes;
+    always @(posedge clk) begin
+        if (!rst_n || core.list_start) begin
+            reads<=0; writes<=0;
+        end else if (core.go && dma_valid && dma_ready) begin
+            if (dma_write) writes<=writes+1'b1;
+            else reads<=reads+{21'b0,dma_count};
+        end
+        if (rst_n && (core.finished || core.failed)) begin
+            if (reads!=core.reads || writes!=core.writes || !core.drained)
+                $fatal(1,"DMA traffic mismatch or early retirement");
+        end
+        if (core.u_engine.weight_beat && core.u_engine.mac_valid &&
+            core.u_engine.read_index[11]==core.u_engine.write_index[11])
+            $fatal(1,"prefetch clobbered active weight bank");
+    end
+`endif
 endmodule

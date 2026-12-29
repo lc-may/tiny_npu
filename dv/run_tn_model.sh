@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# C-only by default. --rtl replays packed files on full_pipe or TN_P2=p0.
+# C-only by default. --rtl replays packed files on full_pipe or TN_P2=p0/p1.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $# -gt 1 || ( $# == 1 && $1 != --rtl ) ]]; then
@@ -9,7 +9,10 @@ fi
 export TN_P2=${TN_P2:-full_pipe}
 if [[ $TN_P2 == p0 ]]; then export TN_P0=${TN_P0:-tile,fast,write,chain}; fi
 out=work/tn_model
-if [[ -n ${TN_P0:-} ]]; then out=work/tn_model_p0
+if [[ $TN_P2 == p1 ]]; then
+    export TN_P0=tile,fast,write,chain
+    out=work/tn_model_p1
+elif [[ -n ${TN_P0:-} ]]; then out=work/tn_model_p0
 elif [[ ${TN_P0_CASES:-0} == 1 ]]; then out=work/tn_model_p0_base
 fi
 mkdir -p "$out"

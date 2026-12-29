@@ -31,6 +31,7 @@ NPU 为 SoC 的可选 APB 外设，RTL 总开关为 `TANG_NPU`。当前 NPU FPGA
 | `-P2 full_timed` | `p2_full_timed` | 继承 full，新增 `TN_P2_CPU_RDATA`、`TN_P2_POST_CLIP` | 1–20 |
 | `-P2 full_pipe` | `p2_full_pipe` | 继承 full_timed，新增 `TN_P2_DMA_ACK` | 1–20 |
 | `-P2 p0` | `p2_p0` | 继承 full_pipe，新增 `TN_P0_TILE`、`TN_P0_FAST`、`TN_P0_WRITE`、`TN_P0_CHAIN`，见 [P0 说明](npu_p0_zh.md) | 1–20 |
+| `-P2 p1` | `p2_p1` | 继承 p0，新增 `TN_MEM_BL4` 和 `TN_MEM_DMA`，见 [P1 访存优化](npu_p1_memory_zh.md) | 1–20 |
 
 SameUpper 的补边规则直接实现在 `tn_geometry.sv` 和执行器中，没有同名 RTL 宏，在当前源码的较早变体中也可使用对应的描述符字段。`TN_P2_DENSE` 将 `DENSE3` 输入通道上限从 140 扩展到 1280，并允许该操作码的融合裁剪标志。`TN_P2_REUSE` 对 `144 <= Cin <= 452` 的宽 DENSE3 缓存一个 OC4 权重组。其余流水线宏改变处理节拍，描述符布局与寄存器地址不变。
 

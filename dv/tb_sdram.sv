@@ -55,7 +55,20 @@ module tb_sdram;
 `ifdef TN_P0_CHAIN
     integer chained=0, last_write=-10, row_writes=0;
 `endif
+`ifdef TN_MEM_BL4
+    integer beats=0, implicit_reads=0, implicit_writes=0;
+    integer last_cmd=-10, last_act=-10, last_wr=-10, last_pre=-10;
+    reg writing;
+    reg [20:0] burst_addr;
+    wire [2:0] command={ras,cas,we};
+`endif
+`ifdef TN_MEM_BL4
+    // Provide the CL2 word before the second SDRAM sampling edge, then
+    // change DQ after that edge. Consecutive words must not be held over.
+    assign #5.4 dq=q[1] ? mem[col1] : 32'bz;
+`else
     assign dq=q[2] ? mem[col2] : 32'bz;
+`endif
     always @(posedge sc) begin
         n=n+1;
         if (n>85000) $fatal(1,"timeout");
@@ -63,25 +76,44 @@ module tb_sdram;
         col1<=col; col2<=col1;
         q <= {q[1:0],1'b0};
         if (rst_n && cke && !cs) case ({ras,cas,we})
-            3'b010: opened=0;
+            3'b010: begin
+`ifdef TN_MEM_BL4
+                if (beats || n-last_wr<2 || (init && (ba!=row[12:11] || !opened)))
+                    $fatal(1,"early/incorrect precharge");
+                last_pre=n;
+`endif
+                opened=0;
+            end
             3'b001: begin
                 if (opened) $fatal(1,"refresh with open row");
                 if (init && n-last_ref>maxgap) maxgap=n-last_ref;
                 last_ref=n; refs=refs+1;
             end
             3'b000: begin
+`ifdef TN_MEM_BL4
+                if (a!==11'h22 || refs<2 || n<200*MHZ) $fatal(1,"bad BL4 init");
+`else
                 if (a!==11'h20 || refs<2 || n<200*MHZ) $fatal(1,"bad init");
+`endif
                 init=1;
             end
             3'b011: begin
                 if (opened || !init) $fatal(1,"bad activate");
                 row={ba,a}; opened=1;
+`ifdef TN_MEM_BL4
+                if (n-last_pre<1 || n-last_ref<4) $fatal(1,"bad tRP/tRFC");
+                last_act=n;
+`endif
 `ifdef TN_P0_CHAIN
                 row_writes=0;
 `endif
             end
             3'b100, 3'b101: begin
                 if (!opened || ba!==row[12:11]) $fatal(1,"bad row/bank");
+`ifdef TN_MEM_BL4
+                if (n-last_cmd<2 || n-last_act<1 || a[10]) $fatal(1,"bad BL4 command");
+                last_cmd=n; beats=4; writing=!we; burst_addr={row,a[7:0]};
+`else
 `ifdef TN_P0_CHAIN
                 if (!we) begin
                     if (n-last_write<2) $fatal(1,"adjacent write commands");
@@ -99,10 +131,28 @@ module tb_sdram;
                     q[0] <= 1'b1;
                 end else for (lane=0;lane<4;lane=lane+1)
                     if (!dqm[lane]) mem[{row,a[7:0]}][8*lane+:8] <= dq[8*lane+:8];
+`endif
             end
             3'b111: ;
             default: $fatal(1,"unknown command");
         endcase
+`ifdef TN_MEM_BL4
+        if (beats!=0) begin
+            if (writing) begin
+                if (q[1]) $fatal(1,"bus contention");
+                if (command==7 && !dqm) implicit_writes=implicit_writes+1;
+                last_wr=n;
+                for (lane=0;lane<4;lane=lane+1)
+                    if (!dqm[lane]) mem[burst_addr][8*lane+:8] <= dq[8*lane+:8];
+            end else if (!dqm) begin
+                if (command==7) implicit_reads=implicit_reads+1;
+                col<=burst_addr;
+                q[0]<=1;
+            end
+            beats=beats-1;
+            burst_addr[1:0]=burst_addr[1:0]+1'b1;
+        end
+`endif
     end
     task access(input bit write_en, input [31:0] p, input [2:0] bytes_log,
                 input [31:0] value, input bit error);
@@ -179,16 +229,27 @@ module tb_sdram;
         join
 `ifdef TANG_NPU
 `ifdef TN_P0_CHAIN
+`ifndef TN_MEM_BL4
         if (chained<1900) $fatal(1,"same-page write chain did not run");
+`endif
         // CPU traffic must be serviced between bursts even with a full queue.
         fork
             stream(1,1024);
             for (i=0;i<128;i=i+1) access(0,'h30000000,2,'hab34cdef,0);
         join
+`ifndef TN_MEM_BL4
         $display("PASS chained writes: %0d open-row WRITE commands",chained);
+`endif
 `endif
         read_run(251,1280,1);
         read_run(99,7,320);
+`ifdef TN_MEM_BL4
+        read_run(1,2047,1);
+        read_run(255,13,0);
+        for (i=1;i<=17;i=i+1) read_run(252+i%4,i,1);
+        if (implicit_writes<1400 || implicit_reads<2200) $fatal(1,"missing BL4 beats");
+        $display("PASS native BL4 data beats with NOP: writes=%0d reads=%0d",implicit_writes,implicit_reads);
+`endif
         fork
             begin
                 read_run(234,571,3);

@@ -1,4 +1,4 @@
-"""Compare pinned TFLite graphs against TinyNPU P0 FPGA or RTL runs and two Vela estimates.
+"""Compare pinned TFLite graphs against TinyNPU P1 FPGA runs and two Vela estimates.
 
 Run from the repository root with the SDK U55 Python environment. No hardware
 is contacted. The generated CSV goes to stdout and Vela scratch files are temporary.
@@ -72,28 +72,56 @@ def archived(file):
         return list(csv.DictReader(stream))
 
 
-def rtl_results(kind, expected):
-    rows = [r for r in archived("npu_u55_32_p0_rtl.csv") if r["kind"] == kind]
+def board_results(kind, expected):
+    """Match both UART trials to each C-checked P1 streaming RTL trace."""
+    rows = [r for r in archived("npu_u55_32_p1_rtl.csv") if r["kind"] == kind]
     by_name = {r["case"]: r for r in rows}
-    if len(rows) != expected or len(by_name) != expected or any(r["build"] != "p0" for r in rows):
-        raise ValueError(f"Expected {expected} P0 RTL results for {kind}")
+    if len(rows) != expected or len(by_name) != expected or any(r["build"] != "p1" for r in rows):
+        raise ValueError(f"Expected {expected} P1 RTL results for {kind}")
+    lines = (REPORTS / "npu_u55_32_p1_uart.txt").read_text().splitlines()
+    vision = (REPORTS / "npu_p1_memory_public_uart.txt").read_text().splitlines()
+    if (" SRAM p2_p1 BOOT=True" not in lines[0] or lines[1:3] != vision[1:3]
+            or not lines[-1].endswith("tick PASS")):
+        raise ValueError("Expected the vision suite's P1 bitstream and firmware and a runtime heartbeat")
+    for name, row in by_name.items():
+        n = int(row["commands"])
+        expected_stats = dict(rc=0, hz=54000000, reads=int(row["reads"]), writes=int(row["writes"]))
+        if kind == "kws_hybrid":
+            expected_stats.update(stages_completed=2, stage_index=1, npu_commands=n, cpu_stages=1, npu_status=2)
+        else:
+            expected_stats.update(status=2, index=n - 1)
+        trials = []
+        for suffix in ("-npu", "-npu-r2"):
+            tag = name + suffix
+            line, = (s for s in lines if s.startswith(tag + " rc="))
+            stats = {k: int(v) for k, v in (item.split("=") for item in line.split()[1:])}
+            if (not expected_stats.items() <= stats.items()
+                    or stats["cycles"] != stats["fetch"] + stats["exec"] + n
+                    or lines.count(f"{tag} matched={row['output_bytes']} bytes PASS") != 1):
+                raise ValueError(f"Board/RTL mismatch for {tag}")
+            trials.append(stats)
+        row["trials"] = trials
     return by_name
 
 
 def tiny_models():
     models = {}
-    for r in archived("npu_p0_public_board.csv"):
+    for r in archived("npu_p1_memory_public_board.csv"):
         name = r["model"]
         if name in models or r["sample"] != "FudanPed00001" or r["trials_per_build"] != "2":
-            raise ValueError(f"Unexpected P0 board sample for {name}")
-        dma = 4 * (int(r["p0_reads"]) + int(r["writes"]))
-        models[name] = ("fpga", r["sample"], 2, float(r["p0_mean_cycles"]), dma)
+            raise ValueError(f"Unexpected P1 board sample for {name}")
+        dma = 4 * (int(r["reads"]) + int(r["writes"]))
+        models[name] = ("fpga", r["sample"], 2, float(r["p1_mean_cycles"]), dma, "", "")
     if set(models) != {"vww", "resnet8", "mbv2", "lite0"}:
-        raise ValueError("Expected four P0 vision measurements")
-    kws = rtl_results("kws_hybrid", 5)
+        raise ValueError("Expected four P1 vision measurements")
+    kws = board_results("kws_hybrid", 5)
     dma, = {4 * (int(r["reads"]) + int(r["writes"])) for r in kws.values()}
-    cycles = mean(int(r["rtl_cycles"]) for r in kws.values())
-    models["kws"] = ("rtl_npu_only", "5_public_mfcc", len(kws), cycles, dma)
+    trials = [t for row in kws.values() for t in row["trials"]]
+    cycles = mean(t["cycles"] for t in trials)
+    # 27 MHz timer spans both stages and scheduling, starting after TNHY validation.
+    kernel_ms = round(mean(t["cpu_kernel_ticks"] for t in trials) / 27000, 6)
+    hybrid_ms = round(mean(t["cpu_ticks"] for t in trials) / 27000, 6)
+    models["kws"] = ("fpga_npu_only", "5_public_mfcc", len(trials), cycles, dma, kernel_ms, hybrid_ms)
     return models
 
 
@@ -105,7 +133,7 @@ def model_rows(metadata):
         if sha256(data).hexdigest() != spec["input_sha256"]:
             raise ValueError(f"Unexpected TFLite data for {name}")
         macs = original_macs(data)
-        source, sample, n, cycles, dma = measurements.pop(name)
+        source, sample, n, cycles, dma, kernel_ms, hybrid_ms = measurements.pop(name)
         for system in SYSTEMS:
             with TemporaryDirectory() as tmp:
                 stats, digest = estimate(ROOT / spec["path"], system, metadata, Path(tmp))
@@ -114,15 +142,16 @@ def model_rows(metadata):
             total = int(stats["cycles_total"])
             # Only the vision models have identical whole-graph timing boundaries.
             ratio = round(cycles / total, 4) if source == "fpga" else ""
-            yield dict(model=name, original_conv_dw_fc_macs=macs, p0_source=source,
-                       sample=sample, p0_runs=n, p0_mean_cycles=cycles, p0_dma_bytes=dma,
-                       p0_ms=round(cycles / 54000, 6), p0_macs_per_cycle=round(macs / cycles, 4),
-                       p0_peak_pct=round(100 * macs / (32 * cycles), 3),
+            yield dict(model=name, original_conv_dw_fc_macs=macs, p1_source=source,
+                       sample=sample, p1_runs=n, p1_mean_cycles=cycles, p1_dma_bytes=dma,
+                       p1_ms=round(cycles / 54000, 6), p1_im2col_ms=kernel_ms, p1_hybrid_ms=hybrid_ms,
+                       p1_macs_per_cycle=round(macs / cycles, 4) if source == "fpga" else "",
+                       p1_peak_pct=round(100 * macs / (32 * cycles), 3) if source == "fpga" else "",
                        vela_system=system, vela_clock_hz=int(float(stats["core_clock"])),
                        vela_est_cycles=total, vela_est_ms=round(float(stats["inference_time"]) * 1000, 6),
                        vela_est_macs_per_cycle=round(macs / total, 4),
                        vela_est_peak_pct=round(100 * macs / (32 * total), 3),
-                       p0_cycles_over_vela_est=ratio,
+                       p1_cycles_over_vela_est=ratio,
                        vela_sram_kib=stats["sram_memory_used"], vela_flash_kib=stats["off_chip_flash_memory_used"],
                        vela_nn_macs=stats["nn_macs"], vela_compiled_sha256=digest)
     if measurements:
@@ -132,22 +161,23 @@ def model_rows(metadata):
 def probe_rows(metadata):
     from probes import build, cases
 
-    results = rtl_results("probe", 20)
+    results = board_results("probe", 20)
     for case in cases():
         name, _, _, kind, inputs, output, _, _ = case
-        p0 = results.pop(name)
+        p1 = results.pop(name)
         data = build(case)
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / (name + ".tflite")
             path.write_bytes(data)
             stats, digest = estimate(path, SYSTEMS[1], metadata, Path(tmp))
         total = int(stats["cycles_total"])
-        cycles = int(p0["rtl_cycles"])
+        cycles = mean(t["cycles"] for t in p1["trials"])
         yield dict(probe=name, op=kind, inputs=" ".join(dims(t[0]) for t in inputs),
-                   output=dims(output[0]), p0_commands=p0["commands"],
-                   original_conv_dw_fc_macs=original_macs(data), p0_rtl_cycles=cycles,
-                   p0_dma_bytes=4 * (int(p0["reads"]) + int(p0["writes"])),
-                   vela_system=SYSTEMS[1], vela_est_cycles=total, p0_cycles_over_vela_est=round(cycles / total, 4),
+                   output=dims(output[0]), p1_commands=p1["commands"],
+                   original_conv_dw_fc_macs=original_macs(data), p1_rtl_cycles=p1["rtl_cycles"],
+                   p1_runs=len(p1["trials"]), p1_mean_cycles=cycles,
+                   p1_dma_bytes=4 * (int(p1["reads"]) + int(p1["writes"])),
+                   vela_system=SYSTEMS[1], vela_est_cycles=total, p1_cycles_over_vela_est=round(cycles / total, 4),
                    input_sha256=sha256(data).hexdigest(), vela_compiled_sha256=digest)
     if results:
         raise ValueError("Missing probe definitions")
@@ -157,13 +187,13 @@ def chart(path):
     """Plot only the matched FPGA runs. KWS has different timing boundaries."""
     with path.open(newline="") as stream:
         rows = {(r["model"], r["vela_system"]): r for r in csv.DictReader(stream)
-                if r["p0_source"] == "fpga"}
+                if r["p1_source"] == "fpga"}
     models = (("vww", "VWW"), ("resnet8", "ResNet8"), ("mbv2", "MobileNetV2"), ("lite0", "EfficientNet-Lite0"))
-    legend = (("TinyNPU P0 · 实板", "#007969"),
+    legend = (("TinyNPU P1 · 实板", "#007969"),
               ("U55-32 Deep · 估算", "#3664ae"), ("U55-32 High End · 估算", "#7648a0"))
     print("""<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="502" viewBox="0 0 1020 502" role="img" aria-labelledby="title desc">
   <title id="title">四个视觉模型的有效 MAC 吞吐占峰值比例</title>
-  <desc id="desc">每组从上到下为 TinyNPU P0 的 FPGA 实测、U55-32 Deep 和 High End 的 Vela 估算。</desc>
+  <desc id="desc">每组从上到下为 TinyNPU P1 的 FPGA 实测、U55-32 Deep 和 High End 的 Vela 估算。</desc>
   <rect width="1020" height="502" rx="12" fill="#f8fafc"/>
   <g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#162c41" font-size="16">
     <text x="28" y="39" font-size="23" font-weight="bold">有效 MAC 吞吐占 INT8 峰值的比例</text>
@@ -179,13 +209,13 @@ def chart(path):
         deep, high = (rows[key, system] for system in SYSTEMS)
         y = 126 + 82 * i
         print(f'    <text x="28" y="{y + 35}" font-weight="600">{name}</text>')
-        values = (deep["p0_peak_pct"], deep["vela_est_peak_pct"], high["vela_est_peak_pct"])
+        values = (deep["p1_peak_pct"], deep["vela_est_peak_pct"], high["vela_est_peak_pct"])
         for j, (value, (_, color)) in enumerate(zip(values, legend)):
             width, top = 12 * float(value), y + j * 22
             print(f'    <rect x="218" y="{top}" width="{width:.2f}" height="16" rx="2" fill="{color}"/>'
                   f'<text x="{226 + width:.2f}" y="{top + 14}" font-size="16">{float(value):.1f}%</text>')
     print("""    <path d="M28 457h964" stroke="#cfdbe4"/>
-    <text x="28" y="485" fill="#476175">原图卷积、深度卷积和全连接的 MAC 总数 ÷（32 × NPU 总周期）。P0 取同一输入的两次板测均值。</text>
+    <text x="28" y="485" fill="#476175">原图卷积、深度卷积和全连接的 MAC 总数 ÷（32 × NPU 总周期）。P1 取同一输入的两次板测均值。</text>
   </g>
 </svg>""")
 
