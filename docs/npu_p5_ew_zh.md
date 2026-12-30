@@ -33,7 +33,7 @@ Tang Nano 20K，GW2AR-LV18QN88C8/I7，Gowin Education V1.9.11.03，沿用 54 MHz
 
 ## 2. `TN_EW` 和 U55 的对应关系
 
-`cmd = TN_ABI_V1 | (1u << TN_STEP_SHIFT) | TN_EW`，操作码为 22，禁止其他标志。X 和 Y 都是同形 INT8 NHWC4 张量，C 为 4 的倍数。D9 的低字节为 `top`，第 0–2 位选模式，第 3、4、5 位分别广播右操作数的 H、W、C，其余位必须为 0。量化字段和标志见 [SDK](../sdk/include/tiny_npu_ops.h)，参考计算见 [C 模型](../tools/tinynpu/tn_model.c#L262-L293)。
+`cmd = TN_ABI_V1 | (1u << TN_STEP_SHIFT) | TN_EW`，操作码为 22，禁止其他标志。X 和 Y 都是同形 INT8 NHWC4 张量，C 为 4 的倍数。D9 的低字节为 `top`，第 0–2 位选模式，第 3、4、5 位分别广播右操作数的 H、W、C，其余位必须为 0。量化字段和标志见 [SDK](../sdk/include/tiny_npu_ops.h)，参考计算见 [C 模型](../tools/tinynpu/tn_model.c#L297-L328)。
 
 | 运算 | P5 模式 | U55 ELEMENTWISE 模式 | P5 数值规则 |
 | --- | ---: | ---: | --- |

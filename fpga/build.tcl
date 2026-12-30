@@ -30,18 +30,18 @@ if {$npu} {
             if {$p1 eq "mul" || $p1 eq "full"} {add_file ../../rtl/npu/tn_mul.sv}
         }
         if {[info exists p2]} {
-            if {$p2 in {p0 p1 p2 p3 p4 p5}} {add_file ../../rtl/fpga/p2_full_pipe_config.sv}
-            if {$p2 in {p1 p2 p3 p4 p5}} {
+            if {$p2 in {p0 p1 p2 p3 p4 p5 p6}} {add_file ../../rtl/fpga/p2_full_pipe_config.sv}
+            if {$p2 in {p1 p2 p3 p4 p5 p6}} {
                 add_file ../../rtl/fpga/p2_p0_config.sv
             }
-            if {$p2 in {p2 p3 p4 p5}} {add_file ../../rtl/fpga/p2_p1_config.sv}
-            if {$p2 in {p3 p4 p5}} {add_file ../../rtl/fpga/p2_p2_config.sv}
+            if {$p2 in {p2 p3 p4 p5 p6}} {add_file ../../rtl/fpga/p2_p1_config.sv}
+            if {$p2 in {p3 p4 p5 p6}} {add_file ../../rtl/fpga/p2_p2_config.sv}
             add_file ../../rtl/fpga/p2_${p2}_config.sv
-            if {$p2 in {p4 p5}} {add_file ../../rtl/npu/tn_dense_rows.sv}
+            if {$p2 in {p4 p5 p6}} {add_file ../../rtl/npu/tn_dense_rows.sv}
             # DMA and its consumers must see the same TN_STREAM_OPS definition.
-            if {$p2 in {p1 p2 p3 p4 p5}} {add_file ../../rtl/npu/tn_mem_dma.sv}
-            if {$p2 in {p2 p3 p4 p5}} {add_file ../../rtl/npu/tn_window.sv}
-            if {$p2 in {full full_timed full_pipe p0 p1 p2 p3 p4 p5}} {
+            if {$p2 in {p1 p2 p3 p4 p5 p6}} {add_file ../../rtl/npu/tn_mem_dma.sv}
+            if {$p2 in {p2 p3 p4 p5 p6}} {add_file ../../rtl/npu/tn_window.sv}
+            if {$p2 in {full full_timed full_pipe p0 p1 p2 p3 p4 p5 p6}} {
                 add_file ../../rtl/npu/tn_softmax.sv
             }
         }
@@ -63,7 +63,7 @@ if {$sdram} {
     add_file ../../rtl/fpga/sdram_config.sv
     if {$npu} {
         add_file ../../work/sipeed/npu_pll.v
-        if {[info exists p2] && $p2 in {p1 p2 p3 p4 p5}} {
+        if {[info exists p2] && $p2 in {p1 p2 p3 p4 p5 p6}} {
             add_file ../../rtl/memory/tn_sdram_bl4.sv
         } else {
             add_file ../../work/sipeed/sdram_stream.v

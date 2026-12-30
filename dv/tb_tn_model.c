@@ -185,7 +185,37 @@ static void dense_rows(void) {
     assert(!tn_model_step(&p4, &d, &r) && r.read_words == 4096 + 2*4*(144+12));
 }
 
+static void window_fusion(void) {
+    const tn_model p6 = {ram, sizeof ram, TN_MODEL_P6};
+    tn_op_desc d = op(TN_DENSE3);
+    d.win = 3;
+    d.weights = TN_MODEL_BASE;
+    d.qparams = TN_MODEL_BASE + 32;
+    d.cmd |= TN_F_ADD | TN_F_RELU6 | TN_F_SILU;
+    d.rhs = TN_C;
+    d.lhs_mul = d.rhs_mul = 1;
+    d.clip_min = -16; d.clip_max = 32;
+    assert(!tn_window_config(&d, 1, 2, 1, 2, 1, 2));
+    assert(d.hout == 1 && d.wout == 1 && d.reserved == 0x301);
+    assert(tn_model_check(TN_MODEL_P5, &d) == TN_MODEL_HEADER);
+    const tn_op_desc original = d;
+    assert(tn_window_config(&d, 1, 2, 1, 2, 1, 3) == -1);
+    assert(!memcmp(&d, &original, sizeof d));
+
+    /* Sum the first and third pixels. Saturate to INT8 before the skip.
+       After ADD the codes are 17, -8, 50, -40. Clip before Q4.4 SiLU. */
+    memcpy(x, (int8_t[]){90,-100,40,0, 99,99,99,99, 90,-100,10,0}, 12);
+    memcpy(rhs, (int8_t[]){-110,120,0,-40}, 4);
+    memset(ram, 0, 32);
+    for (int i = 0; i < 4; ++i) ram[5*i] = ram[16+5*i] = 1;
+    const tn_qparam q[4] = {{0,1,0},{0,1,0},{0,1,0},{0,1,0}};
+    memcpy(ram + 32, q, sizeof q);
+    assert(!tn_model_step(&p6, &d, &r) && r.read_words == 23 && r.write_words == 1);
+    assert(!memcmp(y, (int8_t[]){13,-3,28,-4}, 4));
+}
+
 int main(void) {
+    window_fusion();
     dense_rows();
     windows();
     arithmetic();

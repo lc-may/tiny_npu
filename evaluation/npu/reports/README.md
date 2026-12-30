@@ -11,6 +11,8 @@
 | [P1 访存 RTL 对照](npu_p1_memory_rtl.csv)、[指令板测](npu_p1_memory_board.csv) | [P1.1～P1.4](../../../docs/npu_p1_memory_zh.md) 的 47 组指令、[取指压力测试](npu_p1_memory_fetch.txt)和[板测日志](npu_p1_memory_uart.txt) |
 | [P1 公开网络板测](npu_p1_memory_public_board.csv)、[串口日志](npu_p1_memory_public_uart.txt) | 同一组输入的两轮 P1 板测、P0 实板基线及 P1 流式 RTL 周期 |
 | [P2 指令回归](npu_p2_window_board.csv)、[串口日志](npu_p2_window_uart.txt) | [P2.1～P2.4](../../../docs/npu_p2_window_zh.md) 的 67 组实板测试，附 [ONNX 三算子串联日志](npu_p2_window_onnx_uart.txt) |
+| [P6 卷积窗口与融合](../../../docs/npu_p6_windows_zh.md) | [整机资源](npu_p6_resources.csv)、[48 组窗口与 Vela 对照](npu_p6_windows.csv)、[U55 融合命令流](npu_p6_fusion.csv)、[实测明细](npu_p6_board.csv)、[P5/P6 对照](npu_p6_board_pairs.csv)、[串口日志](npu_p6_board_uart.txt) |
+| [P7 纯软件优化](../../../docs/npu_p7_software_zh.md) | [整网与 U55-32](npu_p7_summary.csv)、[历史](npu_p7_history.csv)、[实板配对](npu_p7_pairs.csv)、[全部运行](npu_p7_board.csv)、[串口日志](npu_p7_board_uart.txt)、[输入打包](npu_p7_pack.csv)、[窗口](npu_p7_windows.csv)、[边界](npu_p7_boundaries.csv)、[组合图](npu_p7_graphs.csv) |
 | [P4 普通 3×3 卷积](../../../docs/npu_p4_dense_zh.md) | [ResNet8 逐层周期](npu_p4_dense_resnet8.csv)、[视觉网络板测](npu_p4_dense_public_board.csv)、[视觉网络串口日志](npu_p4_dense_public_uart.txt) |
 | [P4 指令回归](npu_p4_dense_board.csv) | [103 组实板记录](npu_p4_dense_board_uart.txt)、[算子与 KWS 板测对照](npu_p4_dense_compare.csv)、[RTL 明细](npu_p4_dense_rtl.csv)、[算子与 KWS 串口日志](npu_p4_dense_uart.txt) |
 | [P3 五算子优化](../../../docs/npu_p3_stream_zh.md) | [实测对照](npu_p3_stream_compare.csv)、[RTL 与 LiteRT](npu_p3_stream_rtl.csv)、[算子及 KWS 日志](npu_p3_stream_uart.txt)、[视觉模型仿真](npu_p3_stream_vision_rtl.csv) |

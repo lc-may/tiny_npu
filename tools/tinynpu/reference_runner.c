@@ -7,7 +7,9 @@
 #include <string.h>
 
 static uint8_t ram[TN_MODEL_BYTES];
-#ifdef TN_P5
+#ifdef TN_P6
+static const tn_model model = {ram, sizeof ram, TN_MODEL_P6};
+#elif defined(TN_P5)
 static const tn_model model = {ram, sizeof ram, TN_MODEL_P5};
 #elif defined(TN_DENSE_ROWS)
 static const tn_model model = {ram, sizeof ram, TN_MODEL_P4_DENSE};

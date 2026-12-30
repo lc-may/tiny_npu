@@ -22,10 +22,11 @@ def command_line() -> argparse.ArgumentParser:
     convert.add_argument("--labels", type=Path, help="optional integer .npy classifier labels for validation samples")
     convert.add_argument("--samples", type=int, default=3, help="number of validation samples to package and compare")
     convert.add_argument("--out", required=True, type=Path, help="new output directory")
-    convert.add_argument("--target", choices=["p2_full_pipe", "p2_p2", "p2_p3", "p2_p4"], default="p2_full_pipe")
+    convert.add_argument("--target", choices=["p2_full_pipe", "p2_p2", "p2_p3", "p2_p4", "p2_p6", "p2_p7"], default="p2_full_pipe")
+    convert.add_argument("--max-weight-expansion", type=float, help="P7 window rewrite size limit before OC4 packing (default 6x)")
     convert.add_argument("--cc", default="cc", help="host C compiler for integer reference")
     convert.add_argument("--max-error", type=float, help="optional maximum absolute dequantized output error")
-    convert.add_argument("--no-fuse-residual", action="store_true", help="keep PW and residual ADD as separate commands for comparison")
+    convert.add_argument("--no-fuse-residual", action="store_true", help="keep convolution and residual ADD as separate commands for comparison")
     convert.add_argument("--hybrid", action="store_true", help="partition supported CPU fallbacks and NPU segments into a hybrid runtime plan")
 
     verify = sub.add_parser("verify", help="Run NPU RTL (and CPU kernels for hybrid packages) against the C reference")
@@ -53,7 +54,8 @@ def main(argv=None) -> int:
             from .pipeline import compile_model
             result = compile_model(args.model, args.calibration, args.out, args.validation,
                                    args.labels, args.samples, args.cc, args.max_error,
-                                   fuse_residuals=not args.no_fuse_residual, hybrid=args.hybrid, target=args.target)
+                                   fuse_residuals=not args.no_fuse_residual, hybrid=args.hybrid, target=args.target,
+                                   max_weight_expansion=args.max_weight_expansion)
             print(f"Compiled {result['command_count']} commands, {result['parameter_bytes']} parameter bytes, "
                   f"{result['parameter2_bytes']} secondary parameter bytes")
             if args.hybrid:

@@ -20,10 +20,11 @@ I32_MAX = (1 << 31) - 1
 F_RELU = 1 << 8
 F_ADD = 1 << 9
 F_SILU = 1 << 10
+F_WINDOW = 1 << 12
 
 OP_NAMES = ("", "CONV3", "PW", "DW", "ADD", "CLIP", "GAP", "FC", "UP2",
             "CONCAT", "SLICE", "MAX5", "IM2COL3", "SILU", "DENSE3",
-            "MAXPOOL", "AVGPOOL", "DW5", "LUT", "MUL", "SOFTMAX", "BILINEAR2")
+            "MAXPOOL", "AVGPOOL", "DW5", "LUT", "MUL", "SOFTMAX", "BILINEAR2", "EW")
 WEIGHTED = {1, 2, 3, 7, 14, 17}
 # Hybrid runtime consumes an aligned header, stage records, and NPU descriptors.
 # Each CPU stage uses the descriptor layout with a separate opcode namespace.
@@ -73,9 +74,19 @@ def _validate_quant(tensor, name):
              f"{name}: invalid INT8 zero point")
 
 
-def _validate_step(step, tensors):
+def _window_word(step):
+    """D11[31:16]. D0 retains the vertical stride."""
+    if not step["flags"] & F_WINDOW:
+        return 0
+    w = step["window"]
+    return ((w["kw"] - 1) | ((w["kh"] - 1) << 4) | ((w["sx"] - 1) << 8)
+            | ((w["dx"] - 1) << 9) | ((w["dy"] - 1) << 10))
+
+
+def _validate_step(step, tensors, *, p6=False, p7=False):
+    p6 = p6 or p7
     code = int(step["code"])
-    _require(1 <= code < len(OP_NAMES), f"Unknown opcode {code}")
+    _require(1 <= code < len(OP_NAMES) and (code != 22 or p7), f"Unknown opcode {code}")
     x = tensors[step["x"]]
     y = tensors[step["y"]]
     rhs = tensors[step["rhs"]] if step["rhs"] is not None else None
@@ -88,7 +99,11 @@ def _validate_step(step, tensors):
     lo, hi = step["clip"]
     lm, ls, rm, rs = map(int, step["scales"])
 
-    _require(_hwc(x) == (h, w, ci) and _hwc(y) == (oh, ow, co),
+    xh, xw, xc = _hwc(x)
+    yh, yw, yc = _hwc(y)
+    wire_ci = _align4(xc) if p7 and code not in (1, 20) else xc
+    wire_co = _align4(yc) if p7 and code not in (7, 20) else yc
+    _require((xh, xw, wire_ci) == (h, w, ci) and (yh, yw, wire_co) == (oh, ow, co),
              "Descriptor dimensions disagree with tensor metadata")
     _require(1 <= h <= 224 and 1 <= w <= 224 and 0 < oh * ow <= 65535
              and oh > 0 and ow > 0 and 1 <= ci <= 1280 and 1 <= co <= 1280,
@@ -100,37 +115,63 @@ def _validate_step(step, tensors):
     _require(code in (7, 20) or co % 4 == 0, "Output channels must form OC4 groups")
     _require(s == 1 or (s == 2 and code in (1, 3, 12, 14, 15, 16, 17)),
              "Unsupported stride for opcode")
-    _require(flags in (0, F_RELU, F_ADD, F_SILU), "Invalid/exclusive fusion flags")
-    _require(not (flags == F_RELU and code not in (1, 2, 3, 14, 17)),
+    window = bool(flags & F_WINDOW)
+    add = bool(flags & F_ADD)
+    _require(window == ("window" in step), "Window flag and metadata disagree")
+    if p6:
+        _require(not flags & ~(F_WINDOW | F_RELU | F_ADD | F_SILU), "Unsupported P6 flags")
+        _require(not window or code in (3, 14), "P6 window requires DW or DENSE3")
+    else:
+        _require(flags in (0, F_RELU, F_ADD, F_SILU), "Invalid/exclusive fusion flags")
+    conv = (1, 2, 3, 14, 17)
+    post = (*conv, 4, 7, 19, 22) if p6 else conv
+    _require(not flags & F_RELU or code in post,
              "Fused clipping is unsupported for this opcode")
-    _require(not (flags == F_ADD and code != 2), "Fused ADD requires PW")
-    _require(not (flags == F_SILU and (code not in (2, 3, 14, 17) or zm != 0 or zy != 0)),
-             "Fused SiLU requires a supported convolution in Q4.4")
+    _require(not add or code in (conv if p6 else (2,)), "Fused ADD requires a supported convolution")
+    _require(not flags & F_SILU or (code in (post if p6 else (2, 3, 14, 17))
+             and (code not in WEIGHTED or add or zm == 0) and zy == 0),
+             "Fused SiLU requires a supported operation in Q4.4")
     _require(all(-128 <= v <= 127 for v in (zx, zm, zr, zy, lo, hi)),
              "Zero points and clipping bounds must be signed INT8")
     _require(zx == x["zero"] and zy == y["zero"],
              "Descriptor quantization disagrees with tensor metadata")
-    _require(flags != F_RELU or lo <= hi, "Invalid fused clipping interval")
+    _require(not flags & F_RELU or lo <= hi, "Invalid fused clipping interval")
     _require(all(0 <= v <= 255 for v in step["pads"]), "Invalid padding bytes")
     _require(0 <= lm < 1 << 32 and 0 <= rm < 1 << 32 and 0 <= ls < 1 << 32
              and 0 <= rs < 1 << 32, "Invalid scale or auxiliary fields")
 
-    needs_rhs = code in (4, 9, 19) or flags == F_ADD
+    needs_rhs = code in (4, 9, 19, 22) or add
     _require(needs_rhs == (rhs is not None), "Missing or superfluous RHS tensor")
     if rhs is not None:
         _require(zr == rhs["zero"] and _bytes(rhs) <= SLOT_BYTES,
                  "Invalid RHS zero point or size")
-    if code == 4 or flags == F_ADD:
-        _require(_hwc(rhs) == (oh, ow, co), "ADD RHS must match output shape")
+    if code == 4 or add or (code == 22 and (top & 7) < 2):
+        if code != 22:
+            _require(_hwc(rhs) == (oh, ow, yc), "ADD RHS must match output shape")
         _require(0 <= lm <= I32_MAX and 0 <= rm <= I32_MAX and ls <= 31 and rs <= 31,
-                 "ADD multipliers and shifts must fit positive INT31 and shift 0..31")
-        _require(code != 4 or zx == zm, "Standalone ADD requires zx == zm")
+                 "ADD/SUB multipliers and shifts must fit positive INT31 and shift 0..31")
+        _require(add or zx == zm, "Standalone ADD/SUB requires zx == zm")
         bound_l = _scaled_bound(max(abs(-128-zm), abs(127-zm)), lm, ls)
         bound_r = _scaled_bound(max(abs(-128-zr), abs(127-zr)), rm, rs)
         _require(bound_l + bound_r + abs(zy) <= I32_MAX,
-                 "ADD may overflow the INT32 scalar reference")
+                 "ADD/SUB may overflow the INT32 scalar reference")
 
-    if code in (1, 3, 12, 14, 17):
+    if window:
+        kh, kw, sx, dy, dx = (step["window"][k] for k in ("kh", "kw", "sx", "dy", "dx"))
+        _require(all(isinstance(v, (int, np.integer)) for v in (kh, kw, sx, dy, dx))
+                 and 1 <= kh <= 16 and 1 <= kw <= 16 and all(v in (1, 2) for v in (sx, dy, dx)),
+                 "P6 kernel must be 1..16, stride and dilation 1..2")
+        eh, ew = (kh - 1) * dy + 1, (kw - 1) * dx + 1
+        if code == 3:
+            _require(kh <= 8 and kw <= 8 and (eh <= 8 or w <= 114),
+                     "P6 DW kernel exceeds 8x8 or effective height >8 with input width >114")
+        else:
+            _require(kh * kw * ci <= 2044, "P6 dense window requires Kh*Kw*Cin <= 2044")
+        _require(max(step["pads"]) <= 7 and max(top, bottom) < eh and max(left, right) < ew,
+                 "P6 padding must be <=7 and smaller than the effective kernel on each axis")
+        _require(oh <= 224 and ow <= 224 and oh == (h + top + bottom - eh) // s + 1
+                 and ow == (w + left + right - ew) // sx + 1, "Invalid P6 window output geometry")
+    elif code in (1, 3, 12, 14, 17):
         radius = 2 if code == 17 else 1
         _require((top, bottom) == (radius, radius)
                  or (s == 2 and h % 2 == 0 and (top, bottom) == (radius-1, radius)),
@@ -140,6 +181,19 @@ def _validate_step(step, tensors):
                  "Illegal fixed convolution padding on W")
     elif code == 11:
         _require((top, bottom, left, right) == (2, 2, 2, 2), "MAX5 requires pad 2")
+    elif code == 22:
+        mode = top & 7
+        _require(top < 64 and mode <= 4 and bottom == left == right == 0,
+                 "Invalid EW mode or reserved bits")
+        expected = tuple(1 if top & (8 << i) else n for i, n in enumerate((h, w, xc)))
+        _require(_hwc(rhs) == expected, "EW broadcast flags disagree with RHS shape")
+        if mode == 2:
+            _require(lm <= I32_MAX and ls <= 31 and not rm and not rs,
+                     "Invalid EW MUL multiplier, shift or reserved scales")
+        elif mode in (3, 4):
+            _require((lm, ls, rm, rs) == (1, 0, 0, 0) and zx == zr == zy
+                     and x["scale"] == rhs["scale"] == y["scale"],
+                     "EW MIN/MAX requires identical quantization and unit scaling")
     elif code not in (15, 16):
         _require((top, bottom, left, right) == (0, 0, 0, 0), "Expected zero padding")
 
@@ -161,12 +215,12 @@ def _validate_step(step, tensors):
         if code == 21:
             _require(w * (ci // 4) <= 2047 and not any((lm, ls, rm, rs)),
                      "BILINEAR2 needs a row of at most 2047 words and zero D12..D15")
-    else:
+    elif not window:
         _require(oh == (h + s - 1) // s and ow == (w + s - 1) // s,
                  "Output must follow hardware SAME geometry")
 
-    if code in (3, 4, 5, 6, 8, 11, 13, 15, 16, 17, 18, 19, 20, 21):
-        _require(ci == co, "Input and output channel counts must match")
+    if code in (3, 4, 5, 6, 8, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22):
+        _require(ci == co and xc == yc, "Input and output channel counts must match")
     if code in (5, 6, 8, 9, 10, 11, 12, 13, 15, 16, 21):
         _require(_same_domain(x, y), "This opcode requires identical input/output quantization")
     if code == 5:
@@ -174,13 +228,13 @@ def _validate_step(step, tensors):
     if code == 7:
         _require(h == w == 1, "FC input must be a 1x1 vector")
     if code == 9:
-        _require(co > ci and _hwc(rhs) == (h, w, co-ci) and _same_domain(x, rhs),
+        _require(ci == xc and co == yc and co > ci and _hwc(rhs) == (h, w, co-ci) and _same_domain(x, rhs),
                  "CONCAT requires equal spatial shapes and identical quantization")
     if code == 10:
-        _require(lm % 4 == 0 and lm + co <= ci, "SLICE channel offset or length is invalid")
+        _require(lm % 4 == 0 and lm + co <= xc, "SLICE channel offset or length is invalid")
     if code == 12:
         _require(co == ci * 9, "IM2COL3 requires 9x output channels")
-    if code == 13 or flags == F_SILU:
+    if code == 13 or flags & F_SILU:
         _require(y["zero"] == 0 and y["scale"] == 1/16,
                  "SiLU output must use signed Q4.4")
         if code == 13:
@@ -190,14 +244,14 @@ def _validate_step(step, tensors):
     if code == 19:
         _require(lm <= I32_MAX and ls <= 31 and 0 <= rm <= 2 and rs == 0,
                  "Invalid MUL multiplier, shift or RHS broadcast mode")
-        rhs_shape = {0: (h, w, ci), 1: (1, 1, ci), 2: (1, 1, 1)}[rm]
+        rhs_shape = {0: (h, w, xc), 1: (1, 1, xc), 2: (1, 1, 1)}[rm]
         _require(_hwc(rhs) == rhs_shape, f"Invalid broadcast RHS shape for mode {rm}")
     if code == 20:
         _require(h == w == oh == ow == 1 and zy == -128 and y["scale"] == 1/256
                  and (lm, ls, rm, rs) == (0, 0, 0, 0),
                  "Invalid Softmax vector geometry or Q0.8 output parameters")
 
-    if code in WEIGHTED and flags != F_ADD:
+    if code in WEIGHTED and not add:
         _require(zm == zy, "Unfused weighted operation requires zm == zy")
 
 
@@ -300,6 +354,8 @@ def _constant_record(step):
         _require(step["weights"] is not None and step["qparams"] is not None
                  and step["table"] is None, "Weighted operator requires weights and qparams")
         k = {1: 27, 2: ci, 3: 9, 7: ci, 14: 9*ci, 17: 25}[code]
+        if step["flags"] & F_WINDOW:
+            k = step["window"]["kh"] * step["window"]["kw"] * (1 if code == 3 else ci)
         weights = np.asarray(step["weights"])
         params = np.asarray(step["qparams"])
         _require(weights.shape == (co, k) and np.issubdtype(weights.dtype, np.integer)
@@ -413,7 +469,7 @@ def _allocate(steps, tensors, input_name, output_names, use_second_bank):
     return addresses, {name: live[name] for name in output_names}
 
 
-def _compile_ir(steps, tensors, input_name, output_names, hybrid):
+def _compile_ir(steps, tensors, input_name, output_names, hybrid, *, p6=False, p7=False):
     _require(1 <= len(steps) <= MAX_COMMANDS, "Expected 1..1024 TinyNPU descriptors")
     _require(input_name in tensors and steps[0]["x"] == input_name,
              "First descriptor must consume the single graph input")
@@ -426,8 +482,13 @@ def _compile_ir(steps, tensors, input_name, output_names, hybrid):
         try:
             device = step.get("device", "npu")
             if device == "npu":
-                _validate_step(step, tensors)
+                _validate_step(step, tensors, p6=p6, p7=p7)
                 records.append(_constant_record(step))
+                if p7 and step["code"] in (2, 7, 14):
+                    xc = _hwc(tensors[step["x"]])[2]
+                    if xc < step["cin"]:
+                        taps = np.asarray(step["weights"]).reshape(step["cout"], -1, step["cin"])
+                        _require(not np.any(taps[:, :, xc:]), "Nonzero weight on padded input lane")
             elif hybrid and device == "cpu":
                 _validate_cpu_step(step, tensors)
                 records.append((b"", b""))
@@ -463,7 +524,7 @@ def _compile_ir(steps, tensors, input_name, output_names, hybrid):
             *(int(step[k]) for k in ("hin", "win", "cin", "cout", "hout", "wout")),
             *map(int, step["pads"]),
             *(int(step[k]) for k in ("zx", "zm", "zr", "zy")),
-            *map(int, step["clip"]), 0, *map(int, step["scales"]))
+            *map(int, step["clip"]), _window_word(step), *map(int, step["scales"]))
         name = step["y"]
         tensor = tensors[name]
         entry = dict(index=i, code=code, op=CPU_NAMES[code] if is_cpu else OP_NAMES[code],
@@ -531,12 +592,12 @@ def _compile_ir(steps, tensors, input_name, output_names, hybrid):
     return package
 
 
-def compile_ir(steps, tensors, input_name, output_names):
+def compile_ir(steps, tensors, input_name, output_names, *, p6=False, p7=False):
     """Emit a pure NPU v1 command stream with statically allocated slots.
 
     Each parameter bank stays contiguous in descriptor order for packed RTL tests.
     """
-    return _compile_ir(steps, tensors, input_name, output_names, hybrid=False)
+    return _compile_ir(steps, tensors, input_name, output_names, hybrid=False, p6=p6, p7=p7)
 
 
 def compile_hybrid_ir(steps, tensors, input_name, output_names):

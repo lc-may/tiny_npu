@@ -12,7 +12,9 @@ using Vapb_tiny_npu = Vtb_tn_stream;
 #ifdef TN_CHECK_MODEL
 #include <algorithm>
 #include "tn_model.h"
-#ifdef TN_P5
+#ifdef TN_P6
+static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P6};
+#elif defined(TN_P5)
 static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P5};
 #elif defined(TN_DENSE_ROWS)
 static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P4_DENSE};
@@ -343,8 +345,10 @@ static void check_route_limits() {
     auto invalid=[](tn_op_desc op) { memcpy(mem+(LIST-BASE),&op,64); run(1,true,0x204u); };
     p.zy=1; invalid(p); p.zy=0;
     p.zm=1; invalid(p); p.zm=0;
+#ifndef TN_P6
     p.cmd|=TN_F_RELU6; invalid(p);
     p.cmd^=TN_F_RELU6|TN_F_ADD; invalid(p);
+#endif
     p.cmd=d.cmd|TN_F_SILU; invalid(p);
     puts("PASS fused PW+SiLU 256/256 and invalid flag, opcode and zero point");
 #endif
@@ -437,6 +441,7 @@ static void check_route_limits() {
     d.cmd|=TN_F_RELU6; d.clip_min=7; d.clip_max=3;
     reject();                     // reversed fused clamp bounds
     d.clip_min=0; d.clip_max=96;
+#ifndef TN_P6
     d.cmd|=TN_F_SILU;
     memcpy(mem+(LIST-BASE),&d,64);
     run(1,true,0x204u);           // incompatible fused activations
@@ -444,6 +449,7 @@ static void check_route_limits() {
     d.rhs=TN_C;
     memcpy(mem+(LIST-BASE),&d,64);
     run(1,true,0x204u);           // residual fusion is PW only
+#endif
     d.cmd=(TN_ABI_V1 | (1u<<TN_STEP_SHIFT) | TN_DENSE3);
     d.rhs=0;
     d.x=TN_YOLO_SCRATCH;
@@ -565,6 +571,32 @@ static void check_model_errors() {
     d.rhs_shift=0; d.cmd|=TN_F_ADD; invalid_p5(d,0x204);
     d.cmd=TN_ABI_V1 | (1u<<TN_STEP_SHIFT) | TN_DENSE3 | TN_F_VIEW;
     d.top=d.bottom=d.left=d.right=1; invalid_p5(d); // DENSE3 cannot gather X
+    d={};
+    d.cmd=TN_ABI_V1 | TN_DENSE3;
+    d.hin=d.win=16; d.cin=d.cout=8;
+    d.x=TN_A; d.y=TN_B; d.weights=BASE; d.qparams=BASE+2048;
+    assert(!tn_window_config(&d,3,5,1,2,2,1));
+    assert(d.hout==12 && d.wout==6 && d.reserved==0x524);
+    assert(tn_model_check(TN_MODEL_P5,&d)==TN_MODEL_HEADER);
+#ifdef TN_P6
+    auto bad=d;
+    bad.cmd+=TN_PW-TN_DENSE3; invalid_p5(bad,0x204);
+    bad=d; bad.reserved|=1<<11; invalid_p5(bad);
+    bad=d; bad.hout++; invalid_p5(bad);
+    bad=d; bad.top=5; bad.hout+=5; invalid_p5(bad);
+    bad=d; bad.left=8; invalid_p5(bad);
+    bad=d; bad.cin=256; bad.reserved=7; bad.hout=16; bad.wout=9; invalid_p5(bad); // K=2048
+    bad=d; bad.weights=TN_A-64; invalid_p5(bad);
+    bad=d; bad.cmd|=TN_F_SILU|TN_F_ADD; bad.zy=1; invalid_p5(bad,0x204);
+    bad=d; bad.cmd|=TN_F_ADD; bad.rhs=TN_B; invalid_p5(bad);
+    bad=d; bad.cmd|=TN_F_RELU6; bad.clip_min=2; invalid_p5(bad);
+    bad=d; bad.cmd+=TN_DW-TN_DENSE3; bad.reserved=8;
+    bad.hout=16; bad.wout=8; invalid_p5(bad); // DW width > 8
+    bad.reserved=0x440; bad.hout=8; bad.win=bad.wout=115; invalid_p5(bad);
+    puts("PASS P6 window and fusion rejection before DMA");
+#else
+    invalid_p5(d,0x204);
+#endif
 #endif
     puts("PASS C/RTL errors: status, index, partial writes, DMA word counts");
 }

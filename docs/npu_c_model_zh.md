@@ -1,6 +1,6 @@
 # TinyNPU C11 参考模型
 
-[文档总览](npu_index_zh.md) · [TinyNPU v1 指令集](npu_isa_zh.md) · [描述符和定点约定](npu_config_zh.md) · [验证指南](npu_verification_zh.md)
+[文档总览](npu_index_zh.md) · [TinyNPU v1 指令集](npu_isa_zh.md) · [描述符和定点约定](npu_config_zh.md) · [P6 卷积窗口与融合](npu_p6_windows_zh.md) · [验证指南](npu_verification_zh.md)
 
 [tn_model.c](../tools/tinynpu/tn_model.c) 和 [tn_model.h](../tools/tinynpu/tn_model.h) 提供 TinyNPU v1 指令级功能模型。它直接使用 SDK 的 [tn_op_desc 和 tn_qparam](../sdk/include/tiny_npu_ops.h)。主机只需小端 C11 编译器和标准库。核心计算不使用浮点、文件、全局可变状态或动态内存，多个实例各自持有 SDRAM 镜像。
 
@@ -56,7 +56,7 @@ cc -std=c11 -O2 -iquote sdk/include -iquote tools/tinynpu \
 
 ## 2. 配置和数值边界
 
-默认测试使用 `TN_MODEL_FULL_PIPE`。枚举按硬件能力排列。基础 16/32 路使用 `TN_MODEL_BASELINE`，YOLO 至 P1 使用对应枚举，P2 timing 使用 `TN_MODEL_P1_FULL`，dense 和 reuse 分别使用 `TN_MODEL_P2_DENSE`、`TN_MODEL_P2_REUSE`，P2 full、full_timed、full_pipe 使用 `TN_MODEL_FULL_PIPE`。只改变节拍的选项共用功能配置。
+默认测试使用 `TN_MODEL_FULL_PIPE`。[配置枚举](../tools/tinynpu/tn_model.h#L13-L20)按硬件能力排列。基础 16/32 路使用 `TN_MODEL_BASELINE`，YOLO 至 P1 使用对应枚举，P2 timing 使用 `TN_MODEL_P1_FULL`，dense 和 reuse 分别使用 `TN_MODEL_P2_DENSE`、`TN_MODEL_P2_REUSE`，P2 full、full_timed、full_pipe 使用 `TN_MODEL_FULL_PIPE`。只改变节拍的选项共用功能配置。
 
 [P0 构建](npu_p0_zh.md)启用 `TN_P0_TILE` 时选择 `TN_MODEL_P0_TILE`。同一条描述符的分块、DMA 读字数和量化参数错误时已写出的范围可能随配置改变。运行 `TN_P2=p0 bash dv/run_tn_model.sh --rtl` 会自动匹配 C 与 RTL 的配置，并增加 8 组边界用例。
 
@@ -66,8 +66,8 @@ cc -std=c11 -O2 -iquote sdk/include -iquote tools/tinynpu \
 
 | 功能 | 覆盖内容 |
 | --- | --- |
-| 卷积与分类 | CONV3、PW、DW、DW5、DENSE3、FC。NHWC4 数据、OC4 权重、SAME_UPPER、每通道量化及融合裁剪、PW 残差和 SiLU |
-| 逐点 | ADD、RELU6、SILU、LUT、MUL。共享或 16 通道查表，逐元素、逐通道和标量广播 |
+| 卷积与分类 | CONV3、PW、DW、DW5、DENSE3、FC。NHWC4 数据、OC4 权重、SAME_UPPER、每通道量化及融合裁剪、残差和 SiLU。P6 支持参数化窗口与顺序组合 |
+| 逐点 | ADD、RELU6、SILU、LUT、MUL。共享或 16 通道查表，逐元素、逐通道和标量广播。P5 起可用 EW 的五种二元运算和 H/W/C 广播 |
 | 池化与归约 | GAP、MAX5、MAXPOOL、AVGPOOL、SOFTMAX。局部池化排除补边，Softmax 只处理有效通道，Q20 表项限幅 |
 | 数据重排与放大 | UP2、CONCAT、SLICE、IM2COL3 保留原始字节，IM2COL3 窗口越界用输入零点补齐。BILINEAR2 对四个采样值求和后一次舍入 |
 
@@ -79,7 +79,19 @@ cc -std=c11 -O2 -iquote sdk/include -iquote tools/tinynpu \
 
 [P5 逐元素运算、广播和通道视图](npu_p5_ew_zh.md)使用 `TN_MODEL_P5`。`tn_model_layout` 对视图返回父张量的完整大小，回调指针指向父张量槽首，未写通道保留原值。实际写入字节数按逻辑通道计算。使用 `bash dv/run_p5.sh` 核对 22 个操作码和通道视图。
 
-**跨度保护**　P2 窗口版本及 P3、P4、P5 版本根据输入像素数与通道组数校验两种放大的完整输出跨度。旧版 RTL 的 `tn_geometry.opix` 宽度是 16 位。UP2 输出超过 65,535 像素时，硬件的跨度预检可能低估真实长度。C 端始终使用完整长度，越槽时返回错误 4，避免损坏相邻槽。跨指令的张量存活期、第二常量区与 C 槽的复用，以及量化域一致性仍由调用方管理。
+[P6 卷积窗口与融合](npu_p6_windows_zh.md)使用 `TN_MODEL_P6`，枚举值为 16。操作码上限仍为 22。直接调用库时在 `tn_model.profile` 里选择此配置。编译 [reference_runner.c](../tools/tinynpu/reference_runner.c#L9-L24) 时用 `-DTN_P6`。P5 和更早的模型会按原规则拒绝新的窗口标志和多阶段融合。
+
+| P6 检查或执行阶段 | C 模型行为 |
+| --- | --- |
+| [指令头](../tools/tinynpu/tn_model.c#L105-L121) | 仅 DW、DENSE3 可设置 `TN_F_WINDOW`。融合 ADD 与视图冲突，SiLU 零点不合法等均返回 2 |
+| [窗口几何](../tools/tinynpu/tn_model.c#L136-L141) | 解码 D11，复用 SDK 的 [`tn_window_config`](../sdk/include/tiny_npu_ops.h#L74-L102) 复算核长、步长、膨胀率、补边和输出尺寸。D11 高半字编码或输出尺寸不匹配返回 4 |
+| [参数长度](../tools/tinynpu/tn_model.c#L237-L261) | 显式窗口下，DENSE3 的 `K=Kh×Kw×Cin`，DW 的 `K=Kh×Kw`。权重字节数为 `K×Cout`，每通道量化记录仍为 12 字节。融合 ADD 的 RHS 字节数等于逻辑输出字节数 |
+| [采样与 DMA](../tools/tinynpu/tn_model.c#L335-L402) | 显式 DENSE3 按实际有效采样点计读，固定 3×3 仍可走 P4 行缓存。显式 DW 每个 OC4 读入 `min(hin,(hout−1)×Sy+1+(Kh−1)×Dy−top)` 个完整输入行。末个窗口未用到的尾行不计入 |
+| [MAC](../tools/tinynpu/tn_model.c#L403-L421) 与 [激活](../tools/tinynpu/tn_model.c#L291-L308) | 先以 `zm` 饱和到 INT8，若有残差再按两路独立缩放求和、加 `zy` 并饱和。之后可裁剪再做 SiLU。FC、ADD、MUL、EW 也能选裁剪和 SiLU，FC 补位绕过激活 |
+
+用 [2×4 卷积示例](npu_config_zh.md#61-窗口补边)可同时检查矩形核、非对称补边、独立步长与膨胀率、残差、裁剪和 SiLU。此例 `zm=-7`，残差之后 `zy=0`，由软件保证加法输出和 SiLU 使用 Q4.4。
+
+**跨度保护**　P2 窗口版本至 P6 根据输入像素数与通道组数校验两种放大的完整输出跨度。旧版 RTL 的 `tn_geometry.opix` 宽度是 16 位。UP2 输出超过 65,535 像素时，硬件的跨度预检可能低估真实长度。C 端始终使用完整长度，越槽时返回错误 4，避免损坏相邻槽。跨指令的张量存活期、第二常量区与 C 槽的复用，以及量化域一致性仍由调用方管理。
 
 ## 3. 复跑 C、RTL 和实板
 
@@ -105,7 +117,19 @@ TN_MODEL_STATS=1 work/tn_model/reference_runner "$p" "$p.params" - "$p.rgbx" \
     work/tn_model/pw_add.tensors "$p.rhs" >work/tn_model/pw_add.sdram
 ```
 
-完成 `--rtl` 后，在 PowerShell 中构建位流并运行板测。根据实际端口调整 COM27。该流程临时重配置 FPGA 的 SRAM，覆盖 SDRAM 测试数据，不写 Flash。若需保留旧的同名板测运行，请先保存 `board-p2_full_pipe/`。
+要单独复算 P6 的 `edge_dense_rect`，在已安装 NumPy 的环境中从仓库根目录执行下列命令。第一步编译主机程序并运行基础回归，第二步生成 [P6 专用输入](../dv/p6_vectors.py)。此例的 X、RHS、Y、权重、量化记录分别为 864、320、320、768、96 字节。成功时读取 881 字、写入 80 字。
+
+```bash
+TN_P2=p6 bash dv/run_tn_model.sh
+python -B -m dv.p6_vectors
+p=work/p6/vectors/edge_dense_rect.cmd
+TN_MODEL_STATS=1 work/tn_model_p6/reference_runner "$p" "$p.params" - "$p.rgbx" \
+    work/tn_model_p6/rect.tensors "$p.rhs" >work/tn_model_p6/rect.sdram
+```
+
+完整差分回归用 `bash dv/run_p6.sh`，包括双 DMA 测试环境、P5 兼容回放、P6 专用向量和 ONNX 窗口测试。依赖及模型准备见 [P6 复现说明](npu_p6_windows_zh.md)。
+
+完成默认 `full_pipe` 的 `--rtl` 后，在 PowerShell 中构建位流并运行板测。根据实际端口调整 COM27。该流程临时重配置 FPGA 的 SRAM，覆盖 SDRAM 测试数据，不写 Flash。若需保留旧的同名板测运行，请先保存 `board-p2_full_pipe/`。
 
 ```powershell
 .\sdk\fpga-build.ps1 -P2 full_pipe

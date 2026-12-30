@@ -152,10 +152,22 @@ module tn_post (
     end
     always @(posedge clk or negedge rst_n)
         if (!rst_n) act_valid<=0;
+`ifdef TN_P6
+        // A prefetched skip can enter JOIN immediately after DRAIN.
+        // Never replay the last unactivated POST byte as an activated tag.
+        else act_valid<=packed_valid && (!residual || join_mode);
+`else
         else act_valid<=packed_valid;
-    wire result_valid=d[10] ? act_valid : packed_valid;
-    wire [3:0] result_tag=d[10] ? act_tag : packed_tag;
-    wire [7:0] result_byte=d[10] ? act_byte : packed_byte;
+`endif
+`ifdef TN_P6
+    wire final_stage=!residual || join_mode;
+    wire activate=d[10] && final_stage;
+`else
+    wire activate=d[10];
+`endif
+    wire result_valid=activate ? act_valid : packed_valid;
+    wire [3:0] result_tag=activate ? act_tag : packed_tag;
+    wire [7:0] result_byte=activate ? act_byte : packed_byte;
 `else
     wire result_valid=packed_valid;
     wire [3:0] result_tag=packed_tag;
@@ -175,8 +187,13 @@ module tn_post (
         sum_q<=wide+skip+$signed({{26{zero_point[7]}},zero_point});
 `endif
         pad_q<=!join_mode && tag_co>=co[11:0];
+`ifdef TN_P6
+        lo_q<=relu && final_stage ? lo : 8'sh80;
+        hi_q<=relu && final_stage ? high : 8'sh7f;
+`else
         lo_q<=relu && !join_mode ? lo : 8'sh80;
         hi_q<=relu && !join_mode ? high : 8'sh7f;
+`endif
         sum_tag<=tag;
         packed_tag<=sum_tag;
         packed_byte<=pad_q ? zy : clip(sum_q,lo_q,hi_q);
@@ -218,7 +235,11 @@ module tn_post (
     // 末尾的 FC 可能只有 1..3 个有效通道，未使用字节已经填 zy。
     // 加法等待右支最后一项；提前写回仅在没有残差且至少三行时启用。
     assign tile_done=result_valid && result_tag=={last_row,2'b11};
+`ifdef TN_P6
+    assign join_done=result_valid && result_tag==7;
+`else
     assign join_done=packed_valid && packed_tag==7;
+`endif
     assign word_data={result[{row,2'd3}],result[{row,2'd2}],result[{row,2'd1}],result[{row,2'd0}]};
     integer j;
     always @(posedge clk) begin

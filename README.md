@@ -66,12 +66,12 @@ flowchart TD
     CPU["Ibex RV32IMC"] -->|Instruction and data ports| OBI["OBI to AHB-Lite adapter"]
     OBI --> AHB["32-bit AHB-Lite interconnect"]
     AHB --> ROM["32 KiB ROM"]
-    AHB --> SRAM["32 KiB SRAM"]
+    AHB --> SRAM["32 KiB CPU SRAM"]
     AHB -.-> XIP["4 MiB Flash XIP window"]
     AHB --> APB["AHB-Lite to APB4 bridge"]
     APB --> IO["UART · SPI master · GPIO · Timer"]
-    APB -.->|Control and status| NPU["TinyNPU"]
-    AHB -.->|CPU access| MEM["8 MiB SDRAM"]
+    APB -.->|Control and status| NPU["TinyNPU P4<br/>Local SRAM<br/>54.66 KiB"]
+    AHB -.->|CPU access| MEM["Shared SDRAM<br/>8 MiB"]
     NPU -.->|DMA| MEM
 ```
 
@@ -81,6 +81,7 @@ Dashed connections depend on the selected FPGA build. The [board wrapper](rtl/fp
 - **Peripherals.** The [APB devices](rtl/peripherals/) provide a serial console, a configurable SPI master, GPIO for LEDs and buttons, and a 64-bit machine timer. The timer and UART drive level interrupts on `irq_timer_i` and `irq_fast_i[0]`.
 - **Memory.** The CPU boots from on-chip ROM. SRAM holds writable data and can also run downloaded code. Optional execute-in-place (XIP) hardware fetches code from the U2 SPI Flash. The header SPI master is independent of the Flash interface.
 - **Acceleration.** In NPU builds, the CPU runs at 27 MHz and TinyNPU and its SDRAM controller run at 54 MHz. A [clock-domain bridge](rtl/npu/tn_bridge.sv) carries CPU requests across the two domains. TinyNPU reads commands, weights, and activations directly from shared SDRAM.
+- **TinyNPU local SRAM.** The P4 core has **54.66 KiB** of private SRAM for [activations (32 KiB) and weights (16 KiB)](rtl/npu/tn_operand_cache.sv), [lookup tables (4 KiB)](rtl/npu/tn_route.sv), [3×3 convolution rows (2 KiB)](rtl/npu/tn_dense_rows.sv) and the [Softmax table (672 B)](rtl/npu/tn_softmax.sv). These buffers sit outside the CPU address map. The total excludes DMA buffers, queues and global average pooling accumulators.
 
 ## Memory map
 
@@ -137,12 +138,14 @@ The [P0 build](docs/npu_p0_zh.md) uses 32 multiply-accumulate lanes. Tensors use
 | Operator family | Supported operations in the full build |
 | --- | --- |
 | Convolution and projection | `CONV3`, `PW`, `DW`, `DW5`, `DENSE3`, `FC` |
-| Arithmetic and activation | `ADD`, `MUL`, `RELU6`, `SILU`, `LUT` |
+| Arithmetic and activation | `ADD`, `MUL`, `RELU6`, `SILU`, `LUT`, `EW` (P5 and P6) |
 | Pooling and reduction | `GAP`, `MAX5`, `MAXPOOL`, `AVGPOOL`, `SOFTMAX` |
 | Tensor layout | `UP2`, `CONCAT`, `SLICE`, `IM2COL3` |
-| Bilinear resize | `BILINEAR2` for asymmetric 2× interpolation on `-P2 p2`, `-P2 p3` and `-P2 p4` |
+| Bilinear resize | `BILINEAR2` for asymmetric 2× interpolation on `-P2 p2` through `-P2 p6` |
 
-Selected convolutions support fused clipping or SiLU. Pointwise convolution also supports a fused residual add. The [TinyNPU v1 instruction set](docs/npu_isa_zh.md) maps all 21 opcodes to their C implementations and test vectors. See the [configuration and ABI guide](docs/npu_config_zh.md) for bitstream options and registers.
+[P5](docs/npu_p5_ew_zh.md) adds broadcast arithmetic and channel views. [P6](docs/npu_p6_windows_zh.md) supports rectangular kernels, independent strides and dilation, and optional residual addition, clipping and SiLU in that order. All [48 convolution cases](evaluation/npu/reports/npu_p6_windows.csv) compiled to one P6 descriptor each and passed on the FPGA. The [TinyNPU v1 instruction set](docs/npu_isa_zh.md) maps all 22 opcodes to their C implementations and test vectors. See the [configuration and ABI guide](docs/npu_config_zh.md) for bitstream options and registers.
+
+[P7 software optimizations](docs/npu_p7_software_zh.md) use the same P6 bitstream. Compile with `--target p2_p7` and load with `-P2 p6`. The compiler selects broadcast modes, fuses or splits residuals based on prefetch cost, removes eligible tensor copies and packs single-channel inputs. See [FPGA results and U55-32 estimates](evaluation/npu/reports/npu_p7_summary.csv) and the [historical comparison](evaluation/npu/reports/npu_p7_history.csv).
 
 ### Develop and verify an operator
 
@@ -306,7 +309,7 @@ Browse the [documentation directory](docs/) and [architecture diagrams](docs/fig
 | [Hardware design](docs/npu_design_zh.md) | Chinese | Clock domains, dispatch, DMA, MAC array, caches, and postprocessing |
 | [Configuration and ABI](docs/npu_config_zh.md) | Chinese | Build variants, registers, descriptors, tensor layout, and quantization |
 | [TinyNPU v1 instruction set](docs/npu_isa_zh.md) | Chinese | Opcode encodings, operands, integer arithmetic, and a worked C model example |
-| [TinyNPU vs. Arm Ethos-U55 ISA comparison](docs/npu_isa_zh.md#7-arm-ethos-u55-指令对照) | Chinese | All 21 TinyNPU opcodes mapped to U55 operations, with [Vela command counts](evaluation/npu/reports/npu_isa_u55_32.csv) |
+| [TinyNPU vs. Arm Ethos-U55 ISA comparison](docs/npu_isa_zh.md#7-arm-ethos-u55-指令对照) | Chinese | TinyNPU opcodes and their closest U55 operations, with [Vela command counts](evaluation/npu/reports/npu_isa_u55_32.csv) |
 | [C11 reference model](docs/npu_c_model_zh.md) | Chinese | Single operators, command lists, traces, and hardware comparisons |
 | [Usage guide](docs/npu_usage_zh.md) | Chinese | SDK calls, tiling, model preparation, simulation, and board tests |
 | [Verification guide](docs/npu_verification_zh.md) | Chinese | Directed tests, full-pipeline regression, timing, and board evidence |
@@ -315,6 +318,9 @@ Browse the [documentation directory](docs/) and [architecture diagrams](docs/fig
 | [P2 window operations](docs/npu_p2_window_zh.md) | Chinese | Shared row buffers, operator limits, C and ONNX tests, and measured FPGA performance |
 | [P3 streaming operations](docs/npu_p3_stream_zh.md) | Chinese | Hard Swish, GAP, ReLU6, concatenation and nearest-neighbor resize with P2 and U55-32 comparisons |
 | [P4 dense 3×3 convolution](docs/npu_p4_dense_zh.md) | Chinese | ResNet8 layer timings, line buffer limits, FPGA results and reproduction steps |
+| [P5 elementwise operations](docs/npu_p5_ew_zh.md) | Chinese | Broadcast masks, channel views, and FPGA results |
+| [P6 convolution windows and fusion](docs/npu_p6_windows_zh.md) | Chinese | U55-32 comparison, post-route resources, and [338 FPGA runs](evaluation/npu/reports/npu_p6_board.csv) |
+| [P7 software optimizations](docs/npu_p7_software_zh.md) | Chinese | Compiler coverage, paired FPGA measurements, public U55 results and Vela estimates |
 | [PyTorch and ONNX toolchain](docs/npu_toolchain_zh.md) | Chinese | Export, calibration, INT8 compilation, and validation |
 | [Hybrid CPU/NPU runtime](docs/npu_hybrid_zh.md) | Chinese | Graph partitioning, CPU kernels, shared buffers, and TNHY plans |
 | [Public model porting](docs/npu_u55_models_zh.md) · [SDK application](sdk/app/u55_models/README.md) | Chinese | Quantized TFLite models, Vela checks, conversion, and FPGA inference |

@@ -12,7 +12,13 @@ module tn_operand_cache (
     input wire [31:0] window_word,
 `endif
     input wire [7:0] cx, col,
-    input wire [2:0] line_bank, tx, ty,
+    input wire [2:0] line_bank,
+`ifdef TN_P6
+    input wire tall, line_hi,
+    input wire [3:0] tx, ty,
+`else
+    input wire [2:0] tx, ty,
+`endif
     input wire [1:0] row,
     input wire [10:0] offset, inner,
 `ifdef TN_P0_TILE
@@ -39,7 +45,13 @@ module tn_operand_cache (
 `else
     localparam AW=10;
 `endif
-    wire [10:0] xwrite=spatial ? {line_bank,col} : offset+inner;
+`ifdef TN_P6
+    // Select 16 rows x 128 columns instead of 8 x 256 for tall DW windows.
+    wire [7:0] ring_col={tall ? line_hi : col[7],col[6:0]};
+`else
+    wire [7:0] ring_col=col;
+`endif
+    wire [10:0] xwrite=spatial ? {line_bank,ring_col} : offset+inner;
 `ifdef TN_P0_TILE
     wire [10:0] xread=offset+{1'b0,k[11:2]};
 `else
@@ -62,12 +74,17 @@ module tn_operand_cache (
         reg [31:0] xbuf[0:(1<<AW)-1];
         reg [31:0] out;
         localparam [7:0] B=bank;
+`ifdef TN_P6
+        wire [7:0] rx=cx+{4'b0,tx}+(step2 ? (B<<1) : B);
+        wire [7:0] sx={tall ? ty[3] : rx[7],rx[6:0]};
+`else
         wire [7:0] sx=cx+{5'b0,tx}+(step2 ? (B<<1) : B);
+`endif
         wire [10:0] read_index=
 `ifdef TN_WINDOW_FAST
             window ? window_index :
 `endif
-            spatial ? {ty,sx} : xread;
+            spatial ? {ty[2:0],sx} : xread;
         always @(posedge clk) begin
             if (write_valid && (spatial || write_bank==bank)) xbuf[write_addr_x[AW-1:0]]<=xdata;
             out<=xbuf[read_index[AW-1:0]];

@@ -6,6 +6,9 @@
 module tn_geometry (
     input wire clk,
     input wire [511:0] d,
+`ifdef TN_P6
+    input wire calc_kernel, calc_dot, calc_init,
+`endif
     input wire calc_pitch, calc_xsize, calc_opix, calc_wsize, calc_ysize,
     output reg [15:0] ipix, opix,
     output reg [16:0] pitch_words,
@@ -57,12 +60,26 @@ module tn_geometry (
 `ifdef TN_P2_DENSE
     // 大通道 DENSE3 每次只加载一个 tap 的 Ci 项。DMA 段长仍为 11 位，
     // 校验整层权重时使用完整 K（9*Ci），避免超过 2047 时截断。
+`ifdef TN_P6
+    wire flex=d[12];
+    wire [4:0] kw={1'b0,d[371:368]}+1'b1, kh={1'b0,d[375:372]}+1'b1;
+    wire [4:0] eff_x=d[377] ? {d[371:368],1'b1} : kw;
+    wire [4:0] eff_y=d[378] ? {d[375:372],1'b1} : kh;
+    reg [10:0] flex_k;
+    reg overflow_k;
+    wire wide_dense=dense && !flex && ci>140;
+`else
     wire wide_dense=dense && ci>140;
+`endif
     wire [13:0] dense_k={3'b0,ci[10:0]}+({3'b0,ci[10:0]}<<3);
 `else
     wire wide_dense=0;
 `endif
-    assign klen=dw5 ? 11'd25 : op==DW ? 11'd9 : op==CONV ? 11'd27 :
+    assign klen=
+`ifdef TN_P6
+                     flex ? flex_k :
+`endif
+                     dw5 ? 11'd25 : op==DW ? 11'd9 : op==CONV ? 11'd27 :
                      dense && !wide_dense ? ci[10:0]+(ci[10:0]<<3) : ci[10:0];
     assign tile_words=dense && !wide_dense ? {1'b0,klen[10:2]} : xi;
     function automatic slot(input [20:0] a);
@@ -75,6 +92,14 @@ module tn_geometry (
     // 默认 INIT 计算输入像素数；寄存后的最终乘积在 LAUNCH 拍作为输出字数。
     reg [15:0] ma, mb;
     reg [31:0] geom, xsize, wsize;
+`ifdef TN_P6
+    // Reuse the area multiplier before INIT. At most 2044 packed K
+    // terms fit the unsplit DMA path. Ordinary kernels have aligned Ci.
+    always @(posedge clk) if (calc_init) begin
+        flex_k<=geom[10:0];
+        overflow_k<=|geom[31:11];
+    end
+`endif
 `ifdef TN_P5
     // Check the entire parent from its slot base, then the lane range.
     wire [20:0] xslot=view_en ? {xb[20:9],9'd0} : xb;
@@ -99,12 +124,21 @@ module tn_geometry (
     always @* begin
         ma=hi;
         mb=wi;
+`ifdef TN_P6
+        if (calc_kernel) begin ma={11'd0,kh}; mb={11'd0,kw}; end
+        else if (calc_dot) begin ma={7'd0,geom[8:0]}; mb=dense ? ci : 16'd1; end
+        else
+`endif
         if (calc_pitch)      begin ma=wi;   mb={6'b0,xi}; end
         else if (calc_xsize) begin ma=ipix; mb={6'b0,xphysical}; end
         else if (calc_opix)  begin ma=ho;   mb=wo;        end
         else if (calc_wsize) begin
 `ifdef TN_P2_DENSE
+`ifdef TN_P6
+            ma=dense && !flex ? {2'b0,dense_k} : {5'b0,klen};
+`else
             ma=dense ? {2'b0,dense_k} : {5'b0,klen};
+`endif
 `else
             ma={5'b0,klen};
 `endif
@@ -156,6 +190,29 @@ module tn_geometry (
 `ifdef TN_POOL
     // D12 两个低字节给出 Kw、Kh。验证 (out-1)*stride <= N+pad-K < out*stride。
     // 每侧小于核长，保证首尾窗口至少有一个有效像素。拒绝截断的高位。
+`ifdef TN_P6
+    wire local_pool=op==15 || op==16;
+    // Reuse pool geometry for both axes. Effective lengths include dilation.
+    function automatic axis_ok(input [15:0] n, out_size,
+        input [7:0] before_pad, after_pad, input [4:0] kernel, input stride2);
+        reg [9:0] available, used;
+        begin
+            available={2'b0,n[7:0]}+{7'b0,before_pad[2:0]}+{7'b0,after_pad[2:0]};
+            used=(({2'b0,out_size[7:0]}-10'd1)<<stride2)+{5'd0,kernel};
+            axis_ok=before_pad<8 && after_pad<8 && before_pad<{3'b0,kernel} && after_pad<{3'b0,kernel} &&
+                out_size>0 && out_size<=224 &&
+                (available==used || (stride2 && available==used+1'b1));
+        end
+    endfunction
+    reg pool_bad;
+    always @(posedge clk) pool_bad<=
+        (local_pool && (ci!=co || |d[415:400] || d[391:384]>5 || d[399:392]>5 ||
+                       pad[7:0]>2 || pad[15:8]>2 || pad[23:16]>2 || pad[31:24]>2)) ||
+        (flex && (|d[383:379] || overflow_k ||
+                (op==DW && (d[371] || d[375] || (eff_y>8 && wi>114))))) ||
+        !axis_ok(hi,ho,pad[7:0],pad[15:8],flex ? eff_y : d[396:392],step2) ||
+        !axis_ok(wi,wo,pad[23:16],pad[31:24],flex ? eff_x : d[388:384],flex ? d[376] : step2);
+`else
     function automatic pool_axis_ok(input [15:0] n, out_size,
         input [7:0] before_pad, after_pad, kernel, input stride2);
         reg [9:0] available, used;
@@ -173,13 +230,18 @@ module tn_geometry (
     always @(posedge clk) pool_bad<=ci!=co || |d[415:400] ||
         !pool_axis_ok(hi,ho,pad[7:0],pad[15:8],d[399:392],step2) ||
         !pool_axis_ok(wi,wo,pad[23:16],pad[31:24],d[391:384],step2);
+`endif
 `else
     wire local_pool=0, pool_bad=0;
 `endif
     // DW5 与 DW3 的几何关系相同，半径变为 2，偶数轴 s2 可选 1/2。
     wire dw5_y=pad[15:0]==16'h0202 || (step2 && !hi[0] && pad[15:0]==16'h0201);
     wire dw5_x=pad[31:16]==16'h0202 || (step2 && !wi[0] && pad[31:16]==16'h0201);
-    wire bad_pad=dw5 ? !(dw5_y && dw5_x) : window3 ? !(pad_y_ok && pad_x_ok) :
+    wire bad_pad=
+`ifdef TN_P6
+                 flex ? 1'b0 :
+`endif
+                 dw5 ? !(dw5_y && dw5_x) : window3 ? !(pad_y_ok && pad_x_ok) :
                  (op==MAX5 ? pad!=32'h02020202 : (!local_pool && !ew && pad!=0));
     reg [31:0] cat_limit;
     always @(posedge clk) if (calc_wsize) cat_limit<=xsize+32'h4000;
@@ -243,10 +305,17 @@ module tn_geometry (
         hi==0 || wi==0 || hi>224 || wi>224 || ci==0 || co==0 || ci>1280 || co>1280 ||
         (op==CONV ? ci!=3 : (!softmax && ci[1:0]!=0)) ||
         (op!=FC && !softmax && co[1:0]!=0) ||
-        (op==FC && (wi!=1 || hi!=1)) || (dense && ci>140 && !wide_dense) ||
+        (op==FC && (wi!=1 || hi!=1)) ||
+`ifndef TN_P6
+        (dense && ci>140 && !wide_dense) ||
+`endif
         ((vector || op==DW || dw5 || op==GAP) && ci!=co);
         reject_stride<=
+`ifdef TN_P6
+        ((local_pool || flex) ? pool_bad : upsample ? (ho!=(hi<<1) || wo!=(wi<<1)) :
+`else
         (local_pool ? pool_bad : upsample ? (ho!=(hi<<1) || wo!=(wi<<1)) :
+`endif
           op==GAP ? (ho!=1 || wo!=1 || zx!=zy) :
           (ho!=expected_h || wo!=expected_w)) ||
         bad_pad || (relu && lo>high);

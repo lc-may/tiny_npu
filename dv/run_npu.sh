@@ -13,6 +13,11 @@ p1_memory=0
 window_fast=0
 stream_ops=0
 dense_rows=0
+p6=0
+if [[ ${TN_P2:-} == p6 ]]; then
+    TN_P2=p5
+    p6=1
+fi
 p5=0
 if [[ ${TN_P2:-} == p5 ]]; then
     TN_P2=p4
@@ -67,6 +72,10 @@ if [[ ${TN_STREAM:-0} == 1 ]]; then
         mkdir -p work/dw_pw
         extra+=(-DTN_DWPW_TRACE evaluation/npu/rtl_trace/probe.sv)
     fi
+fi
+if [[ $p6 == 1 ]]; then
+    extra+=(-DTN_P6)
+    cflags+=" -DTN_P6"
 fi
 if [[ $p5 == 1 ]]; then
     extra+=(-DTN_P5)

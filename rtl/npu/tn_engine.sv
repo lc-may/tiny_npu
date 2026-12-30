@@ -44,6 +44,14 @@ module tn_engine (
 
     // 1. 静态字段在整个 EXEC 期间不变。D1..D5 是字节地址，去掉低两位。
     wire residual=d[9], step2=d[17];
+`ifdef TN_P6
+    localparam [5:0] KAREA=57, KDOT=58;
+    wire flex=d[12];
+    wire sx2=flex ? d[376] : step2;
+    wire tall=flex && d[378] && d[374];
+`else
+    wire flex=0, sx2=step2;
+`endif
 `ifdef TN_DW5
     wire dw5=op==17;
 `else
@@ -66,14 +74,27 @@ module tn_engine (
     wire [7:0] step=step2 ? 2 : 1;
     // 行缓存物理布局固定为四边各加一格。D9 的 top/left 为 0 时，
     // 将第一个窗口在该轴前移一格，跳过首格。不改变 DMA 行距和像素次序。
+`ifdef TN_P6
+    // 1, 3 or 7 guard pixels cover both sides of each explicit window.
+    // These radii are masks: radius - leading_pad = radius & ~leading_pad.
+    wire [1:0] pads_hi=d[290:289] | d[298:297] | d[306:305] | d[314:313];
+    wire [2:0] guard_width={flex && pads_hi[1],flex && |pads_hi,1'b1};
+    wire [7:0] first_x=dw5 ? {7'b0,!d[305]} : {5'b0,guard_width & ~d[306:304]};
+    wire [7:0] first_y=dw5 ? {7'b0,!d[289]} : {5'b0,guard_width & ~d[290:288]};
+    wire [7:0] slack={5'b0,guard_width[2:1],dw5};
+    wire [7:0] last_col=wi[7:0]+{slack[6:0],1'b1};
+    wire [3:0] last_x=flex ? (d[377] ? {d[370:368],1'b0} : {1'b0,d[370:368]}) : dw5 ? 4'd4 : 4'd2;
+    wire [3:0] last_y=flex ? (d[378] ? {d[374:372],1'b0} : {1'b0,d[374:372]}) : dw5 ? 4'd4 : 4'd2;
+`else
     wire [7:0] first_x={7'b0,dw5 ? !d[305] : !d[304]};
     wire [7:0] first_y={7'b0,dw5 ? !d[289] : !d[288]};
     // 实际输入从物理列 radius 开始。每行只发一次覆盖 W 个字的跨距读。
     wire [7:0] slack={7'd0,dw5};
     wire [7:0] last_col=wi[7:0]+(dw5 ? 8'd3 : 8'd1);
+    wire [2:0] last_x=dw5 ? 3'd4 : 3'd2, last_y=last_x;
+`endif
     wire [7:0] last_data_col=wi[7:0]+slack;
     wire [7:0] last_data_line=hi[7:0]+slack;
-    wire [2:0] last_tap=dw5 ? 3'd4 : 3'd2;
     wire [15:0] ipix, opix;
     wire [16:0] pitch_words;
 `ifdef TN_P2_DENSE
@@ -86,7 +107,7 @@ module tn_engine (
 `ifdef TN_P0_TILE
     // A complete 3x3 OC4 fits both 2048-word weight banks through Cin=452.
     // Keep all patches in X RAM while walking the output groups.
-    wire share_patch=d[7:0]==14 && d[224+:16]>140 && d[224+:16]<=452 && d[240+:16]>=8;
+    wire share_patch=!flex && d[7:0]==14 && d[224+:16]>140 && d[224+:16]<=452 && d[240+:16]>=8;
     wire [11:0] patch_k={1'b0,d[224+:11]}+{d[224+:9],3'b0};
 `ifdef TN_P5
     reg [9:0] block_words;
@@ -132,6 +153,9 @@ module tn_engine (
 `endif
     wire rejected;
     tn_geometry u_geometry(
+`ifdef TN_P6
+        .calc_kernel(state==KAREA), .calc_dot(state==KDOT), .calc_init(state==INIT),
+`endif
         .clk(clk), .d(d), .calc_pitch(state==PITCH), .calc_xsize(state==XSIZE),
         .calc_opix(state==OSIZE), .calc_wsize(state==WSIZE), .calc_ysize(state==YSIZE),
         .ipix(ipix), .opix(opix), .pitch_words(pitch_words),
@@ -171,7 +195,7 @@ module tn_engine (
     wire [20:0] row_addr;
     wire [31:0] row_data;
     always @(posedge clk) if (state==LAUNCH)
-        cached_patch<=dense && pitch_words<=17'd128;
+        cached_patch<=dense && !flex && pitch_words<=17'd128;
     tn_dense_rows u_dense_rows(
         .clk(clk), .start(state==ROUTE_START && cached_patch),
         .active(state==XWAIT && cached_patch), .ready(read_ready), .read_ack(read_ack),
@@ -289,7 +313,30 @@ module tn_engine (
 `else
     wire [20:0] ystep={11'b0,yo};
 `endif
+`ifdef TN_P6
+    // Residual tensors occupy whole slots. Their low 14 word address
+    // bits match Y, including at the last row of a partial tile.
+    wire [20:0] rptr={yp[20:14]+(rb[20:14]-yb[20:14]),yp[13:0]};
+    wire [20:0] next_rptr=rptr+{11'd0,yo};
+    // POST can overlap the first skip read. In JOIN the last lane
+    // consumes rhs_word at issue 7, before its replacement can arrive.
+    wire skip_issue=residual && ((state==POST && issue_no==0) ||
+                    (state==JOIN && issue_no==7 && row!=last_row));
+    reg skip_sent,skip_arrived;
+    always @(posedge clk) begin
+        if (skip_issue) begin
+            skip_sent<=read_ready;
+            skip_arrived<=0;
+        end else if (read_ack) skip_arrived<=1;
+    end
+    wire [5:0] skip_state=!skip_sent ? RREQ : (skip_arrived || read_ack) ? JOIN : RWAIT;
+    wire load_rhs=residual ? read_ack && (state==POST || state==DRAIN || state==JOIN_WAIT ||
+                  state==YREQ || state==RWAIT) : (state==RWAIT && ack);
+`else
     wire [20:0] rptr=rb+(yp-yb);
+    wire [5:0] skip_state=RREQ;
+    wire load_rhs=state==RWAIT && ack;
+`endif
     wire [20:0] og_ext={11'b0,og};
 
 `ifdef TN_P2_DENSE
@@ -316,9 +363,9 @@ module tn_engine (
                      wide_x>=wide_end_x || wide_y>=wide_end_y;
     always @(posedge clk) if (state==LAUNCH) begin
 `ifdef TN_P0_TILE
-        wide_dense<=dense && d[224+:16]>140 && !share_patch;
+        wide_dense<=dense && !flex && d[224+:16]>140 && !share_patch;
 `else
-        wide_dense<=dense && d[224+:16]>140;
+        wide_dense<=dense && !flex && d[224+:16]>140;
 `endif
         wide_end_x<=wi[7:0]+{7'b0,d[304]};
         wide_end_y<=hi[7:0]+{7'b0,d[288]};
@@ -334,7 +381,11 @@ module tn_engine (
     // Coordinates into an explicitly padded 4 x 256 ring. cy is the
     // top row of the next window, so its last required row is cy+2.
     reg [7:0] cx,cy,line_no,col;
+`ifdef TN_P6
+    reg [3:0] ty,tx;
+`else
     reg [2:0] ty,tx;
+`endif
     wire tile_valid=dense ? patch_valid : ack;
     wire xfill=(state==XWAIT && tile_valid) || (state==PATCH_WAIT && ack) ||
                state==PAD || wide_local_fill || wide_input_valid;
@@ -367,9 +418,9 @@ module tn_engine (
     always @(posedge clk) begin
         if (state==LAUNCH)
 `ifdef TN_P0_TILE
-            weight_reuse<=dense && d[224+:16]>140 && d[224+:16]<=452 && !share_patch;
+            weight_reuse<=dense && !flex && d[224+:16]>140 && d[224+:16]<=452 && !share_patch;
 `else
-            weight_reuse<=dense && d[224+:16]>140 && d[224+:16]<=452;
+            weight_reuse<=dense && !flex && d[224+:16]>140 && d[224+:16]<=452;
 `endif
         if (state==GROUP) resident_ready<=0;
         else if (state==REDUCE && weight_reuse && wide_last_tap)
@@ -403,7 +454,7 @@ module tn_engine (
 `ifdef TN_DENSE_ROWS
     reg roll_weights;
     always @(posedge clk) if (state==TILE)
-        roll_weights<=dense && !wide_dense && klen[11];
+        roll_weights<=dense && !wide_dense && klen[11] && !residual;
     wire roll_req=roll_weights && state==DOT && k==4 && chunk<=4 && og+1'b1<yo;
     wire begin_weights=((state==ZERO && next_weights) || roll_req) && ready;
 `else
@@ -454,7 +505,10 @@ module tn_engine (
         .window(window),.window_fill(win_fill),.window_index(win_index),
         .window_bank(win_bank),.window_word(rdata),
 `endif
-        .clk(clk), .spatial(spatial), .step2(step2), .xfill(xfill),
+`ifdef TN_P6
+        .tall(tall), .line_hi(line_no[3]),
+`endif
+        .clk(clk), .spatial(spatial), .step2(sx2), .xfill(xfill),
         .wfill(fill_weight), .fill_word(fill_word), .weight_word(rdata),
         .cx(cx), .col(col), .line_bank(line_no[2:0]), .tx(tx), .ty(ty), .row(row),
         .offset(offset), .inner(inner), .k(k), .pixels(pixels), .wreg(wreg)
@@ -505,7 +559,7 @@ module tn_engine (
         .clk(clk), .rst_n(rst_n), .d(d), .issue_no(issue_no), .qi(qi), .og(og),
         .row(row), .last_row(last_row), .acc(acc), .rdata(rdata),
         .load_param(state==QWAIT && ack), .load_vector(state==VWAIT && ack),
-        .load_rhs(state==RWAIT && ack), .store_gap(state==DIV_STORE), .gap_byte(gap_byte),
+        .load_rhs(load_rhs), .store_gap(state==DIV_STORE), .gap_byte(gap_byte),
         .launch(state==LAUNCH), .clear_tile(state==ZERO || wide_first_pixel), .post_issue(state==POST),
         .join_issue(state==JOIN), .join_mode(state==JOIN || state==JOIN_WAIT),
         .can_write(can_write), .early_write(early_write), .start_tail(start_tail),
@@ -557,6 +611,9 @@ module tn_engine (
 `endif
             end
             QREQ: begin word_addr=qp; read_count=12; end
+`ifdef TN_P6
+            POST, JOIN: begin req=skip_issue; word_addr=state==JOIN ? next_rptr : rptr; end
+`endif
             RREQ: word_addr=rptr;
             YREQ: begin req=can_write; word_addr=yp; write_en=1; end
 `ifdef TN_YOLO
@@ -603,7 +660,13 @@ module tn_engine (
 `endif
             case (state)
                 // 初始化几何管线。CHECK_SIZE 之前绝不发出张量请求。
+`ifdef TN_P6
+                IDLE: if (go) state<=flex ? KAREA : INIT;
+                KAREA: state<=KDOT;
+                KDOT: state<=INIT;
+`else
                 IDLE: if (go) state<=INIT;
+`endif
                 INIT: state<=PITCH;
                 PITCH: state<=XSIZE;
                 XSIZE: state<=OSIZE;
@@ -755,11 +818,11 @@ module tn_engine (
                 end
                 PATCH_STEP: begin
                     col<=0; line_no<=line_no+1'b1;
-                    state<=line_no==cy+{5'd0,last_tap} ? ZERO : PAD;
+                    state<=line_no==cy+8'(last_y) ? ZERO : PAD;
                 end
                 // 清累加器，等待 BSRAM 对齐，发射 K 项，排空 DSP 后开始量化。
                 ZERO: begin
-                    tx<=0; ty<=cy[2:0];
+                    tx<=0; ty<=cy[$bits(ty)-1:0];
                     k<=0; rgb<=0; row<=0; issue_no<=0;
 `ifdef TN_MEM_DMA
                     if (!next_weights || ready) state<=PRIME;
@@ -771,8 +834,13 @@ module tn_engine (
                 DOT: begin
                     k<=k+kstep;
                     if (depthwise || rgb==2) begin
-                        if (tx==last_tap) begin tx<=0; ty<=ty+1'b1; end
+`ifdef TN_P6
+                        if (tx==last_x) begin tx<=0; ty<=ty+(flex && d[378] ? 4'd2 : 4'd1); end
+                        else tx<=tx+(flex && d[377] ? 4'd2 : 4'd1);
+`else
+                        if (tx==last_x) begin tx<=0; ty<=ty+1'b1; end
                         else tx<=tx+1'b1;
+`endif
                         rgb<=0;
                     end
                     else rgb<=rgb+1'b1;
@@ -808,15 +876,21 @@ module tn_engine (
                     if (start_tail) state<=YREQ;
                     else if (issue_no=={last_row,2'b11}) state<=early_write ? YREQ : DRAIN;
                 end
-                DRAIN: if (tile_done)
-                    state<=residual ? RREQ : YREQ;
+                DRAIN: if (tile_done) begin
+                    state<=residual ? skip_state : YREQ;
+                    issue_no<=0;
+                end
                 // 逐元素裁剪直接写回；ADD 和融合残差再读右侧输入，先后发射两路缩放。
                 VREQ: if (ready) state<=VWAIT;
                 VWAIT: if (ack) begin
                     xp<=xp+1'b1; state<=op==RELU ? YREQ : RREQ;
                 end
                 RREQ: if (ready) state<=RWAIT;
+`ifdef TN_P6
+                RWAIT: if (read_ack) begin
+`else
                 RWAIT: if (ack) begin
+`endif
                     issue_no<=one_scale ? 4'd4 : 4'd0; state<=JOIN;
                 end
                 JOIN: begin
@@ -885,7 +959,10 @@ module tn_engine (
 `endif
                     end else begin
                         yp<=yp+ystep;
-                        if (row!=last_row) begin row<=row+1'b1; state<=residual ? RREQ : YREQ; end
+                        if (row!=last_row) begin
+                            row<=row+1'b1; state<=residual ? skip_state : YREQ;
+                            if (residual) issue_no<=0;
+                        end
                         else begin row<=0; state<=ADV; end
                     end
                 end
@@ -893,7 +970,7 @@ module tn_engine (
 `ifdef TN_P2_DENSE
                     if (wide_dense) begin
                         if (chunk>4) begin
-                            cx<=cx+(step2 ? 8'd8 : 8'd4);
+                            cx<=cx+(sx2 ? 8'd8 : 8'd4);
                             wide_center<=wide_center+(wide_dx<<2);
                             chunk<=chunk-13'd4; state<=WIDE_TILE;
                         end else if (remaining>1) begin
@@ -908,7 +985,7 @@ module tn_engine (
                     end else
 `endif
                     if (spatial && chunk>4) begin
-                        cx<=cx+(step2 ? 8'd8 : 8'd4);
+                        cx<=cx+(sx2 ? 8'd8 : 8'd4);
                         chunk<=chunk-13'd4; state<=ZERO;
                     end else if (spatial && remaining>1) begin
                         cx<=first_x; cy<=cy+step; remaining<=remaining-1'b1;

@@ -13,7 +13,7 @@ from sdk.app.u55_models.tools.common import P1_ROOT, REPO_ROOT, packet, write_ve
 BASE, A, B, C = 0x30000000, 0x30390000, 0x304D0000, 0x30610000
 PARAM2, LIST, SCRATCH = 0x30630000, 0x30750000, 0x30760000
 VARIANT = os.environ.get("TN_P2", "full_pipe")
-P4 = VARIANT in ("p4", "p5")
+P4 = VARIANT in ("p4", "p5", "p6")
 P3 = P4 or VARIANT == "p3"
 P2 = P3 or VARIANT == "p2"
 P1 = P2 or VARIANT == "p1"

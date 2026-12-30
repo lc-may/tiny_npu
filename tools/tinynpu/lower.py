@@ -10,12 +10,15 @@ import math
 import numpy as np
 from onnx import helper
 
+from .backend import F_ADD, F_RELU, F_WINDOW
 from .frontend import initializers, shapes
 
 
 CONV3, PW, DW, ADD, CLIP, GAP, FC = range(1, 8)
 UP2, CONCAT, SLICE, DENSE3 = 8, 9, 10, 14
 MAXPOOL, AVGPOOL, DW5, LUT, MUL, SOFTMAX, BILINEAR2 = range(15, 22)
+EW = 22
+EW_MODES = {"Add": 0, "Sub": 1, "Mul": 2, "Min": 3, "Max": 4}
 CPU_RESIZE_LINEAR, CPU_RESIZE_NEAREST, CPU_PAD, CPU_SUB, CPU_TRANSPOSE, CPU_MAXPOOL, CPU_AVGPOOL = range(1, 8)
 CPU_FALLBACKS = {'Resize', 'Pad', 'Sub', 'Transpose', 'MaxPool', 'AveragePool'}
 MAX_I32 = (1 << 31) - 1
@@ -155,8 +158,13 @@ def quantize_weights(weights, bias, sx, sy, zx):
 
 
 class Lowering:
-    def __init__(self, model, ranges, *, hybrid=False, window_fast=False):
-        self.window_fast = window_fast
+    def __init__(self, model, ranges, *, hybrid=False, window_fast=False, p6=False, p7=False):
+        p6 = p6 or p7
+        if hybrid and p6:
+            raise ValueError("P6 only supports pure NPU packages")
+        self.p6 = p6
+        self.p7 = p7
+        self.window_fast = window_fast or p6
         self.model = model
         self.ranges = ranges
         self.shapes = shapes(model)
@@ -238,6 +246,24 @@ class Lowering:
         oh, ow, co = logical_dims(shape)
         if ih > 224 or iw > 224:
             raise ValueError("Input height and width must be <=224 per descriptor")
+        if self.p7:
+            # Metadata and quantization keep logical channels. NHWC4 storage
+            # already contains the last word, so only the wire shape changes.
+            # A padded lane can be nonzero after a LUT. Zero every weight that
+            # could mix it into a valid channel, separately for each kernel tap.
+            ic = ci if code in (CONV3, SOFTMAX) else align4(ci)
+            oc = co if code in (FC, SOFTMAX) else align4(co)
+            if code == CONCAT and ci != ic:
+                raise ValueError("Concat cannot insert channel padding between operands")
+            if weights is not None and (ic != ci or oc != co):
+                if ic != ci and code not in (DW, DW5):
+                    taps = weights.reshape(co, -1, ci)
+                    weights = np.pad(taps, ((0, 0), (0, 0), (0, ic-ci))).reshape(co, -1)
+                if oc != co:
+                    weights = np.pad(weights, ((0, oc-co), (0, 0)))
+                    qparams = np.pad(qparams, ((0, oc-co), (0, 0)))
+                    weight_scales = np.pad(weight_scales, (0, oc-co), constant_values=1.)
+            ci, co = ic, oc
         if (code == CONV3 and ci != 3) or (code not in (CONV3, SOFTMAX) and ci % 4):
             raise ValueError(f"Opcode {code} cannot consume {ci} input channels")
         if code not in (FC, SOFTMAX) and co % 4:
@@ -318,7 +344,8 @@ class Lowering:
                      for bound in limits)
 
     def fused_activation(self, y, code):
-        if code not in (CONV3, PW, DW, DENSE3, DW5) or self.use[y] != 1 or y not in self.consumers:
+        supported = code in (CONV3, PW, DW, DENSE3, DW5) or (self.p6 and code in (ADD, MUL, FC, EW))
+        if not supported or self.use[y] != 1 or y not in self.consumers:
             return y, (-128, 127), 0
         index = self.consumers[y][0]
         act = self.nodes[index]
@@ -330,7 +357,7 @@ class Lowering:
             raise ValueError("Activation changes shape")
         clip = self.clip_codes(self.clip_limits(act), self.calibration(target))
         self.skip.add(index)
-        return target, clip, 1 << 8
+        return target, clip, F_RELU
 
     def conv(self, node, y):
         a = attrs(node)
@@ -343,21 +370,33 @@ class Lowering:
         if w.ndim != 4 or w.shape[0] != co:
             raise ValueError("Conv expects constant OIHW weights")
         kh, kw = w.shape[2:]
-        if list(a.get('kernel_shape', [kh, kw])) != [kh, kw] or list(a.get('dilations',[1,1])) != [1,1]:
+        dilation = list(a.get('dilations',[1,1]))
+        if list(a.get('kernel_shape', [kh, kw])) != [kh, kw]:
+            raise ValueError("Conv kernel shape disagrees with OIHW weights")
+        if not self.p6 and dilation != [1,1]:
             raise ValueError("Conv requires unit dilation and matching kernel shape")
         strides = list(a.get('strides',[1,1]))
-        if len(strides) != 2 or strides[0] != strides[1] or strides[0] not in (1,2):
+        if not self.p6 and (len(strides) != 2 or strides[0] != strides[1] or strides[0] not in (1,2)):
             raise ValueError("Conv requires equal strides 1 or 2")
-        stride = strides[0]
+        if len(strides) != 2 or len(dilation) != 2 or any(v not in (1,2) for v in strides+dilation):
+            raise ValueError("P6 Conv requires two strides and dilations in 1..2")
+        stride, stride_w = strides
+        dy, dx = dilation
+        eh, ew = 1+(kh-1)*dy, 1+(kw-1)*dx
         group = int(a.get('group', 1))
-        pads = pad_for_window(a, ih, iw, oh, ow, kh, kw, stride)
-        check_window(ih, iw, oh, ow, kh, kw, stride, pads)
+        pads = pad_for_window(a, ih, iw, oh, ow, eh, ew, stride, stride_w)
+        check_window(ih, iw, oh, ow, eh, ew, stride, pads, stride_w)
         depthwise = group == ci and group != 1 and ci == co and w.shape[1] == 1
         if group != 1 and not depthwise:
             raise ValueError("Grouped Conv requires depth multiplier one")
         if group == 1 and w.shape[1] != ci:
             raise ValueError("Conv weight input channel mismatch")
-        if (kh,kw) == (1,1) and group == 1:
+        # Keep legacy row-cache and depthwise paths for their native geometry.
+        # A strided 1x1 with aligned channels can use a single P6 command.
+        explicit = False
+        fixed = stride == stride_w and dy == dx == 1
+        if (kh,kw) == (1,1) and group == 1 and (not self.p6 or
+                (stride == stride_w and (stride == 1 or (co % 4 and not self.p7)))):
             if any(pads):
                 raise ValueError("Pointwise Conv requires zero padding")
             if stride == 2:
@@ -372,7 +411,7 @@ class Lowering:
                           weight_scales=np.ones(ci))
                 x, ih, iw, stride = sample, oh, ow, 1
             code = FC if (ih,iw)==(1,1) and co%4 else PW
-        elif kh == kw and kh in (3,5):
+        elif fixed and kh == kw and kh in (3,5) and (depthwise or kh == 3):
             radius = kh//2
             valid_y = {(radius,radius)}
             valid_x = {(radius,radius)}
@@ -382,15 +421,21 @@ class Lowering:
                 valid_x.add((radius-1,radius))
             if (pads[:2] not in valid_y or pads[2:] not in valid_x or
                     (oh,ow) != ((ih+stride-1)//stride,(iw+stride-1)//stride)):
-                raise ValueError("Unsupported Conv padding, expected symmetric or supported SAME_UPPER")
-            if depthwise:
+                if not self.p6:
+                    raise ValueError("Unsupported Conv padding, expected symmetric or supported SAME_UPPER")
+                explicit = True
+            elif depthwise:
                 code = DW if kh == 3 else DW5
-            elif kh == 3 and group == 1:
-                code = CONV3 if ci == 3 else DENSE3
             else:
-                raise ValueError("5x5 ordinary Conv is unsupported")
+                code = CONV3 if ci == 3 else DENSE3
+        elif self.p6:
+            explicit = True
+        elif kh == kw == 5:
+            raise ValueError("5x5 ordinary Conv is unsupported")
         else:
             raise ValueError(f"Unsupported Conv kernel {kh}x{kw}, group {group}")
+        if explicit:
+            code = DW if depthwise else DENSE3
         bias = self.constant(node.input[2]) if len(node.input)>2 and node.input[2] else np.zeros(co)
         if bias.shape != (co,):
             raise ValueError("Conv bias must be a vector with one value per output channel")
@@ -402,6 +447,9 @@ class Lowering:
         packed, params, weight_scales = quantize_weights(weights,bias,sx,domain[0],zx)
         self.emit(code,x,target,self.shape(target),domain=domain,stride=stride,pads=pads,
                   weights=packed,qparams=params,clip=clip,flags=flags,weight_scales=weight_scales)
+        if explicit:
+            self.steps[-1].update(flags=flags | F_WINDOW,
+                                  window=dict(kh=kh, kw=kw, sx=stride_w, dy=dy, dx=dx))
 
     def fc(self, node, y):
         a = attrs(node)
@@ -437,12 +485,62 @@ class Lowering:
                         self.skip.add(index)
         if weights.shape != (co,ci):
             raise ValueError(f"FC matrix {weights.shape} does not match expected {(co,ci)}")
+        y, clip, flags = self.fused_activation(y, FC)
         domain = self.calibration(y)
         sx,zx = self.domain(x)
         packed,params,weight_scales = quantize_weights(weights,bias,sx,domain[0],zx)
-        self.emit(FC,x,y,self.shape(y),domain=domain,weights=packed,qparams=params,weight_scales=weight_scales)
+        self.emit(FC,x,y,self.shape(y),domain=domain,weights=packed,qparams=params,
+                  weight_scales=weight_scales,clip=clip,flags=flags)
+
+    def elementwise(self, node, y):
+        """Use a full-size X and independently broadcast the H/W/C axes of RHS."""
+        left, right = node.input
+        kind = node.op_type
+        shape = self.shape(y)
+        swapped = self.shape(left) != shape
+        if swapped:
+            left, right = right, left
+        rhs_shape = self.shape(right)
+        if self.shape(left) != shape or len(rhs_shape) != len(shape):
+            raise ValueError(f"{kind} needs one full-sized operand and equal ranks")
+        xdims = logical_dims(shape)
+        rdims = logical_dims(rhs_shape)
+        if any(r not in (1, x) for x, r in zip(xdims, rdims)):
+            raise ValueError(f"Invalid {kind} broadcast {shape} with {rhs_shape}")
+        mask = sum(1 << i for i, (x, r) in enumerate(zip(xdims, rdims)) if x != r)
+        target, clip, flags = self.fused_activation(y, EW)
+        domain = self.calibration(target)
+        sy, _ = domain
+        if kind == "Sub" and swapped:
+            # r - x = (-x) + r. Bitwise reflection is exact even for -128,
+            # with no saturation or change of the two rounding points.
+            sx, zx = self.domain(left)
+            reflected = self.name("reflect")
+            table = np.arange(256, dtype=np.uint8) ^ 255
+            self.emit(LUT, left, reflected, shape, domain=(sx, -1-zx), table=table.tobytes())
+            left, kind = reflected, "Add"
+        sx, zx = self.domain(left)
+        sr, zr = self.domain(right)
+        bx = max(abs(-128-zx), abs(127-zx))
+        br = max(abs(-128-zr), abs(127-zr))
+        if kind in ("Add", "Sub"):
+            scales = (*fixed_ratio(sx/sy, bx), *fixed_ratio(sr/sy, br))
+        elif kind == "Mul":
+            scales = (*fixed_ratio(sx*sr/sy, bx*br), 0, 0)
+        else:
+            # MIN/MAX compare signed bytes, so both operands must already
+            # use the output domain. Requantization is monotone, even at the
+            # saturation limits, and therefore commutes with MIN and MAX.
+            left = self.requant(left, domain)
+            right = self.requant(right, domain)
+            scales = (1, 0, 0, 0)
+        self.emit(EW, left, target, shape, domain=domain, rhs=right,
+                  pads=(EW_MODES[kind] | mask << 3, 0, 0, 0), mid_zero=self.domain(left)[1],
+                  scales=scales, clip=clip, flags=flags)
 
     def binary(self, node, y):
+        if len(node.input) != 2:
+            raise ValueError(f"{node.op_type} requires exactly two inputs")
         left,right = node.input
         if left in self.constants or right in self.constants:
             # Scalar arithmetic can be represented as a calibrated shared LUT.
@@ -455,15 +553,23 @@ class Lowering:
             scalar = float(c.item())
             operations = {'Add':lambda v:v+scalar,'Mul':lambda v:v*scalar,
                           'Sub':lambda v:scalar-v if left in self.constants else v-scalar,
+                          'Min':lambda v:np.minimum(v,scalar), 'Max':lambda v:np.maximum(v,scalar),
                           'Div':lambda v:scalar/v if left in self.constants else v/scalar}
             if node.op_type not in operations:
                 raise ValueError("Unsupported scalar constant arithmetic")
             self.lookup(name,y,self.shape(y),operations[node.op_type])
             return
         shape = self.shape(y)
+        # Keep same-shape ADD available to the residual fusion pass. MUL
+        # also has a compact legacy encoding for two equal-sized tensors.
+        if self.p7 and node.op_type in EW_MODES and (
+                node.op_type not in ('Add', 'Mul') or self.shape(left) != shape or self.shape(right) != shape):
+            self.elementwise(node, y)
+            return
         if node.op_type == 'Add':
             if self.shape(left) != shape or self.shape(right) != shape:
                 raise ValueError("ADD requires two equal logical shapes")
+            y, clip, flags = self.fused_activation(y, ADD)
             sx,zx = self.domain(left)
             sr,zr = self.domain(right)
             sy,zy = self.calibration(y)
@@ -472,7 +578,8 @@ class Lowering:
             rm,rs = fixed_ratio(sr/sy,br)
             if math.ceil(bx*lm/(1<<ls)) + math.ceil(br*rm/(1<<rs)) > MAX_I32-128:
                 raise ValueError("ADD requantization may overflow INT32")
-            self.emit(ADD,left,y,shape,domain=(sy,zy),rhs=right,scales=(lm,ls,rm,rs))
+            self.emit(ADD,left,y,shape,domain=(sy,zy),rhs=right,scales=(lm,ls,rm,rs),
+                      clip=clip,flags=flags)
         elif node.op_type == 'Mul':
             # Commute to make the full tensor the left operand.
             if self.shape(left) != shape and self.shape(right) == shape:
@@ -489,12 +596,14 @@ class Lowering:
                 mode = 2
             else:
                 raise ValueError(f"MUL broadcast {shape} * {rhs_shape} is unsupported")
+            y, clip, flags = self.fused_activation(y, MUL)
             sx,zx = self.domain(left)
             sr,zr = self.domain(right)
             sy,zy = self.calibration(y)
             bound = max(abs(-128-zx),abs(127-zx))*max(abs(-128-zr),abs(127-zr))
             m,s = fixed_ratio(sx*sr/sy,bound)
-            self.emit(MUL,left,y,shape,domain=(sy,zy),rhs=right,scales=(m,s,mode,0))
+            self.emit(MUL,left,y,shape,domain=(sy,zy),rhs=right,scales=(m,s,mode,0),
+                      clip=clip,flags=flags)
         else:
             raise ValueError("Only dynamic ADD and MUL are supported")
 
@@ -894,7 +1003,7 @@ class Lowering:
                     self.conv(node,y)
                 elif kind in ('Gemm','MatMul'):
                     self.fc(node,y)
-                elif kind in ('Add','Mul','Sub','Div'):
+                elif kind in ('Add','Mul','Sub','Div') or (self.p7 and kind in ('Min','Max')):
                     self.binary(node,y)
                 elif kind in ('Relu','Clip','Sigmoid','Tanh','HardSigmoid','HardSwish','LeakyRelu','Abs','Neg'):
                     self.unary(node,y)
@@ -964,20 +1073,26 @@ class Lowering:
             raise ValueError("Model does not contain executable TinyNPU instructions")
         output_names = [self.physical(name) for name in self.outputs]
         if fuse_residuals:
-            self.fuse_residuals(output_names)
+            if self.p7:
+                from .p7_schedule import schedule_residuals
+                self.steps = schedule_residuals(self.steps, self.tensors, output_names)
+            else:
+                self.fuse_residuals(output_names)
         if self.steps[0]['x'] != self.input:
             raise ValueError("Initial TinyNPU instruction must consume the runtime input")
         return self.steps,self.tensors,self.input,output_names
 
     def fuse_residuals(self, outputs):
-        """Merge adjacent PW+ADD when their intermediate has one consumer."""
+        """Preserve the MAC quantizer and both ADD scales, including reversed operands."""
+        eligible = (CONV3, PW, DW, DENSE3, DW5) if self.p6 else (PW,)
         uses = Counter(name for step in self.steps for name in (step['x'],step['rhs']) if name is not None)
         uses.update(outputs)
         fused = []
         for current in self.steps:
             previous = fused[-1] if fused else None
             if (previous is None or previous.get('device','npu')!='npu' or current.get('device','npu')!='npu' or
-                    previous['code']!=PW or previous['flags'] or current['code']!=ADD or
+                    previous['code'] not in eligible or previous['flags'] & ~F_WINDOW or
+                    current['code']!=ADD or current['flags'] & ~F_RELU or
                     uses[previous['y']]!=1 or previous['y'] not in (current['x'],current['rhs'])):
                 fused.append(current)
                 continue
@@ -990,11 +1105,13 @@ class Lowering:
                 scales = rm,rs,lm,ls
             intermediate = previous['y']
             previous.update(y=current['y'],rhs=rhs,zy=current['zy'],zr=self.domain(rhs)[1],
-                            flags=1<<9,scales=scales,fused_intermediate=intermediate,
+                            flags=previous['flags'] | F_ADD | current['flags'],clip=current['clip'],
+                            scales=scales,fused_intermediate=intermediate,
                             mid_scale=self.domain(intermediate)[0])
         self.steps = fused
 
 
-def lower(model, ranges, *, fuse_residuals=True, hybrid=False, window_fast=False):
+def lower(model, ranges, *, fuse_residuals=True, hybrid=False, window_fast=False, p6=False, p7=False):
     """Return instructions, physical tensor metadata, input and output names."""
-    return Lowering(model,ranges,hybrid=hybrid,window_fast=window_fast).lower(fuse_residuals=fuse_residuals)
+    return Lowering(model,ranges,hybrid=hybrid,window_fast=window_fast,p6=p6,p7=p7).lower(
+        fuse_residuals=fuse_residuals)

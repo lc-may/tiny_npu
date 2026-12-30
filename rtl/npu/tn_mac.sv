@@ -2,7 +2,7 @@
 // PW、FC、DENSE3 和 RGB 路径广播选中的输入字节；DW 每列选自己的输入通道。
 // 中心化 x-zx 范围为 -255..255，必须扩到 9 位。权重是零点为 0 的有符号数。
 // 16 路版本每拍处理 1 个 K。32 路版本把两个相邻 K 分给成对乘法器，
-// 在累加前先做 19 位归约。空间路径令第二个权重为零，仍按一个 tap 前进。
+// 在累加前先归约。空间路径令第二个权重为零，仍按一个 tap 前进。
 // sel={像素号,输出通道号} 选择 16 个独立 INT32 累加结果之一送给 tn_post。
 module tn_mac (
     input wire clk, clear, valid, dw,
@@ -18,7 +18,14 @@ module tn_mac (
     output wire signed [31:0] result
 );
     reg mul_valid;
-    wire [31:0] sums[0:15];
+`ifdef TN_P6
+    // K <= 9*1280. Even all equal signs give |sum| <= 376012800 < 2^29.
+    // Bias is added outside the array, after sign extension to INT32.
+    localparam ACC_BITS=30;
+`else
+    localparam ACC_BITS=32;
+`endif
+    wire [ACC_BITS-1:0] sums[0:15];
     // 有效位跟随 DSP 输出寄存器。clear 只清反馈和有效位，不复位乘法器。
     always @(posedge clk) mul_valid <= valid && !clear;
 `ifdef TN_MAC32
@@ -66,16 +73,23 @@ module tn_mac (
             reg signed [17:0] product_odd;
             always @(posedge clk) product_odd<=center_odd*w_odd;
 `endif
-            // 独立归约拍缩短 INT32 反馈路径。主状态机对应多等待一个 REDUCE。
+            // 独立归约拍缩短反馈路径。主状态机对应多等待一个 REDUCE。
+`ifdef TN_P6
+            // |product| <= 255*128 = 32640 and |pair| <= 65280.
+            reg signed [16:0] pair;
+            always @(posedge clk) pair<=$signed(product[15:0])+$signed(product_odd[15:0]);
+            wire signed [ACC_BITS-1:0] term={{(ACC_BITS-17){pair[16]}},pair};
+`else
             reg signed [18:0] pair;
             always @(posedge clk) pair<=product+product_odd;
             wire signed [31:0] term={{13{pair[18]}},pair};
+`endif
             wire add_valid=pair_valid;
 `else
-            wire signed [31:0] term={{14{product[17]}},product};
+            wire signed [ACC_BITS-1:0] term={{(ACC_BITS-18){product[17]}},product};
             wire add_valid=mul_valid;
 `endif
-            reg signed [31:0] sum;
+            reg signed [ACC_BITS-1:0] sum;
             always @(posedge clk) begin
                 if (clear) sum<=0;
                 else if (add_valid) sum<=sum+term;
@@ -83,5 +97,5 @@ module tn_mac (
             assign sums[4*i+j]=sum;
         end
     end endgenerate
-    assign result=sums[sel];
+    assign result={{(32-ACC_BITS){sums[sel][ACC_BITS-1]}},sums[sel]};
 endmodule

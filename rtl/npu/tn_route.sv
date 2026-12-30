@@ -57,22 +57,46 @@ module tn_route (
     wire [20:0] dx={12'b0,xi}, dy={4'b0,pitch};
     reg [20:0] center, row_start, tap, tap_row, src, rhs, dst;
     reg [8:0] x,y,g;
-    reg [2:0] kx,ky;
+`ifdef TN_P6
+    localparam [4:0] ORIGIN=25;
+    wire flex=d[12];
+    wire sx2=flex ? d[376] : step2;
+    reg [3:0] kx,ky,last_x,last_y;
+    wire [20:0] tap_dx=flex && d[377] ? dx<<1 : dx;
+    wire [20:0] tap_dy=flex && d[378] ? dy<<1 : dy;
+`else
+    wire flex=0, sx2=step2;
+    wire [20:0] tap_dx=dx, tap_dy=dy;
+    reg [2:0] kx,ky,last_x,last_y;
+`endif
     reg [1:0] lane;
     wire second=op==CAT && g>=xi;
-    reg [2:0] last_x,last_y;
     wire last_tap=kx==last_x && ky==last_y;
     // PIXEL 先计算窗口起点，PREP 在每个 tap 对两个轴分别做边界检查。
     // D9 的 top、left 已经校验。MAX5 仍为 p2。先寄存上界，避免每拍
     // 将“尺寸 + 补边”的加法串到 patch_valid 和 tile 写使能上。
     reg [8:0] pad_x, pad_y, end_x, end_y;
     reg [20:0] origin_offset;
+`ifdef TN_P6
+    wire [8:0] left_pad={6'b0,d[306:304]}, top_pad={6'b0,d[290:288]};
+`else
     wire [8:0] left_pad={7'b0,d[305:304]}, top_pad={7'b0,d[289:288]};
+`endif
     always @(posedge clk) if (start) begin
         pad_x<=left_pad;
         pad_y<=top_pad;
         end_x<=wi+left_pad;
         end_y<=hi+top_pad;
+`ifdef TN_P6
+        last_x<=flex ? d[371:368] : local_pool ? d[387:384]-1'b1 : op==MAX5 ? 4'd4 : 4'd2;
+        last_y<=flex ? d[375:372] : local_pool ? d[395:392]-1'b1 : op==MAX5 ? 4'd4 : 4'd2;
+        origin_offset<=0;
+    end else if (active && state==ORIGIN) begin
+        origin_offset<=origin_offset+(kx!=0 ? dx : dy);
+    end
+    wire [8:0] sx=(sx2 ? x<<1 : x)+(flex && d[377] ? {4'b0,kx,1'b0} : {5'b0,kx});
+    wire [8:0] sy=(step2 ? y<<1 : y)+(flex && d[378] ? {4'b0,ky,1'b0} : {5'b0,ky});
+`else
         last_x<=local_pool ? d[386:384]-1'b1 : op==MAX5 ? 3'd4 : 3'd2;
         last_y<=local_pool ? d[394:392]-1'b1 : op==MAX5 ? 3'd4 : 3'd2;
         origin_offset<= (d[305] ? dx<<1 : d[304] ? dx : 21'd0) +
@@ -80,6 +104,7 @@ module tn_route (
     end
     wire [8:0] sx=(step2 ? x<<1 : x)+{6'b0,kx};
     wire [8:0] sy=(step2 ? y<<1 : y)+{6'b0,ky};
+`endif
     wire outside=sx<pad_x || sy<pad_y || sx>=end_x || sy>=end_y;
 `ifdef TN_P2_TIMING
     // PREP 计算一次窗口边界，CHECK_TAP 只消费寄存后的结果。
@@ -127,7 +152,12 @@ module tn_route (
         if (active && state==LUT_WAIT && ack) lut_mem[lut_word]<=rdata;
         lut_q<=lut_mem[lut_addr];
     end
+`ifdef TN_P6
+    wire [7:0] shared_act=silu(op==SILU ? route_data[7:0] : post_byte);
+    wire [7:0] act_byte=op==18 ? lut_q[route_data[1:0]*8+:8] : shared_act;
+`else
     wire [7:0] act_byte=op==18 ? lut_q[route_data[1:0]*8+:8] : silu(route_data[7:0]);
+`endif
     wire lut_read=state==LUT_REQ;
 `else
     wire [7:0] act_byte=silu(route_data[7:0]);
@@ -249,7 +279,7 @@ module tn_route (
     always @(posedge clk) begin
         if (start) triplet<={2'd0,xi}+{1'b0,xi,1'b0};
         if (active && state==PREP)
-            three_taps<=kx==0 && sx>=pad_x && sx+9'd2<end_x;
+            three_taps<=!flex && kx==0 && sx>=pad_x && sx+9'd2<end_x;
     end
     assign patch_count=three_taps ? triplet : {2'd0,xi};
 `endif
@@ -276,7 +306,11 @@ module tn_route (
         end
     endfunction
 `ifdef TN_FUSE_SILU
+`ifdef TN_P6
+    assign post_act=shared_act;
+`else
     assign post_act=silu(post_byte);
+`endif
 `endif
 `ifdef TN_POOL
     localparam [4:0] AVG_BEGIN=11, AVG_DIV=12, AVG_STORE=13;
@@ -306,7 +340,16 @@ module tn_route (
 `ifdef TN_STREAM_ROUTE
                     state<=op==18 ? LUT_REQ : (op==5 || op==CAT) ? PICK : PIXEL;
 `else
+`ifdef TN_P6
+                    // Count padding once, outside the pixel loop. Offset
+                    // accumulation uses a single adder, no extra multiplier.
+                    kx<={1'b0,left_pad[2:0]}; ky<={1'b0,top_pad[2:0]};
                     state<=op==18 ? LUT_REQ : PIXEL;
+                    if ((op==14 || op==COL3 || op==MAX5 || local_pool) &&
+                        (left_pad!=0 || top_pad!=0)) state<=ORIGIN;
+`else
+                    state<=op==18 ? LUT_REQ : PIXEL;
+`endif
 `endif
                 end
 `else
@@ -330,6 +373,13 @@ module tn_route (
                 route_data<=op==5 ? clipped : buffered;
                 lane<=0;
                 state<=op==18 ? ACT : WRITE;
+            end
+`endif
+`ifdef TN_P6
+            ORIGIN: begin
+                if (kx!=0) kx<=kx-1'b1;
+                else ky<=ky-1'b1;
+                if ((kx==1 && ky==0) || (kx==0 && ky==1)) state<=PIXEL;
             end
 `endif
             PIXEL: begin
@@ -453,9 +503,9 @@ module tn_route (
             end
             NEXT_TAP: begin
                 if (kx==last_x) begin
-                    kx<=0; ky<=ky+1'b1; tap_row<=tap_row+dy; tap<=tap_row+dy;
+                    kx<=0; ky<=ky+1'b1; tap_row<=tap_row+tap_dy; tap<=tap_row+tap_dy;
                 end else begin
-                    kx<=kx+1'b1; tap<=tap+dx;
+                    kx<=kx+1'b1; tap<=tap+tap_dx;
                 end
                 state<=PREP;
             end
@@ -464,7 +514,7 @@ module tn_route (
                 state<=PIXEL;
                 if (x+1'b1<wo) begin
                     x<=x+1'b1;
-                    if (!up || x[0]) center<=center+(step2 ? dx<<1 : dx);
+                    if (!up || x[0]) center<=center+(sx2 ? dx<<1 : dx);
                 end else begin
                     x<=0; y<=y+1'b1;
                     if (up && !y[0]) center<=row_start;

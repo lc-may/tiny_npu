@@ -89,6 +89,19 @@ module op_dispatch (
     endfunction
     // 此处只检查指令头和基址。tn_geometry 检查形状、补边与访问长度；
     // 编译器必须保证分支数据仍然存活，且权重和各张量采用相容的量化参数。
+`ifdef TN_P6
+    // One post-processing order: requantize, optional ADD, clip, SiLU.
+    wire conv_op=opcode==1 || opcode==2 || opcode==3 || opcode==14 || wide_dw;
+    wire binary_op=opcode==4 || opcode==19 || opcode==22;
+    wire bad_header=d[0][31:24]!=1 || (d[0]&32'h00fc_e000)!=0 ||
+        opcode<1 || opcode>MAX_OP ||
+        (d[0][12] && opcode!=3 && opcode!=14) ||
+        (d[0][11] && (!conv_op || opcode==1 || flags[1])) ||
+        (flags[1] && !conv_op) ||
+        ((flags[0] || d[0][10]) && !(conv_op || binary_op || opcode==7)) ||
+        (d[0][10] && (d[10][31:24]!=0 || (!binary_op && !flags[1] && d[10][15:8]!=0))) ||
+        (step!=1 && !(step==2 && (opcode==1 || opcode==3 || extra_step)));
+`else
 `ifdef TN_FUSE_SILU
     // SiLU uses signed Q4.4 on both sides of the activation.
 `ifdef TN_P5
@@ -114,6 +127,7 @@ module op_dispatch (
         opcode<1 || opcode>MAX_OP || flags==3 ||
         (flags[0] && opcode>3 && !wide_dw && !dense_clip) || (flags[1] && opcode!=2) ||
         (step!=1 && !(step==2 && (opcode==1 || opcode==3 || extra_step)));
+`endif
     wire bad_addr = !valid_address(d[1]) || !valid_address(d[3]) ||
         (needs_rhs && !valid_address(d[2])) ||
         (has_weights && (!valid_address(d[4]) || !valid_address(d[5])));

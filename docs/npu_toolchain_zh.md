@@ -1,10 +1,21 @@
 # TinyNPU 模型编译、优化与量化工具链
 
-[NPU 文档总览](npu_index_zh.md) · [配置与 ABI](npu_config_zh.md) · [RTL 设计说明](npu_design_zh.md) · [CPU/NPU 混合执行](npu_hybrid_zh.md)
+[NPU 文档总览](npu_index_zh.md) · [P6 卷积窗口与融合](npu_p6_windows_zh.md) · [配置与 ABI](npu_config_zh.md) · [RTL 设计说明](npu_design_zh.md) · [CPU/NPU 混合执行](npu_hybrid_zh.md)
 
 目标是将 PyTorch 训练模型或 ONNX 浮点模型转换成现有 TinyNPU 能执行的 64 字节描述符、INT8 权重及量化参数，并经过与真实输入对应的软件数值、RTL 和 FPGA 验证。本工具链的首版部署目标为 `p2_full_pipe`，保留现有硬件指令集和 SDK 接口。
 
-传入 `--target p2_p2` 可生成 [P2 窗口版本](npu_p2_window_zh.md)的包，配合 `-P2 p2` 位流。传入 `--target p2_p3` 可生成 [P3 五算子优化](npu_p3_stream_zh.md)的包，使用 `-P2 p3` 位流。普通 3×3 卷积优先的图可用 `--target p2_p4`，配合 [P4 位流](npu_p4_dense_zh.md)。默认目标仍为 `p2_full_pipe`。`verify` 按包内的 `target` 选择 RTL。
+默认目标为 `p2_full_pipe`。编译时用 `--target` 指定硬件，`verify` 按包内的 `target` 选择 RTL。
+
+| 编译目标 | FPGA 构建参数 | 选用条件 |
+| --- | --- | --- |
+| `p2_full_pipe` | `-P2 full_pipe` | 默认指令集，操作码 1–20 |
+| `p2_p2` | `-P2 p2` | [池化与双线性放大](npu_p2_window_zh.md) |
+| `p2_p3` | `-P2 p3` | [五算子流式优化](npu_p3_stream_zh.md) |
+| `p2_p4` | `-P2 p4` | [固定 3×3 普通卷积优化](npu_p4_dense_zh.md) |
+| `p2_p6` | `-P2 p6` | [参数化卷积窗口、残差和裁剪组合](npu_p6_windows_zh.md)，仅纯 NPU |
+| `p2_p7` | `-P2 p6` | [纯软件优化](npu_p7_software_zh.md)，自动广播、视图、残差排程和输入重排，仅纯 NPU |
+
+P6 硬件保留 P5 的 EW 和视图指令。`p2_p7` 自动选择 EW 和视图描述符，板测计划的 `target` 仍为 `p2_p6`。`manifest.json` 区分编译目标 `target` 和硬件目标 `hardware_target`。若 `input.layout.format` 为 `mono2x2`，输入须按 `layout.borders` 补零点，按 2×2 子块的行优先顺序打包到四个通道。使用 `quantize_input(sample, scale, zero, layout=manifest["input"].get("layout"))`，或直接加载包中生成的 `.rgbx` 文件。
 
 ## 1. 架构选择
 
@@ -112,11 +123,21 @@ python -m tools.tinynpu compile model.onnx \
 
 `inspect` 输出优化后节点及静态张量形状。`compile` 对所有校准样本执行校准，将验证集中的前 `--samples` 个样本打包并计算误差，默认 3 个。输出目录应为新路径，以便不同模型、校准方案和构建结果可独立复现。未提供 `--validation` 时，误差报告标记为校准集冒烟测试。
 
-加入 `--hybrid` 可启用 CPU/NPU 静态分区及注册的 CPU fallback。该模式输出 `model.hybrid`（TNHY-v1 计划）、`execution_plan.json` 与相应样本、参数和参考文件，直接使用同一个 `verify` 命令。具体协议、支持的 CPU 内核和板级 H 命令见 [混合执行 Runtime](npu_hybrid_zh.md)。
+在 `p2_full_pipe`、`p2_p2`、`p2_p3`、`p2_p4` 目标上加入 `--hybrid` 可启用 CPU/NPU 静态分区及注册的 CPU fallback。该模式输出 `model.hybrid`（TNHY-v1 计划）、`execution_plan.json` 与相应样本、参数和参考文件，直接使用同一个 `verify` 命令。具体协议、支持的 CPU 内核和板级 H 命令见 [混合执行 Runtime](npu_hybrid_zh.md)。
 
 有分类标签时加 `--labels labels.npy`，报告浮点及量化 Top-1 准确率。需要执行数值误差验收时加 `--max-error <阈值>`，输出反量化最大绝对误差超过阈值将使编译失败。不同任务的可接受误差由实际业务精度决定。
 
-默认开启紧邻 PW 与 ADD 的融合。使用 `--no-fuse-residual` 可保留两条独立指令，在相同模型、校准数据、输入和位流配置下比较融合前后的 DMA 字数、周期及输出一致性。
+默认对满足条件的相邻 PW 与 ADD 启用融合。P6 将该规则扩展到五类卷积。使用 `--no-fuse-residual` 可分开卷积和 ADD，保留 P6 的 ADD 与后继裁剪融合，便于隔离残差融合的影响。以下两次编译使用相同的输入和校准集。若图中没有符合条件的残差，两个包的指令数可能相同。
+
+```bash
+python -m tools.tinynpu compile model.onnx --target p2_p6 \
+  --calibration calibration.npy --out work/p1/my_model_p6
+python -m tools.tinynpu compile model.onnx --target p2_p6 --no-fuse-residual \
+  --calibration calibration.npy --out work/p1/my_model_p6_split
+cmp work/p1/my_model_p6/sample_0000.gold work/p1/my_model_p6_split/sample_0000.gold
+```
+
+P6 拒绝 `--hybrid`。不支持的窗口、分组或量化参数会使编译失败。模型检查和打包过程中不会自动插入 CPU 算子。
 
 ### 3.4 文件格式与部署产物
 
@@ -136,6 +157,8 @@ python -m tools.tinynpu compile model.onnx \
 | `plan.json` | 当前 UART 板测工具兼容的命令、参数、样本、CRC 和输出 heads 计划 |
 | `rtl_verification.json` | RTL 逐张量校验、周期、读写字数和 54 MHz 换算的耗时 |
 
+P6 的 `instruction_quantization.json` 用 `stride` 记录纵向步长，显式窗口另存 `window.{kh,kw,sx,dy,dx}`。残差融合记录 `fused_intermediate` 和 `mid_scale`。`manifest.json` 中的 `parameterized_window_commands`、`fused_clipping_commands`、`fused_residual_commands` 分别计数。同一条 7×7 卷积加残差和 ReLU 可以同时计入三项，实际指令数看 `command_count`。
+
 ### 3.5 RTL 和 FPGA 验证
 
 在 WSL 中运行完整配置仿真。工具自动匹配 `TN_STREAM`、`TN_MAC32`、`TN_YOLO`、P1/P2 及流水宏。
@@ -146,7 +169,7 @@ python -m tools.tinynpu verify work/p1/my_model
 
 `verify` 检查每条 RTL 中间张量与 C 参考完全相同，并对比 SDRAM 最终输出及写字数。重复分析已有仿真产物可加 `--existing`。它不会自动下载位流到 FPGA。
 
-确认生成 `plan.json` 后，从仓库根目录的 PowerShell 构建并执行板级验证。
+确认生成 `plan.json` 后，从仓库根目录的 PowerShell 构建并执行板级验证。如验证第 3.3 节的 P6 示例，将两处 `-P2 full_pipe` 换为 `-P2 p6`，并将 `-Suite my_model` 换为 `-Suite my_model_p6`。
 
 ```powershell
 .\sdk\fpga-build.ps1 -P2 full_pipe
@@ -190,21 +213,26 @@ ADD 两个输入有各自量化域，转换到相同的输出量化域再求和�
 
 TinyNPU 的详细操作码和边界以 [配置与 ABI](npu_config_zh.md) 为准。普通模式覆盖经过显式 lowering 的静态 CNN 子集。混合模式可在 NPU 不满足规格时路由 Resize linear/nearest、空间常量 Pad、同形 Sub、Transpose 和 CPU 版本 MaxPool/AvgPool，并生成分段执行计划。其余未注册算子会给出相关节点或不满足的约束。
 
-| ONNX 算子或子图 | 首版映射与条件 |
+| ONNX 算子或子图 | 编译映射与条件 |
 | --- | --- |
-| Conv、Conv+BN、Conv+ReLU/Clip | 1×1 PW、RGB3、3×3 DENSE3、DW3/DW5；步长 1/2、等步长、单倍 dilation；普通 5×5 及任意 group 未映射 |
-| 1×1 stride 2 | DW3 中心抽取再 PW，保证采样位置与原模型一致 |
-| Gemm、MatMul | 静态权重的向量 FC，常量 bias，FC 支持输出尾通道 |
-| Add、PW+Add、Mul | 同形 ADD；安全的独立 PW+ADD 可融合；MUL 支持同形、通道与标量的有限广播；常量标量算术可经 LUT |
+| Conv、Conv+BN、Conv+ReLU/Clip | 固定窗口支持 1×1 PW、RGB3、3×3 DENSE3、DW3/DW5，步长相同且为 1 或 2，膨胀率 1。P6 另支持下述显式窗口 |
+| 1×1 stride 2 | 原路径用 DW3 中心抽取再做 PW。P6 输入输出通道 4 对齐时用一条带 `TN_F_WINDOW` 的 DENSE3 |
+| Gemm、MatMul | 静态权重的向量 FC，常量 bias，FC 支持输出尾通道，P6 可融合后继 ReLU/Clip |
+| Add、Conv+Add、Mul | 同形 ADD。P6 可融合卷积残差，ADD 和 MUL 可融合后继 ReLU/Clip。MUL 支持同形、通道与标量的有限广播。常量标量算术可经 LUT |
+| P7 Add、Sub、Mul、Min、Max | 动态双输入要求同秩，至少一路为完整形状。另一路可在 H/W/C 任意轴广播。左广播 Sub 使用反射 LUT 和加法，Min/Max 必要时先重量化 |
 | Relu、Clip、Sigmoid、Tanh、HardSigmoid、HardSwish、LeakyRelu、Abs、Neg | 裁剪或共享 LUT；同源 `Sigmoid(x)*x` 识别为单 LUT 的 SiLU |
 | GlobalAveragePool、ReduceMean | GAP，仅归约 H/W |
 | MaxPool、AveragePool | 核 1–5、合法 padding 及 stride 1/2；采用 RTL 忽略补边样本的平均规则 |
 | Concat、Slice、Split | 通道轴连续且 4 对齐，Concat 必要时插入 LUT 重量化 |
-| Resize | 静态空间 2 倍 nearest，坐标变换及取整必须与 RTL 最近邻复制一致。`p2_p2`、`p2_p3` 和 `p2_p4` 另支持 2 倍 `linear` + `asymmetric`，输入行距 ≤ 2,047 字，保持输入量化域 |
+| Resize | 静态空间 2 倍 nearest，坐标变换及取整必须与 RTL 最近邻复制一致。`p2_p2`、`p2_p3`、`p2_p4` 和 `p2_p6` 另支持 2 倍 `linear` + `asymmetric`，输入行距 ≤ 2,047 字，保持输入量化域 |
 | Softmax | 1×1×C / NC 分类向量的通道轴，固定 Q0.8 输出 |
 | Identity、Flatten、Reshape | 布局保持的静态别名，1×1×C 与 NC 的转换 |
 
-融合残差保持 PW 输出本应采用的原始 INT8 中间量化域，再使用两路独立的乘数、位移完成 ADD，合并为一条指令。只有中间结果的唯一消费者是紧邻的 ADD、另一输入已定义且中间结果未作为图输出时才允许合并。
+**P6 窗口选择。** [卷积转换](../tools/tinynpu/lower.py)优先保留适用的固定路径，包括有行缓存的普通 3×3。其余支持的形状使用 DW 或 DENSE3 并设置 `TN_F_WINDOW`。两轴的步长和膨胀率各取 1 或 2。每侧补边取 0–7，且小于对应轴的有效核长。输出高宽按向下取整计算，限制在 1–224。普通卷积要求 `group=1`，核高宽各 1–16，`Kh×Kw×Cin≤2044`。逐通道卷积要求 `group=Cin=Cout` 且通道倍率为 1，核高宽各 1–8。纵向有效核长超过 8 时输入宽度至多 114。两类显式窗口均要求输入输出通道 4 对齐，三通道 RGB 入口仍限固定 CONV3。
+
+**P6 融合条件。** CONV3、PW、DW、DENSE3、DW5 的输出须由紧邻的同形 ADD 独占，且不能是图输出。保留原始 INT8 中间量化域，两路分别使用自己的乘数和位移。卷积输出位于 ADD 右侧时，编译器相应交换两路缩放参数。若 ADD 的唯一后继为 ReLU 或常量边界 Clip，可在最终量化域直接裁剪。`Conv → ReLU → Add` 保留先激活后加法的次序。与不带 P6 的其他目标对比时，需单独核对输出量化域，裁剪融合可改变校准尺度。
+
+**P7 编译策略。** `--max-weight-expansion` 限制单层窗口改写的逻辑滤波器增幅，默认上限为原来的 6 倍，按 OC4 补齐前统计。`--no-fuse-residual` 关闭残差调度。P7 仅当 Q4.4 域满足要求且整张表与硬件逐项相同时，才把 SiLU 表合入前一条指令。通道视图只用于满足对齐、量化、存活期和槽容量约束的路径。详见 [P7 实测及限制](npu_p7_software_zh.md)和 [ISA 融合表](npu_isa_zh.md#d0-指令头)。
 
 ### 4.4 SDRAM 及命令调度
 
@@ -248,7 +276,15 @@ python -m tools.tinynpu.selftest --mobilenetv2 --out work/p1/tn_mbv2_selftest --
 
 `--mobilenetv2` 需要与 PyTorch 配套的 torchvision（本次使用 0.19.0），生成 96×96、宽度系数 0.35、10 类且带 Softmax 的随机初始化 MobileNetV2，比较开启与关闭 PW+ADD 融合的结果。使用随机输入与随机初始化权重，可以复现编译和数值验证，而无需下载训练权重。
 
-### 本次工具链验收结果
+### P6 卷积与融合自测
+
+```bash
+python -B -m tools.tinynpu.p6_selftest
+```
+
+[自测脚本](../tools/tinynpu/p6_selftest.py)在 `work/p6/onnx/grid-*/` 生成 48 个 ONNX 单层用例、`conv_grid.csv`、命令与参考输出，以及两组融合和拆分的残差包。旧路径直接接受 8 组。P6 全部编译为单条指令，其中 41 组使用显式窗口、7 组走固定路径。C 模型与独立 NumPy 整数卷积的 133,376 个输出字节一致。普通及逐通道 7×7 卷积接 ADD 和 ReLU 均由两条变为一条，最终 INT8 输出一致。脚本还检查窗口越界、SiLU 量化域与激活顺序。RTL 和实板的额外步骤见 [P6 评估](npu_p6_windows_zh.md)。
+
+### 首版工具链验收结果
 
 | 输入与测试 | 结果 |
 | --- | --- |

@@ -36,8 +36,9 @@ NPU 为 SoC 的可选 APB 外设，RTL 总开关为 `TANG_NPU`。当前 NPU FPGA
 | `-P2 p3` | `p2_p3` | 继承 p2，启用 `TN_STREAM_OPS` 和 `TN_STREAM_ROUTE`，见 [P3 五算子优化](npu_p3_stream_zh.md) | 1–21 |
 | `-P2 p4` | `p2_p4` | 继承 p2，启用 `TN_STREAM_OPS` 和 `TN_DENSE_ROWS`，见 [P4 普通 3×3 卷积优化](npu_p4_dense_zh.md) | 1–21 |
 | `-P2 p5` | `p2_p5` | 继承 p4，启用 `TN_P5`，见 [P5 逐元素运算和通道视图](npu_p5_ew_zh.md) | 1–22 |
+| `-P2 p6` | [`p2_p6`](../fpga/build_p2_p6.tcl) | 继承 p5，启用 `TN_P6`，见 [P6 卷积窗口与算子融合](npu_p6_windows_zh.md) | 1–22 |
 
-SameUpper 的补边规则直接实现在 `tn_geometry.sv` 和执行器中，没有同名 RTL 宏，在当前源码的较早变体中也可使用对应的描述符字段。`TN_P2_DENSE` 将 `DENSE3` 输入通道上限从 140 扩展到 1280，并允许该操作码的融合裁剪标志。`TN_P2_REUSE` 对 `144 <= Cin <= 452` 的宽 DENSE3 缓存一个 OC4 权重组。其余流水线宏改变处理节拍，描述符布局与寄存器地址不变。
+SameUpper 的补边规则直接实现在 `tn_geometry.sv` 和执行器中，没有同名 RTL 宏，在当前源码的较早变体中也可使用对应的描述符字段。`TN_P2_DENSE` 将固定 3×3 的 `DENSE3` 输入通道上限从 140 扩展到 1280，并允许该操作码的融合裁剪标志。`TN_P2_REUSE` 对 `144 <= Cin <= 452` 的宽 DENSE3 缓存一个 OC4 权重组。其余流水线宏改变处理节拍，描述符布局与寄存器地址不变。
 
 构建全功能流水线变体的命令示例（PowerShell，当前目录为 `sdk`）如下。
 
@@ -46,6 +47,15 @@ SameUpper 的补边规则直接实现在 `tn_geometry.sv` 和执行器中，没�
 ```
 
 输出位于 `fpga/p2_full_pipe/impl/pnr/tangnano20k_p2_full_pipe.fs`。`-CheckOnly` 检查已有的 bitstream、引脚、DSP 数量及定时报告。
+
+构建 P6 时在同一目录执行 `.\fpga-build.ps1 -P2 p6`。位流为 `fpga/p2_p6/impl/pnr/tangnano20k_p2_p6.fs`。使用 `.\fpga-build.ps1 -P2 p6 -CheckOnly` 可复核报告。[构建脚本](../sdk/fpga-build.ps1#L58-L75)同时检查以下六项全 SoC 资源用量。P6 编译器目标为 `--target p2_p6`，C 模型配置为 `TN_MODEL_P6`。
+
+| 布局布线结果 | Logic | Register | CLS | BSRAM | SSRAM (RAM16) | DSP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| P5 预算上限 | 19,250 | 6,890 | 10,097 | 46 | 79 | 18.75 |
+| P6 | 19,064 | 6,817 | 10,028 | 46 | 78 | 18.75 |
+
+P6 时序报告的 CPU、NPU 最高频率分别为 32.323 MHz、54.308 MHz，最小建立和保持裕量为 +0.105 ns、+0.256 ns。板上仍按 27 MHz、54 MHz 运行。BSRAM 已占满 46 块，后续改动需重新检查布局布线结果。
 
 RTL 仿真脚本 `dv/run_npu.sh` 使用环境变量 `TN_MAC32=1`、`TN_YOLO=1`、`TN_FUSE_SILU=1`、`TN_EARLY_WRITE=1`、`TN_ROUTE_REG=1`、`TN_POST_OVERLAP=1`、`TN_P1=full`、`TN_P2=full_pipe` 等独立选择对应宏。仿真脚本中的 `TN_P2` 不会自动开启 `TN_P1`、`TN_YOLO` 和 `TN_MAC32`，匹配 FPGA 全功能变体时须同时指定。`TN_STREAM=1` 使用 SDRAM 流式控制器测试平台。
 
@@ -119,13 +129,13 @@ X、Y 默认使用 A、B、C 的起始地址之一，且互不相同。YOLO 及�
 
 [`TN_F_VIEW`](npu_p5_ew_zh.md) 允许 X、Y 在槽首上加 4 字节对齐的通道偏移。父槽必须不同，D12、D13 为输入、输出父通道数，完整父张量都必须在各自的槽内。
 
-每个完整特征图在主槽中最多占用 `0x140000` 字节，在扩展槽中最多占用 `0x10000` 字节。软件用完整 H、W、C 计算实际内存长度，并确保不同活跃张量、指令表和常量数据不重叠。`-P2 p2`、`-P2 p3`、`-P2 p4` 和 `-P2 p5` 对 UP2 和 BILINEAR2 按输入像素数的 4 倍校验输出跨度。此前版本的 RTL 跨度计算中 `ipix/opix` 是 16 位，特别是 UP2 的实际输出像素数可能超过 65535，软件应使用完整长度验算，以免硬件的中间位宽截断低估访问跨度。
+每个完整特征图在主槽中最多占用 `0x140000` 字节，在扩展槽中最多占用 `0x10000` 字节。软件用完整 H、W、C 计算实际内存长度，并确保不同活跃张量、指令表和常量数据不重叠。`-P2 p2` 至 `-P2 p6` 对 UP2 和 BILINEAR2 按输入像素数的 4 倍校验输出跨度。此前版本的 RTL 跨度计算中 `ipix/opix` 是 16 位，特别是 UP2 的实际输出像素数可能超过 65535，软件应使用完整长度验算，以免硬件的中间位宽截断低估访问跨度。
 
 带权重的卷积和 FC 的 `weights` 与 `qparams` 须均落在第一常量区。启用 `TN_MUL` 后，也可将这两段同时放入第二常量区 `TN_PARAM2`，区间末尾不可越过 `TN_LIST`。使用第二区的整张图须将 C 槽活跃张量限制到其前 128 KiB。硬件仅在使用第二区参数的当前带权重指令中检查 C 槽 X、Y 和融合残差 RHS 的跨度，跨指令分配仍由软件负责。LUT 和 Softmax 的查表常量只能放入第一常量区。
 
 指令表允许从 `TN_LIST` 之后的任一 64 字节对齐地址开始，条数必须大于 0，`base + count * 64` 不能越过对应变体的指令表结束地址。SDK `tn_submit()` 仅按全 SDRAM 末端检查范围，YOLO 指令区的额外限制由硬件启动时判定，调用方应提前满足该限制。
 
-CPU/NPU 混合编译将 TNHY-v1 软件执行计划和 NPU 描述符共同存放于 P2 的 64 KiB 指令区。由 SDK `tn_hybrid_run` 解析计划，并只将各 NPU 子段的纯 `tn_op_desc` 指令区间提交给硬件，详见 [混合计划格式](npu_hybrid_zh.md)。
+CPU/NPU 混合编译将 TNHY-v1 软件执行计划和 NPU 描述符共同存放于 P2 的 64 KiB 指令区。由 SDK `tn_hybrid_run` 解析计划，并只将各 NPU 子段的纯 `tn_op_desc` 指令区间提交给硬件，详见 [混合计划格式](npu_hybrid_zh.md)。编译器的 `p2_p6` 目标仅生成纯 NPU 指令表。
 
 源码依据：[SoC 地址映射](../rtl/soc_pkg.sv)、[ABI 常量](../sdk/include/tiny_npu_ops.h)、[地址与范围检查](../rtl/npu/op_dispatch.sv)、[槽地址与跨度检查](../rtl/npu/tn_geometry.sv)。
 
@@ -146,7 +156,7 @@ CPU/NPU 混合编译将 TNHY-v1 软件执行计划和 NPU 描述符共同存放�
 | D8 | `0x20` | `[15:0]` / `[31:16]` | `hout` / `wout` | 输出 H、W |
 | D9 | `0x24` | 按低至高的 4 字节 | `top, bottom, left, right` | 四边补齐像素数，UINT8。EW 复用低字节 |
 | D10 | `0x28` | 按低至高的 4 字节 | `zx, zm, zr, zy` | 输入、中间量化、RHS、最终输出的 INT8 零点 |
-| D11 | `0x2c` | `[7:0]` / `[15:8]` / `[31:16]` | `clip_min` / `clip_max` / `reserved` | 裁剪上下限（INT8），高 16 位保留（当前 RTL 不使用，写 0） |
+| D11 | `0x2c` | `[7:0]` / `[15:8]` / `[31:16]` | `clip_min` / `clip_max` / `reserved` | 裁剪上下限（INT8），P6 设置 `TN_F_WINDOW` 时高 16 位按第 6.1 节编码窗口，其他情况写 0 |
 | D12 | `0x30` | `[31:0]` | `lhs_mul` | 左分支量化乘数，或算子特化字段 |
 | D13 | `0x34` | `[31:0]` | `lhs_shift` | 左分支量化位移 |
 | D14 | `0x38` | `[31:0]` | `rhs_mul` | 右分支量化乘数，MUL 时为广播模式 |
@@ -157,16 +167,17 @@ CPU/NPU 混合编译将 TNHY-v1 软件执行计划和 NPU 描述符共同存放�
 | 位 | 内容 | 约束 |
 | --- | --- | --- |
 | `[7:0]` | Opcode | 1–22，取决于构建变体 |
-| `[8]` | `TN_F_RELU6` | 卷积输出裁剪。允许 CONV3、PW、DW、启用 `TN_DW5` 的 DW5，以及启用 `TN_P2_DENSE` 的 DENSE3 |
-| `[9]` | `TN_F_ADD` | 仅允许 PW 的融合残差加法 |
-| `[10]` | `TN_F_SILU` | 开启 `TN_FUSE_SILU` 时允许 PW、DW、DENSE3，以及同时启用 `TN_DW5` 的 DW5 |
-| `[11]` | `TN_F_VIEW` | P5 允许 PW、DW、DW5 配置通道视图，DENSE3 仅支持输出视图。禁止融合 ADD |
-| `[15:12]` | 保留 | 0 |
+| `[8]` | `TN_F_RELU6` | 输出裁剪。允许 CONV3、PW、DW、启用 `TN_DW5` 的 DW5，以及启用 `TN_P2_DENSE` 的 DENSE3。P6 另允许 FC、ADD、MUL、EW |
+| `[9]` | `TN_F_ADD` | P5 及此前仅允许 PW。P6 可用于 CONV3、PW、DW、DENSE3、DW5 |
+| `[10]` | `TN_F_SILU` | 开启 `TN_FUSE_SILU` 时允许 PW、DW、DENSE3，以及同时启用 `TN_DW5` 的 DW5。P6 另允许 CONV3、FC、ADD、MUL、EW |
+| `[11]` | `TN_F_VIEW` | P5 起允许 PW、DW、DW5 配置通道视图，DENSE3 仅支持输出视图。禁止融合 ADD |
+| `[12]` | `TN_F_WINDOW` | 仅 P6 的 DW、DENSE3，纵向步长在 D0，核高宽、横向步长和膨胀率在 D11 |
+| `[15:13]` | 保留 | 0 |
 | `[17:16]` | Step | `1` 或 `2`。步长 2 仅允许 CONV3、DW、IM2COL3、DENSE3、MAXPOOL、AVGPOOL、DW5（对应算子需已启用） |
 | `[23:18]` | 保留 | 0 |
 | `[31:24]` | ABI | 固定 `1`（`TN_ABI_V1`） |
 
-三个融合标志只能分别使用，不能组合。SiLU 融合要求 `zm=zy=0`，软件应使用有符号 Q4.4 定点量化域。无 `TN_FUSE_SILU` 宏时 bit 10 为必须清零的保留位。独立 `TN_RELU6` 与 `TN_SILU` 通过操作码选择，无需设置融合标志。
+P5 及更早配置中三个融合标志最多设置一个，融合 SiLU 要求 `zm=zy=0`。P6 可按第 6.2 节组合。无 `TN_FUSE_SILU` 宏时 bit 10 必须清零。独立 `TN_RELU6` 与 `TN_SILU` 通过操作码选择。
 
 以 C 语言构造指令头的表达式为 `TN_ABI_V1 | (stride << TN_STEP_SHIFT) | opcode | flags`。建议初始化整个描述符为 0，再填所需字段。未被对应算子消费的字段写 0。
 
@@ -186,11 +197,13 @@ CPU/NPU 混合编译将 TNHY-v1 软件执行计划和 NPU 描述符共同存放�
 | --- | --- | --- |
 | CONV3（RGB） | 27 | `[ky=0..2][kx=0..2][ic=0..2][lane]` |
 | PW、FC | Cin | `[ic][lane]` |
-| DW | 9 | `[ky=0..2][kx=0..2][lane]` |
+| DW 固定窗口 | 9 | `[ky=0..2][kx=0..2][lane]` |
 | DW5 | 25 | `[ky=0..4][kx=0..4][lane]` |
-| DENSE3 | `9 * Cin` | `[ky=0..2][kx=0..2][ic][lane]` |
+| DENSE3 固定窗口 | `9 * Cin` | `[ky=0..2][kx=0..2][ic][lane]` |
+| DW 显式窗口 | `Kh * Kw` | `[ky][kx][lane]` |
+| DENSE3 显式窗口 | `Kh * Kw * Cin` | `[ky][kx][ic][lane]` |
 
-每组占 `K * 4` 字节，整段权重占 `K * ceil(Cout/4) * 4` 字节。FC 的补齐输出通道需要占据相应物理权重及参数记录。`TN_P2_DENSE` 的分 tap 路径仍使用完整的 `9 * Cin` 权重布局，不改变描述符 ABI。D4 与 D5 均须 4 字节对齐并完整落入同一个合法常量区。软件可将量化参数紧放在权重之后，也可使用独立的不重叠地址。
+每组占 `K * 4` 字节，整段权重占 `K * ceil(Cout/4) * 4` 字节。FC 的补齐输出通道需要占据相应物理权重及参数记录。膨胀卷积按原核打包，采样间隙不放权重。固定窗口 `TN_P2_DENSE` 的分 tap 路径仍使用完整的 `9 * Cin` 权重布局，不改变描述符 ABI。D4 与 D5 均须 4 字节对齐并完整落入同一个合法常量区。软件可将量化参数紧放在权重之后，也可使用独立的不重叠地址。
 
 ### 定点量化参数
 
@@ -202,7 +215,7 @@ CPU/NPU 混合编译将 TNHY-v1 软件执行计划和 NPU 描述符共同存放�
 | 1 `mul` | `uint32_t` | 0–`0x7fffffff`（bit 31 必须为 0） |
 | 2 `shift` | `uint32_t` | 0–31（其余位必须为 0） |
 
-量化缩放使用 `round((acc + bias) * mul / 2^shift)`，半值远离 0 舍入，缩放结果饱和到 INT32。点积累加和加 bias 的 INT32 范围由软件保证。带权重算子的正常输出通道使用 `zm + scaled` 再饱和到 INT8，融合裁剪则按 `clip_min..clip_max` 饱和。无融合残差时，通常设置 `zm=zy`，使写回数据的零点与描述的最终输出量化域一致，RTL 对此未额外校验。融合残差会读取中间量化的 INT8 结果，再按 D12–D15 对两条分支重新缩放并加 `zy`。
+量化缩放使用 `round((acc + bias) * mul / 2^shift)`，半值远离 0 舍入，缩放结果饱和到 INT32。点积累加和加 bias 的 INT32 范围由软件保证。带权重算子的正常输出通道使用 `zm + scaled` 再饱和到 INT8，随后执行选定的残差、裁剪与 SiLU。无融合残差时，通常设置 `zm=zy`，使写回数据的零点与描述的最终输出量化域一致，RTL 对此未额外校验。融合残差会读取中间量化的 INT8 结果，再按 D12–D15 对两条分支重新缩放并加 `zy`。
 
 ADD 与融合残差要求 D12、D14 为 0–`0x7fffffff`，D13、D15 为 0–31。MUL 的 D12、D13 同样为 31 位乘数和 5 位位移，D14 和 D15 含义见算子表。所有实现的权重、乘数、偏置和零点应来自相容的模型量化方案，RTL 不维护张量的尺度元数据。
 
@@ -217,8 +230,8 @@ ADD 与融合残差要求 D12、D14 为 0–`0x7fffffff`，D13、D15 为 0–31�
 | Opcode | SDK 名称 | 输出尺寸与输入限制 | 专用字段和量化条件 |
 | --- | --- | --- | --- |
 | 1 | `TN_CONV3` | H/W 为 `same(hin,s)` / `same(win,s)`，Cin=3 | D9 为 3×3 补边规则，D4/D5 指定权重和参数 |
-| 2 | `TN_PW` | H/W 保持，1×1 卷积 | D4/D5 指定权重和参数。可使用融合裁剪、残差或 SiLU（互斥） |
-| 3 | `TN_DW` | H/W 为对应 `same`，Cin=Cout | D9 为 3×3 补边，D4/D5 指定权重和参数 |
+| 2 | `TN_PW` | H/W 保持，1×1 卷积 | D4/D5 指定权重和参数。融合条件见第 6.2 节 |
+| 3 | `TN_DW` | Cin=Cout。默认 3×3 取 `same`，P6 显式窗口核高宽各 1–8 | D4/D5 指定权重和参数。窗口、步长和补边见第 6.1 节 |
 | 4 | `TN_ADD` | H/W/C 保持 | D2 为同形 RHS，`zx=zm`，D12–D15 为两侧缩放乘数及位移，输出零点 `zy` |
 | 5 | `TN_RELU6` | H/W/C 保持 | `zx=zy`，`clip_min<=clip_max`，对输入 INT8 直接裁剪，实际范围由 D11 给定 |
 | 6 | `TN_GAP` | `hout=wout=1`，Cin=Cout | `zx=zy`，输入输出等尺度，求整幅图每通道均值 |
@@ -229,21 +242,21 @@ ADD 与融合残差要求 D12、D14 为 0–`0x7fffffff`，D13、D15 为 0–31�
 | 11 | `TN_MAX5` | H/W/C 保持 | 5×5 stride 1，D9 固定 `0x02020202`，`zx=zy`，忽略补边样本 |
 | 12 | `TN_IM2COL3` | H/W 为对应 `same`，`Cout=9*Cin` | D9 为 3×3 补边，`zx=zy`，输出通道顺序 `[ky][kx][ic]`，无效 tap 填 `zx` |
 | 13 | `TN_SILU` | H/W/C 保持 | `zx=zy=0`，输入与输出均采用有符号 Q4.4 |
-| 14 | `TN_DENSE3` | H/W 为对应 `same`，Cin≤140，启用 `TN_P2_DENSE` 时 Cin≤1280 | D9 为 3×3 补边，D4/D5 为打包权重及参数。`TN_P2_DENSE` 支持融合裁剪 |
+| 14 | `TN_DENSE3` | 默认 3×3 取 `same`，Cin≤140，启用 `TN_P2_DENSE` 时 Cin≤1280。P6 显式窗口 `Kh*Kw*Cin≤2044` | D4/D5 指定权重和参数。窗口、步长和补边见第 6.1 节 |
 | 15 | `TN_MAXPOOL` | H/W 满足局部池化公式，Cin=Cout | D9 显式补边，D12 低字节 Kw、次低字节 Kh、高 16 位为 0。`zx=zy`，忽略补边 |
 | 16 | `TN_AVGPOOL` | 同 MAXPOOL | 同 MAXPOOL，按有效样本数取平均，原始 INT8 域四舍五入（半值远离零） |
-| 17 | `TN_DW5` | H/W 为对应 `same`，Cin=Cout | D9 为 5×5 补边，D4/D5 指定权重和参数。允许融合裁剪及符合宏条件的融合 SiLU |
+| 17 | `TN_DW5` | H/W 为对应 `same`，Cin=Cout | D9 为 5×5 补边，D4/D5 指定权重和参数。融合条件见第 6.2 节 |
 | 18 | `TN_LUT` | H/W/C 保持 | D4=D5，D12 选择共享表或 16 通道表，查表结果直接写回 |
 | 19 | `TN_MUL` | H/W/C 保持 | D2 为 RHS，D12/D13 为乘数及位移，D14 为广播模式，D15=0，输入与输出可使用不同零点 |
 | 20 | `TN_SOFTMAX` | `hin=win=hout=wout=1`、Cin=Cout，C=1–1280 | D4=D5 指向 1 KiB Q20 指数表，`zy=-128`，D12–D15 全为 0 |
-| 21 | `TN_BILINEAR2` | `-P2 p2`、`-P2 p3`、`-P2 p4` 和 `-P2 p5`，`hout=2*hin`、`wout=2*win`、Cin=Cout，`win*(Cin/4)≤2047` | 步长 1，`zx=zy`，D9 和 D12–D15 为 0，asymmetric 坐标，末行末列夹紧，四点求和后取整 |
-| 22 | `TN_EW` | 仅 P5，形状不变，步长 1 | D9 选择 ADD/SUB/MUL/MIN/MAX 与 H/W/C 广播，见 [P5 编码](npu_p5_ew_zh.md) |
+| 21 | `TN_BILINEAR2` | `-P2 p2` 至 `-P2 p6`，`hout=2*hin`、`wout=2*win`、Cin=Cout，`win*(Cin/4)≤2047` | 步长 1，`zx=zy`，D9 和 D12–D15 为 0，asymmetric 坐标，末行末列夹紧，四点求和后取整 |
+| 22 | `TN_EW` | P5、P6，形状不变，步长 1 | D9 选择 ADD/SUB/MUL/MIN/MAX 与 H/W/C 广播，见 [P5 编码](npu_p5_ew_zh.md) |
 
-`-P2 p2`、`-P2 p3`、`-P2 p4` 和 `-P2 p5` 对无补边、步长 2、行距不超过 2,047 字的 2×2 AVGPOOL 和 3×3 MAXPOOL 自动复用行缓存。其他合法池化规格仍走通用路径。操作码 8 保持最近邻语义。
+`-P2 p2` 至 `-P2 p6` 对无补边、步长 2、行距不超过 2,047 字的 2×2 AVGPOOL 和 3×3 MAXPOOL 自动复用行缓存。其他合法池化规格仍走通用路径。操作码 8 保持最近邻语义。
 
 ### 6.1 窗口补边
 
-CONV3、DW、DENSE3、IM2COL3 的每个轴单独选择以下 D9 前/后补边。
+未设置 `TN_F_WINDOW` 时，CONV3、DW、DENSE3、IM2COL3 的每个轴单独选择以下 D9 前/后补边。
 
 | 轴 | 条件 | 前/后补边 |
 | --- | --- | --- |
@@ -251,6 +264,34 @@ CONV3、DW、DENSE3、IM2COL3 的每个轴单独选择以下 D9 前/后补边。
 | H 或 W | stride=2 且输入轴长度为偶数 | `0/1`（SAME_UPPER） |
 
 DW5 半径为 2，对应前/后补边 `2/2` 或 stride=2 偶数轴时的 `1/2`。两轴可独立选择。MAX5 固定四边补 2，stride=1。SDK 的 `tn_same_upper3()` 和 `tn_same_upper5()` 在设置 `cmd`、`hin`、`win` 后求出对应补边。3×3 和 DW5 内部补齐值使用输入零点 `zx`。
+
+**P6 显式窗口**使用 `TN_F_WINDOW`。先设置 `cmd`、`hin/win/cin` 和四边补齐，再调用 [`tn_window_config(&d, Kh, Kw, Sy, Sx, Dy, Dx)`](../sdk/include/tiny_npu_ops.h#L74-L102)。成功返回 0，写回窗口标志、纵向步长、`reserved` 和输出高宽。失败返回 −1，保持描述符不变。通道匹配、地址和量化参数仍须另行检查。
+
+- D0[17:16] 直接写 `Sy`。D11 高半字 `reserved` 的 [3:0]、[7:4]、[8]、[9]、[10] 分别填 `Kw−1`、`Kh−1`、`Sx−1`、`Dx−1`、`Dy−1`，[15:11] 写 0。两轴步长和膨胀率分别取 1 或 2。
+- 每轴有效核长 `E=1+(k−1)×d`。D9 每边取 0–7 且小于该轴的 `E`。输出长度 `floor((Nin+before+after−E)/s)+1` 必须在 1–224。
+- DENSE3 的核高宽各为 1–16，且 `Kh×Kw×Cin≤2044`。DW 的核高宽各为 1–8，当纵向有效核长大于 8 时要求 `win≤114`。两种显式窗口都可按 P5 规则同时设置 `TN_F_VIEW`。
+
+以下配置与 [`edge_dense_rect`](../dv/p6_vectors.py#L299-L300) 的 64 字节描述符相同。示例只构造描述符，提交前还要装入对应的权重、量化记录、输入和残差数据。
+
+```c
+#include "tiny_npu_ops.h"
+
+int configure_rect(tn_op_desc *d) {
+    *d = (tn_op_desc){
+        .cmd = TN_ABI_V1 | TN_DENSE3 | TN_F_ADD | TN_F_RELU6 | TN_F_SILU,
+        .x = TN_A, .rhs = TN_C, .y = TN_B,
+        .weights = 0x30000000u, .qparams = 0x30000300u,
+        .hin = 8, .win = 9, .cin = 12, .cout = 8,
+        .top = 1, .bottom = 0, .left = 5, .right = 2,
+        .zx = -13, .zm = -7, .zr = 19, .zy = 0,
+        .clip_min = -33, .clip_max = 71,
+        .lhs_mul = 3, .lhs_shift = 2, .rhs_mul = 5, .rhs_shift = 3
+    };
+    return tn_window_config(d, 2, 4, 1, 2, 1, 2);
+}
+```
+
+有效核为 2×7，输出为 8×5×8。每个输出通道用 `2×4×12=96` 个权重，8 个通道合计 768 字节。D0 为 `0x0101170e`，D11 为 `0x031347df`。
 
 MAXPOOL 和 AVGPOOL 使用显式窗口大小。`Kw, Kh = 1..5`，每边 pad 为 0..2 且严格小于该轴核长。对每个轴独立要求
 
@@ -263,9 +304,11 @@ Nout = floor((Nin + before + after - K) / s) + 1
 
 ### 6.2 融合裁剪、残差和 SiLU
 
-- `TN_F_RELU6` 使用 D11 的任意合法 INT8 裁剪范围，须满足 `clip_min<=clip_max`。它作用于 `zm + scaled` 的中间量化输出。
-- `TN_F_ADD` 仅用于 PW。D2 的 RHS 与 PW 输出同形。先将卷积结果量化并饱和到 INT8，再执行 `sat8(zy + round((mid-zm)*lhs_mul/2^lhs_shift) + round((rhs-zr)*rhs_mul/2^rhs_shift))`。两路分别舍入。
-- `TN_F_SILU` 在后处理 INT8 饱和之后使用与独立 SiLU 相同的激活函数，要求中间及输出均采用 Q4.4，`zm=zy=0`。
+P6 的 CONV3、PW、DW、DENSE3、DW5 可独立选择下列三个阶段，按编号顺序执行。FC、ADD、MUL、EW 可选择第 2、3 阶段。其他操作码不接受融合标志。FC 的物理补位始终写 `zy`。
+
+1. `TN_F_ADD` 取已饱和的 INT8 卷积结果 `mid`，与 D2 指向的同形 RHS 相加。两路分别舍入，计算 `sat8(zy + round((mid-zm)*lhs_mul/2^lhs_shift) + round((rhs-zr)*rhs_mul/2^rhs_shift))`。该阶段不支持广播，不能与 `TN_F_VIEW` 同时使用。
+2. `TN_F_RELU6` 在残差之后裁剪。无残差时直接裁剪算子结果。D11 低半字须满足 `clip_min≤clip_max`。
+3. `TN_F_SILU` 作用于前一步的 INT8 输出。激活输入、输出均为有符号 Q4.4，要求 `zy=0`。MAC 未融合 ADD 时还要求 `zm=0`。融合 ADD 时允许使用不同的 `zm`，由两支缩放将和转换到 Q4.4 域。
 
 ### 6.3 LUT 模式
 

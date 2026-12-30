@@ -3,7 +3,7 @@ param([string]$Port='COM27',[switch]$Slow,[switch]$Mac16,[switch]$Silu,[switch]$
       [switch]$RouteReg,[switch]$PostOverlap,[switch]$SameUpper,[switch]$ProfileOps,
       [ValidateSet('offset','native','resnet8','mbv2')][string]$Classifier,
       [ValidateSet('pool','dw5','lut','mul','full')][string]$P1,
-      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0','p1','p2','p3','p4','p5')][string]$P2,
+      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0','p1','p2','p3','p4','p5','p6')][string]$P2,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Suite,
       [ValidateRange(1,100)][int]$Repeat=1,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$RunTag,
@@ -34,8 +34,9 @@ if ($Suite) {
 } else {
     $plan=Get-Content -LiteralPath "$dir\plan.json" -Raw | ConvertFrom-Json
 }
-if ($plan.target -eq 'p2_p5' -and $P2 -ne 'p5') { throw 'P5 package requires -P2 p5' }
-if ($plan.target -eq 'p2_p4' -and $P2 -notin 'p4','p5') { throw 'Dense-row package requires -P2 p4 or p5' }
+if ($plan.target -eq 'p2_p6' -and $P2 -ne 'p6') { throw 'P6 package requires -P2 p6' }
+if ($plan.target -eq 'p2_p5' -and $P2 -notin 'p5','p6') { throw 'P5 package requires -P2 p5 or p6' }
+if ($plan.target -eq 'p2_p4' -and $P2 -notin 'p4','p5','p6') { throw 'Dense-row package requires -P2 p4, p5 or p6' }
 if ($plan.target -eq 'p2_p3' -and $P2 -ne 'p3') { throw 'Stream package requires -P2 p3' }
 if ($plan.target -eq 'p2_p2' -and $P2 -notin 'p2','p3','p4') { throw 'Window package requires -P2 p2, p3 or p4' }
 if (($plan.cases | Where-Object { $_.hybrid }) -and $P2 -notin @('full_pipe','p0','p1','p2','p3','p4')) {
