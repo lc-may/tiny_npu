@@ -1,1 +1,0 @@
-`define TN_EARLY_WRITE

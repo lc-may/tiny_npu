@@ -1,9 +1,6 @@
 # SRAM-only test. Changes the running FPGA and overwrites SDRAM.
-param([string]$Port='COM27',[switch]$Slow,[switch]$Mac16,[switch]$Silu,[switch]$EarlyWrite,
-      [switch]$RouteReg,[switch]$PostOverlap,[switch]$SameUpper,[switch]$ProfileOps,
+param([string]$Port='COM27',[switch]$Slow,[switch]$Npu,[switch]$ProfileOps,
       [ValidateSet('offset','native','resnet8','mbv2')][string]$Classifier,
-      [ValidateSet('pool','dw5','lut','mul','full')][string]$P1,
-      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0','p1','p2','p3','p4','p5','p6')][string]$P2,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Suite,
       [ValidateRange(1,100)][int]$Repeat=1,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$RunTag,
@@ -11,54 +8,33 @@ param([string]$Port='COM27',[switch]$Slow,[switch]$Mac16,[switch]$Silu,[switch]$
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $dir="$root\work\ped"
-$buildFlags=@{}
-if ($P2) {
-    $P1='full'
-    $buildFlags['P2']=$P2
-}
-if ($P1) {
-    $SameUpper=$true
-    $buildFlags['P1']=$P1
-}
-if ($Suite -and (!$P1 -or $Classifier -or $ProfileOps)) { throw 'Suite requires a P1 build without Classifier or ProfileOps' }
-if ($SameUpper) { $PostOverlap=$true }
+if (!$Npu) { throw 'Specify -Npu to load the current TinyNPU bitstream' }
+if ($Suite -and ($Classifier -or $ProfileOps)) { throw 'Suite cannot be combined with Classifier or ProfileOps' }
+if ($Classifier -and $ProfileOps) { throw 'Classifier cannot be combined with ProfileOps' }
 if ($Suite) {
     $dir="$root\work\p1\$Suite"
     $plan=Get-Content -LiteralPath "$dir\plan.json" -Raw | ConvertFrom-Json
 } elseif ($Classifier) {
-    if (!$PostOverlap -or $ProfileOps -or ($Classifier -ne 'offset' -and !$SameUpper)) {
-        throw 'Use -PostOverlap -Classifier offset or -SameUpper -Classifier native/mbv2/resnet8, without -ProfileOps'
-    }
     $dir="$root\work\step05"
     $plan=Get-Content -LiteralPath "$dir\$Classifier.json" -Raw | ConvertFrom-Json
 } else {
     $plan=Get-Content -LiteralPath "$dir\plan.json" -Raw | ConvertFrom-Json
 }
-if ($plan.target -eq 'p2_p6' -and $P2 -ne 'p6') { throw 'P6 package requires -P2 p6' }
-if ($plan.target -eq 'p2_p5' -and $P2 -notin 'p5','p6') { throw 'P5 package requires -P2 p5 or p6' }
-if ($plan.target -eq 'p2_p4' -and $P2 -notin 'p4','p5','p6') { throw 'Dense-row package requires -P2 p4, p5 or p6' }
-if ($plan.target -eq 'p2_p3' -and $P2 -ne 'p3') { throw 'Stream package requires -P2 p3' }
-if ($plan.target -eq 'p2_p2' -and $P2 -notin 'p2','p3','p4') { throw 'Window package requires -P2 p2, p3 or p4' }
-if (($plan.cases | Where-Object { $_.hybrid }) -and $P2 -notin @('full_pipe','p0','p1','p2','p3','p4')) {
-    throw 'Hybrid plan requires -P2 full_pipe, p0, p1, p2, p3 or p4 and the current SDK runtime'
+# All supported package profiles execute on one bitstream. Hybrid plans
+# carry CPU stages and use the legacy command subset.
+if ($plan.target -and $plan.target -notin 'p2_full_pipe','p2_p0','p2_p1','p2_p2','p2_p3','p2_p4','p2_p5','p2_p6','p2_p7') {
+    throw "Unknown TinyNPU package target $($plan.target)"
 }
-$variant=if ($Mac16) {'yolo'} else {'yolo32'}
-$modes=@('base','ped')
-if ($PostOverlap) { $RouteReg=$true }
-if ($RouteReg) { $EarlyWrite=$true }
-if ($EarlyWrite) { $Silu=$true }
-if ($Silu) {
-    if ($Mac16) { throw 'SiLU build requires MAC32' }
-    if (!$Suite -and !$Classifier -and !$plan.models.silu) { throw 'Run prepare_ped.py to generate the SiLU plan first' }
-    $variant=if ($RouteReg) {'route_reg'} elseif ($EarlyWrite) {'early'} else {'silu'}
-    $modes=@('ped','silu')
+if ($plan.target -in 'p2_p5','p2_p6','p2_p7' -and ($plan.cases | Where-Object { $_.hybrid })) {
+    throw "Hybrid plans require a compatible software profile such as p2_p4"
 }
-if ($PostOverlap) { $variant='post_overlap' }
-if ($SameUpper) { $variant='same_upper' }
-if ($P1) { $variant='p1_'+$P1.ToLowerInvariant() }
-if ($P2) { $variant='p2_'+$P2.ToLowerInvariant() }
+$variant='npu'
+$modes=@('ped','silu')
+if (!$Suite -and !$Classifier -and !$plan.models.silu) {
+    throw 'Run prepare_ped.py to generate the SiLU plan first'
+}
 if ($ProfileOps) {
-    if (!$Silu -or !$RunTag) { throw 'ProfileOps requires a SiLU-capable build and RunTag' }
+    if (!$RunTag) { throw 'ProfileOps requires a RunTag' }
     $modes=@('profile','silu')
 }
 $out="$dir\board-$variant"
@@ -67,7 +43,7 @@ if ($RunTag) { $out+="-$RunTag" }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $pr=Join-Path (Split-Path $root) 'Gowin_V1.9.11.03_Education_x64\Programmer\bin\programmer_cli.exe'
 $fs="$root\fpga\$variant\impl\pnr\tangnano20k_$variant.fs"
-& "$PSScriptRoot\fpga-build.ps1" -CheckOnly -Yolo -Npu32:(!$Mac16) -Silu:$Silu -EarlyWrite:$EarlyWrite -RouteReg:$RouteReg -PostOverlap:$PostOverlap -SameUpper:$SameUpper @buildFlags
+& "$PSScriptRoot\fpga-build.ps1" -CheckOnly -Npu
 & "$PSScriptRoot\build.cmd" "out/$Firmware.frame"
 if ($LASTEXITCODE) {throw "SDK build failed"}
 $frame=[IO.File]::ReadAllBytes("$PSScriptRoot\out\$Firmware.frame")

@@ -1,6 +1,5 @@
 param([string]$Port='COM27', [switch]$LoadFpga, [switch]$Test, [int]$Seconds=3,
-      [switch]$Sdram, [switch]$MemoryTest, [switch]$Npu, [switch]$NpuTest, [switch]$Npu32,
-      [switch]$RouteReg, [switch]$PostOverlap, [switch]$SameUpper)
+      [switch]$Sdram, [switch]$MemoryTest, [switch]$Npu, [switch]$NpuTest)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 if ($NpuTest) {
@@ -9,10 +8,6 @@ if ($NpuTest) {
     $Test=$true
     $Seconds=[Math]::Max($Seconds,180)
 }
-if ($SameUpper) { $PostOverlap=$true }
-if ($PostOverlap) { $RouteReg=$true }
-if ($RouteReg) { $Npu32=$true }
-if ($Npu32) { $Npu=$true }
 if ($Npu) { $Sdram=$true }
 if ($MemoryTest -and (!$Sdram -or !$LoadFpga -or $Test)) {
     throw 'MemoryTest overwrites SDRAM. Use -Sdram -LoadFpga -MemoryTest without -Test.'
@@ -31,12 +26,9 @@ try {
     Write-Host "$Port opened"
     $uart.DiscardInBuffer()
     if ($LoadFpga) {
-        & "$PSScriptRoot\fpga-build.ps1" -CheckOnly -Sdram:$Sdram -Npu:$Npu -Npu32:$Npu32 -RouteReg:$RouteReg -PostOverlap:$PostOverlap -SameUpper:$SameUpper
+        & "$PSScriptRoot\fpga-build.ps1" -CheckOnly -Sdram:$Sdram -Npu:$Npu
         $pr=Join-Path (Split-Path $root) 'Gowin_V1.9.11.03_Education_x64\Programmer\bin\programmer_cli.exe'
-        $variant=if ($Npu32) {'npu32'} elseif ($Npu) {'npu'} elseif ($Sdram) {'sdram'} else {'xip'}
-        if ($RouteReg) { $variant='route_reg' }
-        if ($PostOverlap) { $variant='post_overlap' }
-        if ($SameUpper) { $variant='same_upper' }
+        $variant=if ($Npu) {'npu'} elseif ($Sdram) {'sdram'} else {'xip'}
         $fs="$root\fpga\$variant\impl\pnr\tangnano20k_$variant.fs"
         if (!(Test-Path $fs)) { throw 'Run fpga-build.ps1 first' }
         $scan=& $pr --scan
@@ -75,9 +67,8 @@ try {
         Start-Sleep -Milliseconds 30
     }
     if ($NpuTest) {
-        $uartLog=if ($Npu32) {'npu32test-uart.txt'} else {'nputest-uart.txt'}
-        if ($RouteReg) { $uartLog="$variant-mb224-uart.txt" }
-        if ($RouteReg) { $log="fs_sha256=$((Get-FileHash -LiteralPath $fs -Algorithm SHA256).Hash)`r`n"+$log }
+        $uartLog='nputest-uart.txt'
+        $log="fs_sha256=$((Get-FileHash -LiteralPath $fs -Algorithm SHA256).Hash)`r`n"+$log
         [IO.File]::WriteAllText("$PSScriptRoot/out/$uartLog",$log)
     }
     if ($NpuTest -and (!$log.Contains('NPU PASS') -or !$log.Contains('QPARAM PASS 4x8') -or

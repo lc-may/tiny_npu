@@ -1,8 +1,8 @@
 # TinyNPU RTL 设计说明
 
-下文的取指、写确认和分块顺序以原有配置为准。`-P2 p0` 的跨 OC4 输入复用、成组读和写队列见 [P0 设计及实测](npu_p0_zh.md)。`-P2 p1` 的原生 BL4、预取与读写调度见 [P1 访存优化](npu_p1_memory_zh.md)。`-P2 p2` 的行缓存复用、快速池化和双线性放大见 [P2 窗口优化](npu_p2_window_zh.md)。`-P2 p3` 的分块读取、交错累加和最近邻行复用见 [P3 五算子优化](npu_p3_stream_zh.md)。`-P2 p4` 的普通 3×3 卷积行缓存、相邻点合并和权重预取见 [P4 设计与实测](npu_p4_dense_zh.md)。
+[寄存器与配置](npu_config_zh.md) · [ISA 与 C 模型](npu_isa_zh.md) · [软件工具链](npu_toolchain_zh.md) · [验证指南](npu_verification_zh.md)
 
-本文以仓库当前的 RTL 和 `tiny_npu_ops.h` 为依据，说明 TinyNPU 的硬件结构、数据布局、执行流程和整数运算规则。配置和寄存器详见 [NPU 配置手册](npu_config_zh.md)。文中 MAC 数量、RAM 容量及 DMA 字数由实现推导，实际资源占用、时钟裕量和运行时间需要对指定构建与输入重新测量。
+当前硬件使用 P6 的 32 路 INT8 MAC、BL4 SDRAM 通路和 22 个操作码。P7 编译器为同一硬件生成指令表。图中箭头表示 CPU 配置、DMA 请求和引擎内部数据流。本文的容量指 RTL 数组的逻辑位数，整机资源和时序要看布局布线报告。
 
 ## 1. 系统结构
 
@@ -10,27 +10,32 @@ TinyNPU 是可选的 SoC 外设。`TANG_NPU` 启用后，CPU/AHB/APB 域使用 2
 
 ```mermaid
 flowchart LR
-    CPU[Ibex / AHB / APB] --> CDC[tn_bridge]
+    CPU[Ibex / AHB / APB 27 MHz] --> CDC[tn_bridge]
     CDC --> CSR[apb_tiny_npu]
     CDC --> MC[ahb_sdram]
     subgraph NPU[54 MHz TinyNPU]
         CSR --> FE[op_dispatch]
         FE --> ENG[tn_engine]
         ENG --> GEO[tn_geometry]
-        ENG --> RAM[tn_operand_cache]
+        ENG --> ROW[tn_dense_rows]
+        ROW --> RAM[tn_operand_cache]
+        ENG --> RAM
         RAM --> MAC[tn_mac]
         MAC --> POST[tn_post / tn_quant]
+        RAM --> WIN[tn_window]
         ENG --> GAP[tn_gap]
+        GAP --> POST
         ENG --> ROUTE[tn_route]
-        ROUTE --> EXT[tn_pool_mean / tn_mul / tn_softmax]
-        FE --> MUX[DMA 请求仲裁]
-        ENG --> MUX
+        ROUTE --> EXT[tn_pool_mean / tn_softmax]
+        ROUTE -->|SiLU| POST
+        FE -->|取指| DMA[tn_mem_dma]
+        ENG -->|权重与张量| DMA
     end
-    MUX --> MC
-    MC --> MEM[SDRAM]
+    DMA --> MC
+    MC --> BL4[tn_sdram_bl4] --> MEM[8 MiB SDRAM]
 ```
 
-`tn_bridge` 同时桥接 CPU 发起的 SDRAM 访问和 NPU APB 访问，最多保持一个在途的 CPU 请求。慢域锁存地址、控制和写数据，然后翻转 request 位。快域经两级同步检测请求，访问 APB 寄存器或 SDRAM，完成时锁存结果、错误和 response 位。慢域经两级同步检测应答后结束总线事务。跨域的地址和数据在握手期间保持稳定。`soc_top` 对 NPU/SDRAM 快域使用异步复位和两级同步释放。CPU 通过状态寄存器轮询 NPU 完成状态，当前顶层没有 NPU 完成 IRQ。
+`tn_bridge` 同时桥接 CPU 发起的 SDRAM 访问和 NPU APB 访问，最多保持一个在途的 CPU 请求。慢域锁存地址、控制和写数据，然后翻转 request 位。快域经两级同步检测请求，访问 APB 寄存器或 SDRAM，完成时锁存结果、错误和 response 位。慢域本地寄存返回值和错误，待应答位经两级同步后结束总线事务。跨域的地址和数据在握手期间保持稳定。`soc_top` 对 NPU/SDRAM 快域使用异步复位和两级同步释放。CPU 通过状态寄存器轮询 NPU 完成状态，当前顶层没有 NPU 完成 IRQ。
 
 源码 [fpga_top.sv](../rtl/fpga/fpga_top.sv) · [soc_top.sv](../rtl/soc_top.sv) · [soc_pkg.sv](../rtl/soc_pkg.sv) · [tn_bridge.sv](../rtl/npu/tn_bridge.sv) · [ahb_to_apb_bridge.sv](../rtl/interconnect/ahb_to_apb_bridge.sv)
 
@@ -38,18 +43,22 @@ flowchart LR
 
 | RTL 文件 | 主要职责 |
 | --- | --- |
-| [apb_tiny_npu.sv](../rtl/npu/apb_tiny_npu.sv) | CSR 读选择、描述符/执行 DMA 复用、张量 DMA 字计数、可选 DMA 请求/应答寄存器 |
+| [apb_tiny_npu.sv](../rtl/npu/apb_tiny_npu.sv) | CSR 读选择、描述符/执行 DMA 复用、统计控制器接受的张量 DMA 字数 |
 | [op_dispatch.sv](../rtl/npu/op_dispatch.sv) | 描述符表管理、取指、指令头和基址检查、状态及周期计数 |
 | [tn_engine.sv](../rtl/npu/tn_engine.sv) | 单算子 FSM、几何初始化、张量 DMA、循环次序、发射和写回 |
 | [tn_geometry.sv](../rtl/npu/tn_geometry.sv) | 形状计算、步长/补边、张量槽位和访问跨度检查 |
 | [tn_operand_cache.sv](../rtl/npu/tn_operand_cache.sv) | 四库激活 RAM、权重 RAM 及同步读出 |
-| [tn_mac.sv](../rtl/npu/tn_mac.sv) | INT8 中心化乘法、INT32 累加及结果选择 |
+| [tn_mac.sv](../rtl/npu/tn_mac.sv) | INT8 中心化乘法、双 K 归约、30 位累加与 INT32 符号扩展 |
 | [tn_post.sv](../rtl/npu/tn_post.sv) | 按通道量化、裁剪、融合残差/激活、输出打包 |
 | [tn_quant.sv](../rtl/npu/tn_quant.sv) | 有符号定点缩放、舍入、INT32 饱和 |
 | [tn_gap.sv](../rtl/npu/tn_gap.sv) | 全局均值池化的四通道累加和迭代除法 |
 | [tn_route.sv](../rtl/npu/tn_route.sv) | 特征图路由、窗口遍历、LUT RAM、SiLU、扩展算子选择 |
 | [tn_pool_mean.sv](../rtl/npu/tn_pool_mean.sv) | 局部均值池化的有效样本累加和除法 |
-| [tn_mul.sv](../rtl/npu/tn_mul.sv) | 逐元素乘及广播输入量化 |
+| [tn_mem_dma.sv](../rtl/npu/tn_mem_dma.sv) | 读写队列、双缓冲、ADD/MUL/EW 输入预取和广播 |
+| [tn_dense_rows.sv](../rtl/npu/tn_dense_rows.sv) | 固定 3×3 普通卷积短行缓存 |
+| [tn_window.sv](../rtl/npu/tn_window.sv) | 复用激活 RAM 的快速池化、最近邻与双线性放大 |
+| [ahb_sdram.sv](../rtl/memory/ahb_sdram.sv) | 仲裁 CPU 和 DMA、页内连续访问、跨段续读和刷新 |
+| [tn_sdram_bl4.sv](../rtl/memory/tn_sdram_bl4.sv) | BL4 引脚时序、数据采样与尾拍屏蔽 |
 | [tn_softmax.sv](../rtl/npu/tn_softmax.sv) | 分类向量的指数查表、归约和概率定点除法 |
 
 ## 2. 数据和参数布局
@@ -62,7 +71,7 @@ byte_lane   = c mod 4
 bytes       = H * W * G * 4
 ```
 
-CONV3 的输入固定为三个 RGB 通道，每像素占一个字，第四字节不参与卷积。一般特征通道数要求 4 对齐。FC 输出和 Softmax 的最后一组可以包含 1 至 3 个真实通道，其余字节按对应输出零点填充。Softmax 的非对齐输入同样按完整的字读取，尾部无效字节不参加归约。
+CONV3 的输入固定为三个 RGB 通道，每像素占一个字，第四字节不参与卷积。一般特征通道数要求 4 对齐。设置 `TN_F_VIEW` 时，公式中的 `G` 取父张量通道数除以 4，起始地址包含本视图的通道偏移。FC 输出和 Softmax 的最后一组可以包含 1 至 3 个真实通道，其余字节按对应输出零点填充。Softmax 的非对齐输入同样按完整的字读取，尾部无效字节不参加归约。
 
 权重按输出四通道组（OC4）、内积项 K、组内输出通道排列。每个 K 项对应一个 32 位权重字，四个字节是四个独立输出通道的有符号 INT8 权重，权重零点固定为 0。`K` 取值如下。
 
@@ -70,8 +79,8 @@ CONV3 的输入固定为三个 RGB 通道，每像素占一个字，第四字节
 | --- | ---: | --- |
 | CONV3 | 27 | `[ky][kx][RGB]` |
 | PW / FC | `Cin` | `[Cin]` |
-| DW | 9 | `[ky][kx]`，每个输出通道使用自身输入通道 |
-| DENSE3 | `9*Cin` | `[ky][kx][Cin]` |
+| DW | 默认 9，显式窗口 `Kh×Kw` | `[ky][kx]`，每个输出通道使用自身输入通道 |
+| DENSE3 | 默认 `9×Cin`，显式窗口 `Kh×Kw×Cin` | `[ky][kx][Cin]` |
 | DW5 | 25 | `[ky][kx]`，每个输出通道使用自身输入通道 |
 
 因此权重总字节数为 `4 * ceil(Cout/4) * K`。量化记录按同一 OC4 通道顺序每通道存放 `bias`（有符号 INT32）、`mul`（非负 31 位）、`shift`（0 至 31），每通道 12 字节，每组共 12 个 32 位字。FC 的补齐通道也需要有效的参数记录和权重空间，因为 DMA 按完整 OC4 取数，`tn_engine` 对所有读入的参数进行高位检查。
@@ -82,165 +91,155 @@ CONV3 的输入固定为三个 RGB 通道，每像素占一个字，第四字节
 
 ### 3.1 取指与检查
 
-ABI v1 指令为 64 字节、16 个 32 位小端字。CPU 写入表基址和指令数量，再敲门铃。`op_dispatch` 逐条执行以下阶段。
+CPU 将描述符写入 `[0x30750000, 0x30760000)`，设置基址、条数并启动。每条指令占 16 个小端 32 位字，基址按 64 字节对齐。前端 [`op_dispatch`](../rtl/npu/op_dispatch.sv) 顺序执行，遇到错误即停止，保留已完成的写入。忙期间写寄存器会被忽略，读操作仍可轮询。
 
-1. `IDLE` 接收完整 32 位寄存器写入，检查描述符列表范围和 64 字节对齐。
-2. `FETCH` 发起一个字的 DMA 读取，`DATA` 等待应答并写入 `d[word_no]`，重复 16 次。
-3. `CHECK` 检查 ABI、操作码、标志、步长及所需地址的区域和字对齐。
-4. `EXEC` 保持完整描述符和 `op_valid` 稳定，交给 `tn_engine`。算子成功完成后才推进到下一条，出错则返回 `IDLE` 并置错误码。
+| 状态 | 操作 | 完成条件或失败结果 |
+| --- | --- | --- |
+| `IDLE` | 检查列表范围、对齐和条数。从区间首地址起最多容纳 1024 条 | 错误 1，不发起取指 |
+| `FETCH → DATA` | 一次请求连续 16 字，逐拍按有效应答写入 `d[0..15]` | 等待最后一个有效字 |
+| `CHECK` | 检查 ABI、操作码、步长、标志组合及所需基址 | 指令头错误 2 优先于基址错误 3 |
+| `EXEC` | 保持 `op_valid` 和整条描述符，启动执行器。当前算子完成且 DMA 排空后才可取下一条 | 几何、跨度或量化记录错误 4 |
 
-在 `EXEC` 的初始化阶段，`tn_geometry` 通过一个寄存输出的 16×16 乘法器依次求输入像素数、输入行距、输入长度、输出像素数、权重长度及输出长度。`tn_engine` 经过 `INIT`、`PITCH`、`XSIZE`、`OSIZE`、`WSIZE`、`YSIZE`、`LAUNCH`、`CHECK_SIZE` 后才进入实际取数循环。几何错误在第一次张量 DMA 前报告。卷积量化记录的非法乘数或移位字段则在 `QWAIT` 收满参数后报告，此时可能已有张量/参数 DMA 活动。
+[`tn_engine`](../rtl/npu/tn_engine.sv) 通过 [`tn_geometry`](../rtl/npu/tn_geometry.sv) 中同一个寄存输出的 16×16 乘法器计算像素数、行距、张量和权重跨度。显式窗口先走 `KAREA → KDOT` 求核面积和 K，然后与其他指令一样经过 `INIT → PITCH → XSIZE → OSIZE → WSIZE → YSIZE → LAUNCH → CHECK_SIZE`。EW 在权重长度计算阶段检查广播后的 RHS 跨度。几何不合法时不会发起张量请求。量化记录的乘数或移位量在 `QWAIT` 接收完整 OC4 参数后才检查，此时可能已写出早先的分块。
 
-当前指令无条件顺序执行，列表中后一条指令可以直接读取前一条写入 SDRAM 的结果。硬件检查单条的地址、形状与范围，软件仍需负责跨指令张量的存活期、量化域兼容以及参数区、描述符表和张量缓冲区的分配。忙期间写入邮箱会被忽略。
+### 3.2 请求队列与完成条件
 
-### 3.2 DMA 事务
-
-`apb_tiny_npu` 用 `go = op_valid` 在取指和执行之间选择 DMA 请求。取指每次读一字，执行读取可指定连续或跨距读取。内部接口各字段如下。
+[`apb_tiny_npu`](../rtl/npu/apb_tiny_npu.sv) 根据 `go=op_valid` 选择取指或执行请求。[`tn_mem_dma`](../rtl/npu/tn_mem_dma.sv) 将请求送入 4 项读队列和 8 项写队列。控制器接口使用以下信号。
 
 | 信号 | 含义 |
 | --- | --- |
-| `dma_valid`、`dma_ready` | 请求有效、控制器接收请求 |
-| `dma_write` | 写方向为 1 |
+| `dma_valid`、`dma_ready` | 同拍有效时控制器接受请求，等待期间保持请求内容 |
 | `dma_word[20:0]` | SDRAM 内 32 位字偏移，即 CPU 字节地址的 `[22:2]` |
-| `dma_count[10:0]` | 读事务总字数 |
-| `dma_stride[9:0]` | 读事务相邻两个字的地址间隔，单位为字 |
-| `dma_done`、`dma_rdata` | 每个完成字的一次应答及读数据 |
-| `dma_wdata` | 单个 32 位写入字，SDRAM 端四个字节写使能均有效 |
+| `dma_count[10:0]`、`dma_stride[9:0]` | 本次读的字数及相邻访问间隔，均以字为单位 |
+| `dma_write`、`dma_wdata` | 每项写请求保存一个完整 OC4 字 |
+| `dma_done`、`dma_rdata` | 每个有效字完成一次应答，读数据随应答返回 |
 
-一个读请求可以有多次 `dma_done`，上游在最后一次响应前保持请求所有权。`tn_engine` 对权重、量化记录、激活行的数据长度分别控制等待计数。写请求等待最后一个确认后才能结束算子或推进输出地址。SDRAM 控制器在 CPU 请求和 DMA 请求之间仲裁，考虑页边界及刷新。连续读可跨多个内部段，暂停的读事务根据剩余长度和已保存的地址恢复。同一段中 `more_columns` 还受页列号及 5 位 `page_beat` 约束。控制器 `age >= 359` 且底层空闲时发起刷新，优先于新的 CPU/DMA 授权。
+写数据入队后，`YREQ` 可推进到下一输出，路由器通过 `posted_ack` 得到本地确认。物理写仍由 DMA 跟踪。常规读请求在先前的写排空后才发给控制器。只有读写槽分离的 ADD、MUL 和 EW 向量路径可在写队列深度低于 4 时优先预取。最后一项写收到物理应答且读写队列与在途事务全部清空后，`drained` 才允许 `DONE` 或 `ERROR` 结束指令。
 
-启用 `TN_P2_DMA` 时，`apb_tiny_npu` 的单项 pending 寄存器保存 word、write、count、stride 和 wdata，隔开执行状态机和物理控制器。上游的 ready 表示该寄存器可接收，其他握手规则相同。`TN_P2_DMA_ACK` 进一步将应答有效和数据一起延迟一拍。
+### 3.3 SDRAM 与统计
 
-统计寄存器中的读字数按被接受的 `data_count` 累加，写字数每个被接受的写请求加一，描述符取指和 CPU 访存都不计入读写字数。正常完成时，忙周期数等于取指周期、执行周期及每条指令一拍 `CHECK` 的总和，即 `cycles = mem_wait + exec_wait + count`。`0x30` 返回计数器频率常量 54,000,000 Hz。
+[`ahb_sdram`](../rtl/memory/ahb_sdram.sv) 在 CPU 请求与 DMA 之间仲裁，长读按页拆分，每段最多 32 个有效字。跨越 256 字页边界或达到段长上限时保留剩余长度和下一字地址，等待重新授权。同页且已有后续写排队时可接续写入，遇到 CPU 待处理请求或刷新到期则结束该段。刷新计数 `age≥359` 且底层空闲时优先发刷新。
 
-源码 [op_dispatch.sv](../rtl/npu/op_dispatch.sv) · [apb_tiny_npu.sv](../rtl/npu/apb_tiny_npu.sv) · [tn_engine.sv](../rtl/npu/tn_engine.sv) · [ahb_sdram.sv](../rtl/memory/ahb_sdram.sv)
+[`tn_sdram_bl4`](../rtl/memory/tn_sdram_bl4.sv) 使用顺序 BL4 和 CL2。连续访问在同一突发内沿用隐式拍，跨距访问和四字边界根据下一地址补发列命令。未使用的读尾拍被丢弃，写尾拍通过 DQM 屏蔽。SDRAM 使用 180° 相移时钟，DQ 在控制器时钟下降沿采样。
 
-## 4. 卷积和全连接计算通路
+正常完成且计数器未回绕时，`CYCLES = FETCH_CYCLES + EXEC_CYCLES + LIST_COUNT`，每条指令另有一拍 `CHECK`。在 `go && dma_valid && dma_ready` 时读计数累加 `dma_count`、写计数加一。两者排除取指、CPU 访问和无效尾拍。有效 DMA 字节数为 `4 × (READ_WORDS + WRITE_WORDS)`。`CLOCK_HZ` 返回 54,000,000，计时单位与 27 MHz 的 CPU 定时器不同。
 
-### 4.1 MAC 核
+## 4. 卷积和全连接通路
 
-`tn_mac` 为 4 空间位置 × 4 输出通道的阵列，维护 16 个互相独立的有符号 INT32 累加器。每个普通卷积/PW/FC/DENSE3 计算项选取像素对应的一个输入通道，然后广播到四列，逐列与自身权重相乘。DW/DW5 则每列读取对应的输入通道。输入先减 `zx`，中心化后范围为 -255 至 255，使用有符号 9 位。权重字节符号扩展后参加 9×9 乘法，结果为 18 位有符号数。综合分支显式实例化 Gowin `MULT9X9`，仿真分支使用带输出寄存器的行为乘法。
+### 4.1 MAC 阵列
 
-基础配置拥有 16 个乘法器，每个 DOT 拍处理一个 K 项。`TN_MAC32` 为每个累加器增加第二个乘法器，PW/FC/DENSE3 每拍处理相邻的两个 K 项，两个 18 位乘积在独立的寄存归约拍形成 19 位部分和，再累加至 INT32。CONV3、DW、DW5 仍逐个 K 项推进，第二个权重置零。32 MAC 配置仍产生 16 个累加结果。`sel = {pixel, lane}` 选择一个结果供后处理。
+[`tn_mac`](../rtl/npu/tn_mac.sv) 为 4 个空间位置 × 4 个输出通道的阵列，共 16 个独立累加器。每个累加器配一对有符号 9×9 乘法器。PW、FC、DENSE3 每拍发射相邻两个 K 项，峰值 32 次乘加。CONV3、DW、DW5 每拍推进一个 K 项，将第二路权重置零，最多 16 次有效乘加。CONV3 和普通卷积把选中的输入字节广播给四列，DW 和 DW5 每列取对应通道。
 
-从 `ZERO` 清空累加器，`PRIME` 对齐同步 RAM，接着 `DOT` 发射 K 项。`PIPE1`、`PIPE2` 排空乘法与累加流水线，32 MAC 配置还经过 `REDUCE`。末尾不足 4 个输出位置时，输出状态机只写回有效像素。
+输入减 `zx` 后为 −255 至 255，权重为有符号 INT8。单个乘积绝对值不超过 32,640。Gowin `MULT9X9` 的 18 位输出取低 16 位作为有符号乘积，两项归约到 17 位。最大的固定普通卷积内积长度为 `9×1280`，因此 `|sum|≤376,012,800<2^29`，用 30 位有符号累加器即可。`sel={pixel,lane}` 选择一路结果，符号扩展到 INT32 后才加偏置。
 
-源码 [tn_mac.sv](../rtl/npu/tn_mac.sv) · [tn_engine.sv](../rtl/npu/tn_engine.sv)
+普通块从 `ZERO` 清空累加器，经 `PRIME` 对齐同步 RAM，`DOT` 发射 K 项，`PIPE1 → PIPE2 → REDUCE` 排空。分 tap 路径只在 `WIDE_TILE` 清零一次，所有 tap 完成后才量化。尾块不足四个输出位置时，只写有效位置。
 
-### 4.2 片上操作数 RAM
+### 4.2 片上存储
 
-四个激活 RAM bank 同步读，每地址保存一个 OC4 字。基础配置每库 1024×32 bit，合计 16 KiB。`TN_DW5` 将每库扩展至 2048×32 bit，合计 32 KiB。普通非空间操作仍按每库最多 1024 字组织 tile，扩大的空间用于增加卷积行缓冲深度。
+| 存储 | 组织方式 | 逻辑容量 | 使用方式 |
+| --- | --- | ---: | --- |
+| [激活 RAM](../rtl/npu/tn_operand_cache.sv) | 4 库，每库 2048×32 bit | 32 KiB | 空间卷积复制相同行，分块卷积按像素分库，快速窗口按行分库 |
+| [权重 RAM](../rtl/npu/tn_operand_cache.sv) | 偶、奇 K 两库，每库 2048×32 bit | 16 KiB | 同拍读取相邻 K，按路径选择双缓冲、原位预取或整组驻留 |
+| [普通 3×3 行缓存](../rtl/npu/tn_dense_rows.sv) | 4 行，每行 128 字 | 2 KiB | 短行跨窗口、跨分块复用 |
+| [LUT](../rtl/npu/tn_route.sv) | 1024×32 bit | 4 KiB | 共享 256 项或 16 张通道表 |
+| [Softmax 指数表](../rtl/npu/tn_softmax.sv) | 256×21 bit | 672 B | 装入时限幅到 Q20 的 1 |
 
-权重 RAM 在 16 MAC 配置中为 2048×32 bit（8 KiB），32 MAC 配置按偶数/奇数 K 分为两库各 1024×32 bit（合计 8 KiB），从而在一拍同步读出相邻 K 项。`TN_P2_REUSE` 将两库分别扩展至 2048×32 bit，完整驻留容量为 4096 个权重字（16 KiB）。缓存 RAM 不做逐地址复位，执行顺序保证使用前写入所需数据。
+上表合计 55,968 B，约 54.66 KiB。统计不含向量 DMA 双缓冲、队列、GAP 部分和及寄存器。Ibex 的 32 KiB SRAM 独立于这些数组。激活和权重 RAM 使用同步读，复位不逐地址清零，由调度器保证先写后读。
 
-### 4.3 CONV3、DW、DW5 的行缓冲
+### 4.3 空间卷积
 
-这三种空间卷积按输出通道组扫描整个输出图。每个输出组先读取该组的 K 个权重字和 12 个量化参数字，然后按输入行补充循环行缓存。四库接收相同的行数据，对每个 bank 使用不同的水平读取位置，从而在同一拍返回相邻四个输出窗口所需的字。
+CONV3、DW、DW5 以 OC4 为外循环，每组先读取 K 个权重字和 12 个量化参数字，再扫描输出图。`PATCH` 以 `count=Win` 读入一个通道组的整行。RGBX 的跨距为 1 字，DW 和 DW5 为每像素的物理通道组数，输入视图按父张量取跨距。四个激活库写入相同数据，读出时各自选择水平偏移，从而同时取得最多四个相邻窗口的同一 tap。
 
-每个物理行的宽度为 256 字，基础配置的环缓存有 4 行，启用 `TN_DW5` 时扩大至 8 行。3×3 卷积在左右和上下各保留一格物理 padding，5×5 DW 在各边各保留两格。有效行 `PATCH` 通过 `count=Win`、`stride=xi` 的 DMA 读将一个通道组的整行装入 RAM，CONV3 的 `xi=1` 即一字 RGBX，DW/DW5 的 `xi=Cin/4`。补边由 `PAD` 在本地写入四份 `zx`，对应中心化后的零值。行缓存读取地址为窗口顶行及水平起点，加 tap 坐标和第几个输出像素的 stride 偏移。
+默认环形布局为每库 8 行 × 256 字。固定 3×3、5×5 用 `PAD` 在本地填充 `zx`，可按轴选择对称补边或 stride=2 偶数轴的 SAME_UPPER。显式 DW 的窗口和采样规则见[参数编码](npu_isa_zh.md#参数化卷积窗口)。纵向有效核长超过 8 时改用 16 行 × 128 字，要求 `Win≤114`，为左右各 7 个补边留空间。只装入截至最后一个窗口所需的输入行。
 
-每个轴独立允许对称补边。3×3 的轴边界可以是 (1,1)，在 stride=2 且输入轴为偶数时也可以是 (0,1)。DW5 对应 (2,2) 或 (1,2)。后一种使用 SAME_UPPER 形式，执行器调整第一窗口的行/列起点。输出空间长度为 stride=1 时输入长度，stride=2 时向上取半。
+### 4.4 分块计算和固定 3×3 的路径选择
 
-### 4.4 PW、FC 和小通道 DENSE3
+PW、FC 和分块 DENSE3 先装入一个空间块的激活，再遍历全部输出组。每个输出位置的展开数据为 `K/4` 个字，按像素号模 4 分配激活库。每库可用 2048 字，单字像素时为避免计数回绕限制为 1024 字。每块最多有 `4 × floor(容量字数 / (K/4))` 个输出位置。紧凑 PW 在剩余至少 4 个像素时可合并读取四个相邻像素，输入视图有通道间隙时逐像素读取。FC 只处理 1×1 向量。
 
-PW/FC 按像素号模 4 分库，将四个像素的相同通道组放在相同 RAM 地址。每像素 DMA 读 `Cin/4` 个连续字。缓存可以保存多组四像素，先完成一个 tile 的输入加载，再遍历输出组。每个输出组读取一次 K 个权重字和 12 个量化参数字，完成 tile 中所有四像素块的内积。换到下一输出组时复用已经缓存的激活，换输入 tile 时重新从第一组权重开始。
+| DENSE3 条件 | 激活组织与循环次序 |
+| --- | --- |
+| 设置 `TN_F_WINDOW` | `Kh×Kw×Cin≤2044`。由 `tn_route` 按核高宽、独立步长、膨胀率和四边补齐生成窗口，按分块路径复用激活 |
+| 固定 3×3，`Cin≤140` | 按空间分块，块内复用激活计算所有 OC4 |
+| 固定 3×3，`144≤Cin≤452` 且 `Cout≥8` | 同样按空间分块。完整一组 `9×Cin≤4068` 个权重字可装入权重 RAM |
+| 固定 3×3，`144≤Cin≤452` 且 `Cout=4` | 按 tap 分段，首次取齐九个 tap 的权重后驻留，后续像素块只重读有效输入 |
+| 固定 3×3，`Cin>452` | 按 tap 分段，每个水平像素块重新加载各 tap 的权重 |
 
-当 `TN_YOLO` 启用时，DENSE3 的小通道路径借用 `tn_route` 生成 3×3 窗口，K 轴按 `[ky][kx][Cin]` 展开。每个在图像内的 tap 通过一次 `Cin/4` 字 DMA burst 直接填入 tile，图像外的 tap 在本地产生 `zx` 字。`tn_route` 在 MAC 和写回期间停止推进，保留下一窗口位置。DENSE3 因此可以直接复用 PW 的 MAC 路径及后处理，启用 `TN_MAC32` 时每拍发射相邻两个 K 项。每像素占 `9*Cin/4` 个缓存字。基础 DENSE3 的几何校验要求 `Cin<=140`，P2 也继续为该通道范围选择这条路径。
+固定 3×3 分块路径中，`Win×Cin/4≤128` 时按整行加载到 `tn_dense_rows`，再按 `[ky][kx][Cin/4]` 顺序送出展开数据。行加载进度在分块之间保留。更长的行由 `tn_route` 遍历，内部窗口将同一行的三个相邻 tap 合为一个读请求，边界逐 tap 处理。越界位置在本地填 `zx`，卷积不需要向 SDRAM 写中间展开图。
 
-FC 仅处理 `Hin=Win=1` 的向量。最后一组真实输出通道外的字节由后处理填为 `zy`。
+分段路径以 OC4、输出行、水平最多四个像素、九个 tap 为循环次序。每个 tap 按像素将 `Cin/4` 字输入装入四库，边界处用 `WIDE_FILL` 生成补齐字。每组量化参数只装一次，累加器跨 tap 保留结果。权重始终按完整的 `[OC4][ky][kx][Cin][lane]` 存放，校验参数跨度时也使用完整 K。
 
-### 4.5 P2 大通道 DENSE3 与权重复用
+### 4.5 权重预取与融合取舍
 
-`TN_P2_DENSE` 将 `Cin>140` 的 3×3 卷积改为分段执行，仍受 `Cin<=1280`、4 对齐、输入/输出槽位和权重范围约束。循环顺序为输出 OC4 组、输出行、同一行最多四个相邻像素、九个 tap。每个 OC4 组只加载一次量化参数。每个 tap 按四个像素将 `Cin/4` 字的输入 burst 分别填入四库，边界在 `WIDE_BOUNDS` 检测，无效位置在 `WIDE_FILL` 用本地 `zx` 填充，随后读 `Cin` 个权重字并执行 PW 型内积。每个四像素块仅在 `WIDE_TILE` 清空 INT32 累加器一次，中间各 tap 经过排空后保留全部累加值。最后一个 tap 完成才进入 POST 量化。权重 ABI 仍是完整的 `[OC4][tap][Cin][lane]`，几何检查使用完整的 `9*Cin` 计算权重跨度，避免超过 MAX DMA 段长时发生截断。
+对没有融合残差的 PW 和分块 DENSE3，执行器可在当前 OC4 结束前预取同一块的下一组权重。`K<2048` 时使用两个各含 2048 字的槽，在剩余不超过 8 个像素时尝试读下一组。更大的 K 没有空闲槽，最后四像素块消费前四项后，可用已读过的前缀原位预取下一组的前 2044 个字。普通装入路径也会将过长的权重读在 2044 字处分段。
 
-`TN_P2_REUSE` 对 `144<=Cin<=452` 的大通道 DENSE3 保留当前 OC4 的全部九个 tap 权重，`9*Cin<=4096`。首四像素块仍分段 DMA 读取权重，其最后一个 tap 排空后将该组标记为驻留。后续像素块只重新读取激活，权重按独立的组内绝对 K 索引读取片上缓存。切换 OC4 时清除驻留标记。`Cin>452` 继续按分段方式重读各 tap 权重。驻留仅覆盖当前输出组及当前描述符的执行过程。
+融合 ADD 会占用读通路，禁用上述预取。[P7 调度器](../tools/tinynpu/p7_schedule.py)将少一次中间写回及读取的收益，与损失的预取机会一起估算。即使能编码进一条描述符，也可能保留两条指令。该估算用于选程序，实际周期由 RTL 或板端计数器给出。
 
-源码 [tn_engine.sv](../rtl/npu/tn_engine.sv) · [tn_operand_cache.sv](../rtl/npu/tn_operand_cache.sv) · [tn_geometry.sv](../rtl/npu/tn_geometry.sv) · [tn_route.sv](../rtl/npu/tn_route.sv)
+## 5. 共享后处理和向量通路
 
-## 5. 定点量化和写回
+### 5.1 定点缩放与融合顺序
 
-在有效的量化参数和 INT32 累加范围内，对每个卷积/FC 输出通道采用下式计算。
-
-```text
-acc  = sum((x - zx) * w)
-s    = sat32(round_away((acc + bias) * mul / 2^shift))
-mid  = sat8(s + zm)
-```
-
-其中 `round_away` 为最邻近舍入，恰好一半时远离零。`sat32`、`sat8` 分别饱和到有符号 32 位和有符号 8 位范围。`tn_quant` 先执行 32 位加 bias，再乘 31 位非负乘数并产生 64 位有符号乘积，然后取绝对值、移位加半位舍入、恢复符号与 INT32 饱和，五级 valid/tag 与数据同步推进。`acc+bias` 必须由软件保证在 INT32 范围内。量化输出的零点来自描述符的 `zm`，直接输出量化时软件通常令 `zm=zy`。
-
-当 `TN_F_RELU6` 有效时，后处理将 `s+zm` 裁剪至描述符指定的 `clip_min` 与 `clip_max`。这两个边界可以表示 ReLU、ReLU6 或其他 INT8 区间。FC 补尾通道直接写 `zy`。`TN_F_SILU` 依赖 `TN_FUSE_SILU`，要求 `zm=zy=0`，先量化饱和至 INT8，再应用 Q4.4 SiLU，额外增加一拍激活流水级。
-
-独立 ADD（操作码 4）与 PW 融合残差（`TN_F_ADD`）共用 `JOIN` 数据通路。左输入为独立 ADD 读取的 INT8 值（要求 `zx=zm`）或 PW 经过第一次量化后的 `mid`，右输入从 `rhs+(yp-yb)` 读取对应 OC4。两侧分别缩放并舍入，之后再合并。
-
-```text
-l = sat32(round_away((left - zm) * lhs_mul / 2^lhs_shift))
-r = sat32(round_away((right - zr) * rhs_mul / 2^rhs_shift))
-y = sat8(l + r + zy)
-```
-
-先对四个左通道发射缩放，再发射四个右通道。`tn_post` 用 34 位有符号和执行合并和零点加法，在打包时饱和。融合残差只允许 PW，并且与裁剪标志、融合 SiLU 互斥。
-
-独立 `TN_RELU6`（操作码 5）在 `VWAIT` 向结果寄存器写入原始输入字的逐通道裁剪值，要求 `zx=zy`。该路径不使用量化流水线。
-
-`tn_post` 以 4 位 `{pixel, lane}` 标签跟踪标量输出，结果存放在 16 个字节寄存器中，输出时按所选像素打包为 OC4。基本配置 `DRAIN` 等待最后一个标签有效。`TN_EARLY_WRITE` 在无残差且一块至少有三个有效像素时，使用四个字就绪标志允许 DMA 提早写回。`TN_POST_OVERLAP` 在发射完前八个标量后将剩余标签发射与写请求状态重叠。每个写请求仍需等待相应 OC4 全部字节就绪。
-
-源码 [tn_quant.sv](../rtl/npu/tn_quant.sv) · [tn_post.sv](../rtl/npu/tn_post.sv) · [tn_engine.sv](../rtl/npu/tn_engine.sv)
-
-## 6. 归约和路由算子
-
-### 6.1 GAP（6）
-
-`tn_gap` 每次处理一组四通道，DMA 逐像素读取一个输入 OC4，地址按 `Cout/4` 递增。四个有符号 INT32 累加器分别累加 `x-zx`。对每个通道，依次求绝对值，在共享恢复余数除法器中迭代 32 拍，按 `2*remainder >= Hin*Win` 舍入后恢复符号并加 `zy`。
+[`tn_quant`](../rtl/npu/tn_quant.sv) 每拍接受一个标量。五级有效位和标签跟随数据推进。第一拍将 INT32 点积与 bias 相加，向量运算则绕过偏置加法器。之后生成 64 位乘积，取绝对值、检测溢出、按移位量舍入并恢复符号。半值远离零，结果饱和到 INT32。软件须保证点积加偏置后仍落在 INT32 内，越界时硬件和 C 模型都会按 32 位补码回绕。
 
 ```text
-y[c] = round_away(sum(x[h,w,c] - zx) / (Hin*Win)) + zy
+scale(v, m, s) = sat32(round_away(signed32(v) × m / 2^s))
+mid = sat8(scale(Σ((x − zx) × w) + bias, mul, shift) + zm)
 ```
 
-输出为 1×1×C，`Cin=Cout` 且 `zx=zy`，要求输入和输出量化尺度兼容。四个除法结果由 `tn_post` 打包，写入 SDRAM 后开始下一个通道组。
+[`tn_post`](../rtl/npu/tn_post.sv) 先生成每个 MAC 通道的 INT8 结果 `mid`。对 CONV3、PW、DW、DW5、DENSE3，可依次选择 **同形残差 → 区间裁剪 → SiLU**。FC、ADD、MUL、EW 可选后两步。残差以饱和后的 `mid` 为左输入。未融合残差时一般设置 `zm=zy`。融合 SiLU 要求激活输入和输出都采用 Q4.4，`zy=0`，没有残差的 MAC 还要求 `zm=0`。FC 的物理补位固定写 `zy`。
 
-### 6.2 特征图路由（8 至 13）
+### 5.2 ADD、MUL、EW 与广播
 
-`TN_YOLO` 扩展包含 UP2、CONCAT、SLICE、MAX5、IM2COL3（RTL 中 `COL3`）和 SiLU。路由状态机使用空间坐标和组号发起 DMA，按输出 NHWC4 顺序写入。运算共用输入/输出相同量化域约束 `zx=zy`，CONCAT 还要求 `zr=zx`。下表为对应的逻辑。
+ADD、MUL、EW 通过 `tn_mem_dma` 的两组缓冲获取左右操作数。每组包含 X 和 RHS 各 8 个 OC4 字，生产者装入下一块时消费者可读取当前块。EW 的 H/W 广播通过地址回卷实现，C 广播时每个输出像素按最多 32 个通道分块，每块只读一个 RHS 字，低字节复制到四个通道。独立 MUL 另用 D14 指定逐元素、逐通道或标量模式，标量模式将读跨距设为零。编码和长度见[EW 运算与广播](npu_isa_zh.md#ew-运算与广播)。
 
-| 操作码 | 运算 |
-| ---: | --- |
-| 8 UP2 | 最近邻 2 倍上采样，行和列各重复两次，`Cout=Cin` |
-| 9 CONCAT | 对每个像素将 X 的 `Cin` 通道放在前面，再追加 RHS 的 `Cout-Cin` 通道，`Cout>Cin` |
-| 10 SLICE | 以 D12 指定的首通道为起点，复制 `Cout` 个通道，首通道须 4 对齐且切片在 `Cin` 内 |
-| 11 MAX5 | 5×5、stride=1、四边 pad=2 的最大值池化，图像外 tap 跳过，`Cout=Cin` |
-| 12 IM2COL3 | 输出 `Cout=9*Cin`，按 `[ky][kx][Cin]` 存储 3×3 展开图，越界填 `zx`，stride=1 或 2 |
-| 13 SiLU | 逐字节 Q4.4 SiLU，`zx=zy=0` 且 `Cout=Cin` |
-
-SiLU 以带符号字节 `q` 为输入，其数学结果是 `round(q/(1+exp(-q/16)))`。硬件使用 `a=abs(q)` 与阈值比较得到五种 correction 值（0 至 4），再计算 `max(q,0)-correction`。`a<2` 或 `a>=82` 对应 0。剩余条件依次为 `a<4` 或 `a>=59` 对应 1、`a<7` 或 `a>=46` 对应 2、`a<11` 或 `a>=36` 对应 3，其余为 4。`TN_FUSE_SILU` 可将同一函数用于受指令头允许的 PW、DW、DENSE3 和 DW5（后两项受相应配置约束）。
-
-### 6.3 MAXPOOL、AVGPOOL（15、16）
-
-`TN_POOL` 在 `tn_route` 的窗口遍历中加入局部池化。D12 低字节指定核宽 Kw，次低字节指定核高 Kh，各为 1 至 5，stride=1 或 2。各边 padding 为 0 至 2 且小于对应核长，输出尺寸按 `floor((N + pad_before + pad_after - K) / stride) + 1` 计算。两种池化均只读取图像内 tap，忽略所有补边，输入和输出具有相同通道数及量化域。
-
-最大值池化以 `0x80808080` 初始化 OC4 累计最大值，逐字节做有符号比较。平均池化由 `tn_pool_mean` 用四个 13 位有符号累加器累加有效样本原始 INT8 值，5 位 count 记录有效像素数。最多 25 项，累加和范围为 -3200 至 3175。每通道取绝对值并加 `floor(count/2)`，通过八次逐位除法后恢复符号，得到最邻近、恰好一半时远离零的舍入均值。
-
-### 6.4 LUT（18）
-
-`TN_LUT` 支持由软件生成的 256 字节查找表，D4 和 D5 指向同一个表起始地址。路由器先将 64 个 32 位表字读入同步 RAM，并对输入有符号 INT8 的原始字节位模式进行无符号索引。表项为输出 INT8 字节，输入输出尺度与零点的变换都由软件生成表时完成。每个 OC4 依次索引四个字节，最后拼成输出字。
-
-`TN_LUT16` 额外允许 `Cin=Cout=16` 且 D12=16 的每通道查表模式，4096 字节表由 16 个连续独立的 256 字节表组成，顺序为 `[channel][uint8(x)]`。RAM 深度此时为 1024 个 32 位字，单表模式仍只加载 64 字并固定选择表 0。两种模式分别对应 D12=0 和 D12=16。
-
-### 6.5 MUL（19）
-
-`TN_MUL` 由 `tn_route` 先读取 X 字，再读取相应 RHS 字，交给 `tn_mul`。D14 指定广播模式。0 为逐元素，RHS 地址每字递增。1 为按通道，RHS 每完成一个像素回到起始地址。2 为标量，固定读取 RHS 首字并重复最低字节。输入、输出通道数及空间形状相同。
-
-四个通道连续发射，输入和 RHS 进行有符号 9 位中心化差值相乘，生成 18 位有符号乘积。`tn_quant` 使用 D12 的 `lhs_mul`、D13 的 `lhs_shift` 对乘积进行缩放，bias 固定为零。结果加 `zy`，饱和至 INT8 后写回。
+- 独立 ADD 和 EW 的 ADD/SUB 使用 `L=X`，要求 `zx=zm`。卷积融合 ADD 使用 `L=mid`，RHS 按输出位置读取。`JOIN` 前四拍缩放左路，后四拍缩放右路。两路分别舍入并饱和到 INT32 后，用 34 位加减和加零点，避免对 INT32 最小值直接取负。
+- MUL 与 EW 的乘法先分别去除零点，将两个 9 位有符号数相乘后再缩放。EW 的 MIN/MAX 要求输入输出共用量化域，用比较结果通过单位缩放路径。三者只发射 `JOIN` 的 4–7 号标签。
+- 独立 RELU6 在 `VWAIT` 中直接裁剪四个 INT8 字节，跳过量化流水线。
 
 ```text
-y = sat8(zy + sat32(round_away((x-zx)*(r-zr)*lhs_mul / 2^lhs_shift)))
+l = scale(L − zm, D12, D13)
+r = scale(rhs − zr, D14, D15)
+ADD = sat8(l + r + zy)
+SUB = sat8(l − r + zy)
+MUL = sat8(scale((x − zx) × (rhs − zr), D12, D13) + zy)
 ```
 
-源码 [tn_gap.sv](../rtl/npu/tn_gap.sv) · [tn_route.sv](../rtl/npu/tn_route.sv) · [tn_pool_mean.sv](../rtl/npu/tn_pool_mean.sv) · [tn_mul.sv](../rtl/npu/tn_mul.sv)
+### 5.3 输出打包与写回
 
-## 7. P2 Softmax（20）
+`tn_post` 用 4 位 `{pixel,lane}` 标签跟踪 16 个结果字节，每个 OC4 字都有就绪位。无残差且有至少三个有效像素时，发射前八个标量后就可以将尾部量化与 `YREQ` 重叠。写入队列前必须等选中像素的四个字节都就绪。残差路径在 `POST` 初始拍可预读第一个 RHS 字，并在 `JOIN` 第 7 拍尝试预读下一字。只有完整中间块就绪后才进行残差缩放。融合 SiLU 只作用在最终饱和或裁剪后的结果上。
 
-`TN_P2_SOFTMAX` 通过 `tn_route` 选择独立 `tn_softmax` 状态机，和主路由 DMA 互斥。本算子仅接受 1×1×C 分类向量，`1<=Cin=Cout<=1280`，输出零点 `zy=-128`。输出量化尺度约定为 1/256，最后一字允许尾通道。D4=D5 指向 256 个 UINT32 指数查表参数（1024 字节），常规表由软件按输入量化尺度 `scale` 及 `beta` 生成。
+## 6. 归约、重采样和路由
+
+### 6.1 GAP
+
+[`tn_gap`](../rtl/npu/tn_gap.sv) 的目标是 `round_away(Σ(x−zx)/(Hin×Win))+zy`，要求输入输出同尺度且 `zx=zy`。实际硬件将每个字节的最高位取反，累加无符号的 `x+128`。最大和为 `224×224×255 < 2^24`，四路各用 16 项、每项 24 位的部分和存储。除法器每通道迭代 8 次生成商，再按余数舍入。刚好一半时按相对零点的方向取整，最后恢复 INT8 编码。
+
+通道组不超过 16 且总输入字数小于 65,536 时，DMA 连续读取交错的 OC4 组，按组号累加。其他情况逐组扫描，按 `C/4` 字跨距读取。两种模式均只读一遍有效输入并写出一个 1×1×C 向量。
+
+### 6.2 快速窗口与通用池化
+
+[`tn_window`](../rtl/npu/tn_window.sv) 复用激活 RAM 暂存输入行。快速路径要求行距 `Win×Cin/4≤2047` 字。不同操作的边界处理如下。
+
+| 算子 | 快速路径 | 其余情况 |
+| --- | --- | --- |
+| UP2 | 每输入行读一次，水平和垂直各重复两次 | 更长的行由通用路由按输出位置读取 |
+| BILINEAR2 | 非对称坐标，每轴取 `floor(i/2)` 和 `ceil(i/2)`，末端夹紧。四个原始 INT8 值求和后只舍入一次 | 超过行距上限时拒绝指令 |
+| 2×2 AVGPOOL | stride=2 且无补边时按两行归约，只读窗口覆盖的行列 | 交给通用池化 |
+| 3×3 MAXPOOL | stride=2 且无补边时复用相邻窗口共享的行 | 交给通用池化 |
+
+通用 MAXPOOL、AVGPOOL 与固定 MAX5 在 [`tn_route`](../rtl/npu/tn_route.sv) 中逐 tap 检查边界，只使用有效像素。MAX 以每通道 −128 初始化。AVGPOOL 的 [`tn_pool_mean`](../rtl/npu/tn_pool_mean.sv) 用四个 13 位有符号累加器求原始 INT8 之和，按实际样本数做八次逐位除法，半值远离零。它与 GAP 的舍入原点不同，非零零点下可能产生一个量化单位的差异。
+
+### 6.3 路由与激活
+
+`tn_route` 在启动时锁存运算类别和步长，窗口使用 `PREP → CHECK_TAP` 将坐标计算与边界处理拆开。DENSE3 只借用此模块生成输入窗口，MAC 计算时暂停推进。其余路由操作按 OC4 顺序写回。
+
+- CONCAT 在每个像素先复制 X 再复制 RHS。SLICE 从 D12 指定的 4 对齐通道开始复制。若生产者或消费者能直接使用通道视图，[P7 视图优化](../tools/tinynpu/p7_view.py)可消除这类中间复制。
+- IM2COL3 显式输出 `[ky][kx][ic]` 排列的 3×3 展开图，图像外补 `zx`。展开后 `Cout=9×Cin`，仍受通道和槽容量限制。
+- LUT 在计算前装入 64 个共享表字或 1024 个逐通道表字，以输入的无符号字节为索引。逐通道表只支持 `Cin=Cout=16`。表项直接是输出 INT8 编码。
+- 独立和融合 SiLU 共用一个整数函数。对 Q4.4 输入码 `q`，先根据 `abs(q)` 选择 0–4 的修正量，再从 `max(q,0)` 中扣除。全部 256 个输入均与 `round(q/(1+exp(−q/16)))` 一致。
+
+## 7. Softmax（20）
+
+`tn_route` 为操作码 20 选择独立的 `tn_softmax` 状态机，和主路由 DMA 互斥。本算子仅接受 1×1×C 分类向量，`1<=Cin=Cout<=1280`，输出零点 `zy=-128`。输出量化尺度约定为 1/256，最后一字允许尾通道。D4=D5 指向 256 个 UINT32 指数查表参数（1024 字节），常规表由软件按输入量化尺度 `scale` 及 `beta` 生成。
 
 ```text
 T[delta] = round(2^20 * exp(-delta * scale * beta))
@@ -267,28 +266,23 @@ y[i]     = p[i] - 128
 
 源码 [tn_softmax.sv](../rtl/npu/tn_softmax.sv) · [tn_route.sv](../rtl/npu/tn_route.sv) · [tn_geometry.sv](../rtl/npu/tn_geometry.sv)
 
-## 8. 几何边界与内存
+## 8. 地址边界与编译器职责
 
-主常量区从 `0x30000000` 到 `0x3038FFFF`。张量主槽 A、B、C 分别始于 `0x30390000`、`0x304D0000`、`0x30610000`，每槽 1.25 MiB。描述符表从 `0x30750000` 起，基础配置允许表延伸至 SDRAM 末端，YOLO 配置将表终点限定到 `0x30760000` 并在其后提供 10 个 64 KiB 的扩展张量槽。张量 X 和 Y 基址必须落在合法槽首且相互不同。ADD、融合残差、CONCAT、MUL 的 RHS 还需要合法槽基址且不能等于 Y。`TN_MUL` 配置允许卷积权重和量化记录同时放在第二常量区 `[0x30630000, 0x30750000)`，这会将 C 的可用张量空间限制为 128 KiB，必须由软件在整个列表范围内保证该生命周期约束。
+[`tn_geometry`](../rtl/npu/tn_geometry.sv) 检查输入每轴 1–224、输入输出通道 1–1280，并按操作码核对输出形状。两种 2 倍放大的输出像素数可能超过 65,535，校验时直接用完整输入面积乘以四倍输出组数。显式 DENSE3 限制 `Kh×Kw×Cin≤2044`，固定 3×3 的分段路径可处理更长内积。
 
-`tn_geometry` 基本输入范围为 `1<=Hin,Win<=224` 及 `1<=Cin,Cout<=1280`，逐算子检查通道对齐、输出形状、补边以及输入输出访问跨度。主槽输入、输出长度分别不超过 `0x50000` 个字，扩展槽分别不超过 `0x4000` 个字，部分双输入算子另有 RHS 跨度检查。全部参数也需要满足对应区间边界。软件要为每个张量的所有真实通道及 OC4 尾部预留空间，并按操作码量化规则准备描述符，同时维护全图分配约束。由于 `ipix`、`opix` 采用 16 位寄存器，尤其是 UP2 的输出像素数可能超过 65535，软件应以完整精度核算输出空间和实际大小，避免超过槽容量。
+主槽 A、B、C 各 1.25 MiB，另有 10 个 64 KiB 扩展槽。输入和输出不能共享父槽。卷积与 FC 可将权重和量化参数一起放入 C 槽尾部的第二常量区，此时 C 槽整图可用于张量的空间只有前 128 KiB。视图按完整父张量检查跨度，仅写指定通道。EW 则按广播后的物理长度检查 RHS。地址和完整字段见[配置手册](npu_config_zh.md#3-sdram-地址空间与缓冲区)。
 
-源码 [tn_geometry.sv](../rtl/npu/tn_geometry.sv) · [op_dispatch.sv](../rtl/npu/op_dispatch.sv) · [tiny_npu_ops.h](../sdk/include/tiny_npu_ops.h)
+硬件在单条指令内部检查范围，软件管理跨指令存活期、槽分配及量化尺度。P7 还可以[改写边界窗口](../tools/tinynpu/p7_windows.py)或将满足条件的[单通道输入按 2×2 打包](../tools/tinynpu/p7_input.py)。后者同步重排首层权重和输入布局，硬件仍读取普通 NHWC4 张量。部署时按编译包中 `manifest.json` 的 `input.layout` 准备输入。
 
-## 9. 可选流水线和验证入口
+## 9. 验证入口
 
-配置宏决定实际综合的模块和流水级，较完整的宏集合才能启用上文全部算子。以下选项直接改变执行路径或时序边界。
+在仓库根目录的 Linux 或 WSL 环境中运行下列命令。扩展图测试所需的 Python 依赖见[工具链指南](npu_toolchain_zh.md)。
 
-| 宏 | 行为 |
-| --- | --- |
-| `TN_MAC32` | 双 K 发射、乘积归约寄存级及偶奇权重分库 |
-| `TN_EARLY_WRITE` / `TN_POST_OVERLAP` | 分字就绪、在满足条件时使量化尾部与输出 DMA 重叠 |
-| `TN_ROUTE_REG` | 在路由启动时寄存 dense/pool/col/step2 解码 |
-| `TN_P2_TIMING` | 窗口坐标和边界判断拆拍，增加 `CHECK_TAP` |
-| `TN_P2_DENSE` | 大通道 DENSE3 分 tap 路径、几何参数寄存化 |
-| `TN_P2_REUSE` | 大通道 DENSE3 特定 Ci 范围权重驻留 |
-| `TN_P2_DMA` / `TN_P2_DMA_ACK` | 物理 DMA 请求/应答路径寄存 |
-| `TN_P2_CPU_RDATA` | 在慢域本地寄存 CPU 读数据及错误，利用同步握手已经提供的延迟 |
-| `TN_P2_POST_CLIP` | 独立 RELU 使用原生 INT8 裁剪比较器 |
+```bash
+bash dv/run_tn_mac.sh
+bash dv/run_tn_model.sh --rtl
+bash dv/run_p6.sh
+bash dv/run_p7.sh
+```
 
-功能与整数计算的验证入口包括 [C11 参考模型](npu_c_model_zh.md)、RTL/SDRAM 差分驱动 [tb_npu.cpp](../dv/tb_npu.cpp)、MAC 单元测试 [tb_tn_mac.sv](../dv/tb_tn_mac.sv)、裁剪比较测试 [tb_tn_clip.sv](../dv/tb_tn_clip.sv) 及实际板端调用 [npu.c](../sdk/tests/npu.c)、[board_app.c](../sdk/app/u55_models/board_app.c)。使用和配置文档给出对应执行方式。当前文档中的功能支持范围由模块条件宏、前端指令头检查及几何校验共同确定，性能及板端结果应在目标构建下独立复测。
+[MAC 单元测试](../dv/tb_tn_mac.sv)覆盖阵列和归约。[C11 模型](npu_c_model_zh.md)与[RTL 驱动](../dv/tb_npu.cpp)对照输出张量、状态、索引及 DMA 字数。后两项验证窗口、融合和软件生成的程序。性能分析时分别查看指令数、DMA 流量和实测周期，历史记录见[优化与实测汇总](npu_history_zh.md)。

@@ -1,4 +1,4 @@
-// P1 DMA. The consumer still sees one ack per logical word. Only independent
+// Queued DMA. The consumer still sees one ack per logical word. Only independent
 // ADD/MUL inputs may pass writes to a disjoint output slot. All other reads
 // are ordered after stores. The pin controller accepts one stream at a time.
 module tn_mem_dma (
@@ -11,9 +11,7 @@ module tn_mem_dma (
     input wire [9:0] request_stride,
     input wire [31:0] data_wdata,
     output wire request_ready, drained,
-`ifdef TN_STREAM_OPS
     output wire read_ready, write_ready,
-`endif
     output reg posted_ack, response_done,
     output reg [31:0] response_data,
     output wire dma_valid, dma_write,
@@ -27,7 +25,6 @@ module tn_mem_dma (
     // A bank holds eight OC4 words from each input. Reserve before queuing
     // the LHS and release only after the consumer takes the final RHS.
     wire mul=desc[7:0]==19;
-`ifdef TN_P5
     // Keep the two existing eight-word banks. Split at pixel boundaries
     // only when a broadcast dimension changes the read pattern.
     wire ew=desc[7:0]==22;
@@ -37,11 +34,6 @@ module tn_mem_dma (
     wire end_row=col==desc[215:208]-1'b1;
     wire channel=(mul && desc[448]) || bh || bw || bc;
     wire vector=go && (desc[7:0]==4 || mul || ew);
-`else
-    wire bc=0;
-    wire vector=go && (desc[7:0]==4 || mul);
-    wire channel=mul && desc[448];
-`endif
     wire scalar=mul && desc[449];
     wire [8:0] groups=desc[242+:9];
     reg running, producer, side, consumer, operand;
@@ -70,15 +62,11 @@ module tn_mem_dma (
     wire prefetch=running && remaining!=0 && (side || !reserved[producer]);
     wire enqueue=!read_full && (prefetch || (!vector && request_valid && !request_write));
     wire store=request_valid && request_write && !write_full;
-`ifdef TN_STREAM_OPS
     // Expose the same two FIFO conditions to the local sequencers. They
     // know the direction before the engine's shared DMA mux resolves it.
     assign read_ready=vector ? hit : !read_full;
     assign write_ready=!write_full;
     assign request_ready=request_write ? write_ready : read_ready;
-`else
-    assign request_ready=request_write ? !write_full : vector ? hit : !read_full;
-`endif
     always @(posedge clk) begin
         if (enqueue) reads[rt[1:0]]<=prefetch ?
             {1'b1,producer,side,9'd0,!(side && scalar),7'd0,(side && bc ? 4'd1 : length),side ? rhs : lhs} :
@@ -147,9 +135,7 @@ module tn_mem_dma (
             running<=1; producer<=0; consumer<=0; operand<=0; side<=0; pos<=0;
             remaining<=vector_words; channel_left<=groups;
             lhs<=desc[34+:21]; rhs<=desc[66+:21];
-`ifdef TN_P5
             col<=0; row_rhs<=desc[66+:21];
-`endif
         end else if (running) begin
             if (enqueue) begin
                 side<=!side;
@@ -160,7 +146,6 @@ module tn_mem_dma (
                     lhs<=lhs+{17'b0,length};
                     if (channel && channel_left<=8) begin
                         channel_left<=groups;
-`ifdef TN_P5
                         col<=end_row ? 8'd0 : col+1'b1;
                         if (mul || (bh && end_row)) rhs<=desc[66+:21];
                         else if (bw && !end_row) rhs<=row_rhs;
@@ -168,9 +153,6 @@ module tn_mem_dma (
                             rhs<=next_rhs;
                             row_rhs<=next_rhs;
                         end
-`else
-                        rhs<=desc[66+:21];
-`endif
                     end else if (!scalar) begin
                         channel_left<=channel_left-{5'b0,length};
                         if (!bc) rhs<=next_rhs;

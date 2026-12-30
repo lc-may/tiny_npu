@@ -22,7 +22,7 @@ usage() {
   prepare [--group all|vision|kws|kws-host|kws-hybrid] [--verify-photos]
                                生成 TinyNPU 指令、参数、参考输出和板测计划
   rtl [--group all|vision|kws|kws-host|kws-hybrid] [--archive]
-                               顺序执行 P2 full_pipe RTL 与 C 参考比较
+                               顺序执行 当前 TinyNPU RTL 与 C 参考比较
   report [--run-tag TAG] [--out DIR]
                                核对指定三组已完成的实体板测并生成汇总
   all-host [--out DIR] [--archive]
@@ -155,9 +155,7 @@ PY
 }
 
 rtl_environment() {
-    export TN_STREAM=1 TN_MAC32=1 TN_YOLO=1 TN_FUSE_SILU=1 TN_EARLY_WRITE=1
-    export TN_ROUTE_REG=1 TN_POST_OVERLAP=1 TN_PACKED=1 TN_DUMP_TENSORS=1
-    export TN_P1=full TN_P2=full_pipe TN_DWPW_TRACE=0
+    export TN_STREAM=1 TN_PACKED=1 TN_DUMP_TENSORS=1 TN_DWPW_TRACE=0
 }
 
 rtl_kws() {
@@ -216,7 +214,7 @@ report_board() {
     if [[ -z $out ]]; then out="work/u55_public_run/board_reports/$run_tag"; fi
     local dirs=() suite path
     for suite in u55_public_classifiers u55_kws u55_kws_hybrid; do
-        path="work/p1/$suite/board-p2_full_pipe-$run_tag"
+        path="work/p1/$suite/board-npu-$run_tag"
         [[ -f $path/uart.log && -f work/p1/$suite/plan.json ]] || fail "缺少板测计划或 UART 日志：$path"
         dirs+=("$path")
     done

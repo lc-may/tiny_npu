@@ -12,7 +12,7 @@ import struct
 
 from dv.tn_model_vectors import A, B, C, SCRATCH, SILU
 
-SOURCE = Path("work/p1/tn_model_p5/ped035.cmd")
+SOURCE = Path("work/p1/tn_model_p6/ped035.cmd")
 FOLDER = Path("work/p5/ped")
 DESC = struct.Struct("<16I")
 VIEW = 1 << 11

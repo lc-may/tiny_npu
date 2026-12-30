@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "work/p7/pack"
 SRC = ROOT / "work/p7/kws"
 FRAME = OUT / "p7_pack.frame"
-FS = ROOT / "fpga/p2_p6/impl/pnr/tangnano20k_p2_p6.fs"
+FS = ROOT / "fpga/npu/impl/pnr/tangnano20k_npu.fs"
+ARCHIVED_FS = ROOT / "fpga/p2_p6/impl/pnr/tangnano20k_p2_p6.fs"
 
 
 def fixtures():
@@ -57,7 +58,14 @@ def build(rows):
 
 def check(rows):
     log = (OUT / "uart.log").read_text().splitlines()
-    target = ["fs_sha256=" + sha256(FS.read_bytes()).hexdigest(),
+    fs = FS
+    if not fs.is_file() or log[:1] != ["fs_sha256=" + sha256(fs.read_bytes()).hexdigest()]:
+        archive = ROOT / "evaluation/npu/reports/npu_p7_pack_uart.txt"
+        if archive.read_text().splitlines() != log:
+            raise ValueError("No matching NPU bitstream for the recorded SHA-256")
+        fs = ARCHIVED_FS
+        print(f"Using archived capture {archive}")
+    target = ["fs_sha256=" + sha256(fs.read_bytes()).hexdigest(),
               "frame_sha256=" + sha256(FRAME.read_bytes()).hexdigest(),
               "PACK1 hz=27000000 samples=5 trials=10"]
     if log[:3] != target or len(log) != 54 or log[-1] != "PACK PASS":

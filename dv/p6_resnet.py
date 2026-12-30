@@ -1,4 +1,4 @@
-"""Measure one P6 DENSE3 + ADD fusion on the P5 ResNet8 classifier.
+"""Measure one P6 DENSE3 + ADD fusion on the public ResNet8 classifier.
 
 Run python3 -B -m dv.p6_resnet to stage the two programs and verify all
 retained outputs with the C model. Add --check after the RTL runs.
@@ -12,7 +12,7 @@ from zlib import crc32
 
 from dv.tn_model_vectors import A, ADD, B, BASE, C
 
-SOURCE = Path("work/p5/vision/resnet8__FudanPed00001.cmd")
+SOURCE = Path("work/p1/p2_public/resnet8__FudanPed00001.cmd")
 FOLDER = Path("work/p6/resnet")
 RUNNER = Path("work/tn_model_p6/reference_runner")
 DESC = struct.Struct("<16I")

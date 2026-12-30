@@ -6,7 +6,7 @@ import numpy as np
 import onnx
 from onnx import TensorProto, helper, numpy_helper
 
-from .pipeline import compile_model, verify_package
+from .pipeline import DENSE_TARGET, compile_model, verify_package
 
 
 def constant(name, values, dtype):
@@ -82,6 +82,7 @@ def main():
         raise AssertionError("non-hybrid mode must reject the unsupported model")
     result = compile_model(model, calibration, args.out / "package", validation_path=validation,
                            samples=3, hybrid=True, max_error=.15)
+    assert result["target"] == DENSE_TARGET
     assert result["format"] == "hybrid_v1" and result["board_plan"]
     if args.cpu_only:
         assert result["npu_count"] == 0 and result["cpu_count"] == 5

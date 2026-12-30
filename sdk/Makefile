@@ -52,7 +52,7 @@ out/memtest.elf: out/memtest.ld tests/sdram.c $(filter-out app/%,$(SRC)) $(HDR) 
 VEC := ../work/npu_ops/vectors
 out/npu_vectors.h: ../dv/npu_vectors.c ../evaluation/npu/operators/reference.c ../evaluation/npu/operators/program.py ../evaluation/npu/model.py include/tiny_npu_ops.h Makefile | out
 	python3 -B ../evaluation/npu/operators/program.py
-	gcc -std=c11 -O2 -Wall -Wextra -Werror -iquote include $< -o out/npu_vectors
+	gcc -std=c11 -O2 -Wall -Wextra -Werror -iquote include $< -lm -o out/npu_vectors
 	out/npu_vectors $(VEC)/96_a0.35_c10_fused.cmd $(VEC)/96_a0.35_c10_explicit.cmd $(VEC)/224_a1.00_c1000_fused.cmd >$@.tmp
 	mv $@.tmp $@
 out/nputest.elf: out/nputest.ld tests/npu.c out/npu_vectors.h $(SRC) $(HDR) Makefile

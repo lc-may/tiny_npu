@@ -1,7 +1,7 @@
-"""Stage P4/P5 SRAM tests after dv/run_p5.sh, then check raw captures.
+"""Stage EW and channel-view SRAM tests after dv/run_p5.sh, then check raw captures.
 
 Run python3 -B -m dv.p5_board --prepare [--photos] before the SDK board
-commands, then drop --prepare to verify. See docs/npu_p5_ew_zh.md.
+commands, then drop --prepare to verify.
 """
 import argparse
 import csv
@@ -15,7 +15,7 @@ from zlib import crc32
 from dv.p5_compare import ROOT, counters
 from dv.p5_ped import SOURCE
 from dv.p5_vectors import cases
-from dv.tn_model_vectors import A, BASE, C, DESC, LIST, P1_ROOT, packet
+from dv.tn_model_vectors import A, BASE, C, DESC, LIST, P1_ROOT, capture_dir, packet
 
 PHOTOS = ("FudanPed00001", "FudanPed00006", "PennPed00002")
 LEGACY = SOURCE.parent
@@ -37,11 +37,9 @@ def program(folder, name, path, image, heads, gold):
                 read_words=rd // 4, write_words=wr // 4)
 
 
-def vectors(folder, version):
+def vectors(folder):
     for c in cases():
-        if version == "p4" and not c.name.endswith(("_base", "_native")):
-            continue
-        src = ROOT / ("p4" if version == "p4" else "vectors")
+        src = ROOT / "vectors"
         path = src / (c.name + ".cmd")
         for file, data in c.inputs():
             if (src / file.name).read_bytes() != data:
@@ -65,7 +63,7 @@ def vectors(folder, version):
         yield row
 
 
-def detector(folder, version, photos):
+def detector(folder, photos):
     ref = next(c for c in json.loads((LEGACY / "plan.json").read_text())["cases"]
                if c["name"] == "ped035")
     heads = ref["heads"]
@@ -74,15 +72,13 @@ def detector(folder, version, photos):
     images = [("synthetic", SOURCE.with_suffix(".cmd.rgbx"))]
     if photos:
         images.extend((s, Path("work/ped") / (s + ".rgbx")) for s in PHOTOS)
-    paths = [SOURCE, ROOT / ("p4" if version == "p4" else "ped") / "ped_base.cmd"]
-    if version == "p5":
-        paths.append(ROOT / "ped/ped_p5.cmd")
+    paths = [SOURCE, ROOT / "ped/ped_base.cmd", ROOT / "ped/ped_p5.cmd"]
     rows = []
     for sample, file in images:
         if file.stat().st_size != 224 * 224 * 4:
             raise ValueError(file)
         # Independent scalar implementation of the original 128 commands.
-        gold = subprocess.check_output(["work/tn_model_p5/ped_ref", SOURCE, params, *args, file])
+        gold = subprocess.check_output(["work/tn_model_p6/ped_ref", SOURCE, params, *args, file])
         if sample == "synthetic" and gold != (LEGACY / "ped035.gold").read_bytes():
             raise ValueError("Detector scalar/C11 mismatch")
         image = upload(folder, sample + ".rgbx", file.read_bytes(), A)
@@ -95,24 +91,22 @@ def detector(folder, version, photos):
 
 
 def prepare(photos):
-    for version in ("p4", "p5"):
-        for suite in ("ew", "ped"):
-            folder = P1_ROOT / f"p5_{suite}_{version}"
-            folder.mkdir(exist_ok=True)
-            plan = (dict(cases=list(vectors(folder, version))) if suite == "ew"
-                    else detector(folder, version, photos))
-            plan["target"] = "p2_" + version
-            (folder / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
-            print(f"{folder.name}: {len(plan['cases'])} programs")
+    for suite in ("ew", "ped"):
+        folder = P1_ROOT / f"p5_{suite}_p5"
+        folder.mkdir(exist_ok=True)
+        plan = dict(cases=list(vectors(folder))) if suite == "ew" else detector(folder, photos)
+        plan["target"] = "p2_p6"
+        (folder / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
+        print(f"{folder.name}: {len(plan['cases'])} programs")
 
 
 def check_model(folder, plan, case, gold):
-    """Check each detector/classifier input against the standalone C11 model."""
+    """Check each detector input against the standalone C11 model."""
     def file(key):
         part = case.get(key, plan.get(key))
         return folder / part["file"] if part else "-"
 
-    result = subprocess.run(["work/tn_model_p5/reference_runner", file("cmd"), file("params"),
+    result = subprocess.run(["work/tn_model_p6/reference_runner", file("cmd"), file("params"),
                              file("params2"), file("image"), os.devnull],
                             env=dict(os.environ, TN_MODEL_STATS="1"), check=True, capture_output=True)
     heads = bytearray()
@@ -124,18 +118,31 @@ def check_model(folder, plan, case, gold):
         raise ValueError(f"{folder}/{case['name']}: C11 output or traffic mismatch")
 
 
-def records(folder, version, repeat=1):
+def records(folder, board, repeat=1):
     """Cross-check the completed UART log against each saved capture and plan."""
     plan = json.loads((folder / "plan.json").read_text())
-    board = folder / ("board-p2_" + version)
     log = (board / "uart.log").read_text().splitlines()
-    variant = f"p2_{version}"
+    if board.name in ("board-p2_p5", "board-p2_p6"):
+        # Only accept an old firmware hash when the *whole suite*, including
+        # both hashes, is identical to the archived UART transcript.
+        variant = board.name.removeprefix("board-")
+        version = variant.removeprefix("p2_")
+        report = "p5_ew" if version == "p5" else "p7" if folder.name.startswith("p7_") else "p6"
+        archive = Path("evaluation/npu/reports") / f"npu_{report}_board_uart.txt"
+        marker = f"== {folder.name} ==\n"
+        text = archive.read_text()
+        expected = text.partition(marker)[2].partition("== ")[0].splitlines()
+        if text.count(marker) != 1 or len(expected) < 4 or expected != log:
+            raise ValueError(f"{board}: capture does not match {archive}")
+        fw = expected[2].removeprefix("firmware_sha256=")
+    else:
+        variant, version = "npu", "p6"
+        fw = hashlib.sha256(Path("sdk/out/yolotest.frame").read_bytes()).hexdigest()
     fs = Path(f"fpga/{variant}/impl/pnr/tangnano20k_{variant}.fs")
     digest = hashlib.sha256(fs.read_bytes()).hexdigest().upper()
-    fw = hashlib.sha256(Path("sdk/out/yolotest.frame").read_bytes()).hexdigest()
-    if (f" SRAM {variant} BOOT=True" not in log[0]
-            or f"fs_sha256={digest} repeat={repeat}" not in log
-            or f"firmware_sha256={fw}" not in log or not log[-1].endswith("tick PASS")):
+    if (len(log) < 4 or not log[0].endswith(f" SRAM {variant} BOOT=True")
+            or log[1] != f"fs_sha256={digest} repeat={repeat}"
+            or log[2] != f"firmware_sha256={fw}" or not log[-1].endswith("tick PASS")):
         raise ValueError(f"{board}: incomplete log or different hardware/firmware")
     uploads, chunks = [], []
 
@@ -153,7 +160,7 @@ def records(folder, version, repeat=1):
             if key in case:
                 check_packet(case[key])
         gold = (folder / (name + ".gold")).read_bytes()
-        if folder.name.startswith("p5_ped_") or folder.name == "p4_first":
+        if folder.name.startswith("p5_ped_"):
             check_model(folder, plan, case, gold)
         n = case["count"]
         for trial in range(1, repeat + 1):
@@ -186,29 +193,6 @@ def records(folder, version, repeat=1):
         raise ValueError(f"{board}: readback CRC mismatch")
 
 
-def comparison(rows):
-    """Compare P4, identical instructions on P5, and the P5 replacement."""
-    runs = {(r["build"], r["case"]): r for r in rows if r["suite"].startswith("p5_")}
-    for (version, name), ref in sorted(runs.items()):
-        if version != "p4":
-            continue
-        if name.startswith(("ped035__", "ped_base__")):
-            target = "ped_p5__" + name.split("__")[1]
-        else:
-            target = name.rsplit("_", 1)[0] + "_p5"
-        same, cur = runs["p5", name], runs["p5", target]
-        paths = [P1_ROOT / r["suite"] / (r["case"] + ".gold") for r in (ref, same, cur)]
-        if (not paths[0].read_bytes() == paths[1].read_bytes() == paths[2].read_bytes()
-                or any(ref[k] != same[k] for k in ("commands", "reads", "writes"))):
-            raise ValueError(f"P4/P5 mismatch for {name}")
-        yield dict(baseline=name, optimized=target, p4_ops=ref["commands"], p5_ops=cur["commands"],
-                   p4_cycles=ref["cycles"], p5_legacy_cycles=same["cycles"], p5_cycles=cur["cycles"],
-                   speedup=round(ref["cycles"] / cur["cycles"], 5),
-                   delta_cycles_pct=round((cur["cycles"] / ref["cycles"] - 1) * 100, 5),
-                   saved_B=4 * (ref["reads"] + ref["writes"] - cur["reads"] - cur["writes"]),
-                   crc32=cur["crc32"])
-
-
 def write_csv(name, rows):
     with (OUT / name).open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
@@ -216,64 +200,37 @@ def write_csv(name, rows):
         writer.writerows(rows)
 
 
-def check_plans(photos):
-    """Reject reduced suites or a changed baseline before comparing builds."""
+def check(photos, tag=None):
     samples = ("synthetic", *PHOTOS) if photos else ("synthetic",)
-    all_vectors = {c.name for c in cases()}
-    for suite in ("ew", "ped"):
-        baseline = None
-        for version in ("p4", "p5"):
-            path = P1_ROOT / f"p5_{suite}_{version}" / "plan.json"
-            plan = json.loads(path.read_text())
-            actual = {r["name"]: r for r in plan["cases"]}
-            if suite == "ew":
-                names = {n for n in all_vectors if version == "p5" or n.endswith(("_base", "_native"))}
-            else:
-                graphs = ("ped035", "ped_base") if version == "p4" else ("ped035", "ped_base", "ped_p5")
-                names = {f"{graph}__{sample}" for graph in graphs for sample in samples}
-            if (set(actual) != names or len(actual) != len(plan["cases"])
-                    or plan["target"] != "p2_" + version):
-                raise ValueError(f"{path}: incorrect suite, check --photos and regenerate")
-            if version == "p4":
-                baseline = plan
-            elif (plan.get("params") != baseline.get("params")
-                  or any(actual[c["name"]] != c for c in baseline["cases"])):
-                raise ValueError(f"{path}: P4/P5 uploads or DMA counts differ")
-
-
-def check(vision, photos):
-    check_plans(photos)
+    expected = {"ew": {c.name for c in cases()},
+                "ped": {f"{graph}__{sample}" for graph in ("ped035", "ped_base", "ped_p5")
+                        for sample in samples}}
+    rows, logs = [], []
+    for suite, names in expected.items():
+        folder = P1_ROOT / f"p5_{suite}_p5"
+        board = capture_dir(folder, tag, archive="p2_p5")
+        runs = list(records(folder, board))
+        if len(runs) != len(names) or {r["case"] for r in runs} != names:
+            raise ValueError(f"{folder}: incomplete suite, check --photos")
+        rows.extend(runs)
+        logs.extend([f"== {folder.name} ==\n", (board / "uart.log").read_text()])
+    if len({r["build"] for r in rows}) != 1:
+        raise ValueError("Cannot combine current and archived hardware runs")
     OUT.mkdir(exist_ok=True)
-    suites = [(LEGACY, "p5", 1)]
-    if vision:
-        suites.append((P1_ROOT / "p4_first", "p5", 2))
-    for version in ("p4", "p5"):
-        for suite in ("ew", "ped"):
-            suites.append((P1_ROOT / f"p5_{suite}_{version}", version, 1))
-    rows = [row for args in suites for row in records(*args)]
-    if (sum(r["suite"] == LEGACY.name for r in rows) != 103
-            or (vision and sum(r["suite"] == "p4_first" for r in rows) != 8)):
-        raise ValueError("Incomplete legacy or vision tests")
-    pairs = list(comparison(rows))
     write_csv("runs.csv", rows)
-    write_csv("pairs.csv", pairs)
-    with (OUT / "uart.txt").open("w") as stream:
-        for folder, version, _ in suites:
-            stream.write(f"== {folder.name} ==\n")
-            stream.write((folder / f"board-p2_{version}/uart.log").read_text())
-    for version in ("p4", "p5"):
-        selected = [r for r in rows if r["build"] == version]
-        print(f"PASS {version}: {len(selected)} runs, {sum(r['output_bytes'] for r in selected)} bytes")
-    print(f"PASS {len(pairs)} comparisons, reports in {OUT}")
+    (OUT / "uart.txt").write_text("".join(logs))
+    print(f"PASS {len(rows)} runs, {sum(r['output_bytes'] for r in rows)} bytes")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--photos", action="store_true", help="include three work/ped RGBX files")
-    parser.add_argument("--vision", action="store_true", help="also check the two classifier trials")
+    parser.add_argument("--run-tag", help="SDK -RunTag for capture verification")
     args = parser.parse_args()
+    if args.run_tag is not None and args.prepare:
+        parser.error("--run-tag is only for verification")
     if args.prepare:
         prepare(args.photos)
     else:
-        check(args.vision, args.photos)
+        check(args.photos, args.run_tag)

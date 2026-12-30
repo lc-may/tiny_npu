@@ -179,7 +179,7 @@ def residuals(tmp):
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    build_reference(OUT / "runner", "cc", p6=True)
+    build_reference(OUT / "runner", "cc")
     basic()
     with tempfile.TemporaryDirectory() as tmp:
         residuals(Path(tmp))

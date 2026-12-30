@@ -5,9 +5,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $dir = Join-Path $root 'work\p7\pack'
 $frameFile = Join-Path $dir 'p7_pack.frame'
-$fs = Join-Path $root 'fpga\p2_p6\impl\pnr\tangnano20k_p2_p6.fs'
+$fs = Join-Path $root 'fpga\npu\impl\pnr\tangnano20k_npu.fs'
 $programmer = Join-Path (Split-Path $root) 'Gowin_V1.9.11.03_Education_x64\Programmer\bin\programmer_cli.exe'
-& "$root\sdk\fpga-build.ps1" -CheckOnly -P2 p6
+& "$root\sdk\fpga-build.ps1" -CheckOnly -Npu
 $frame = [IO.File]::ReadAllBytes($frameFile)
 if ($frame.Length -lt 24 -or $frame.Length -gt (28*1024+20) -or
     [BitConverter]::ToUInt32($frame,0) -ne 0x544F4F42 -or

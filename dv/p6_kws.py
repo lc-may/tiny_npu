@@ -1,7 +1,7 @@
 """Run the five MLCommons Tiny KWS fixtures entirely on the P6 NPU.
 
-Start with work/p1/u55_32_p4 from evaluation/npu/u55/replay_u55_32.py
---p4 --prepare-board. Run python3 -B -m dv.p6_kws to pack and C-check the
+Start with work/p1/u55_32_npu from evaluation/npu/u55/replay_u55_32.py
+--prepare-board. Run python3 -B -m dv.p6_kws to pack and C-check the
 programs. After RTL replay, add --check to verify all 12 tensors per sample.
 """
 import argparse
@@ -14,7 +14,9 @@ from zlib import crc32
 
 from dv.tn_model_vectors import A, B, BASE, DESC, LIST, packet
 
-SOURCE = Path("work/p1/u55_32_p4")
+SOURCE = Path("work/p1/u55_32_npu")
+if not SOURCE.exists() and Path("work/p1/u55_32_p4").is_dir():
+    SOURCE = Path("work/p1/u55_32_p4")  # Read-only fallback for archived fixtures.
 FOLDER = Path("work/p6/kws")
 RUNNER = Path("work/tn_model_p6/reference_runner")
 WINDOW = 1 << 12
@@ -74,7 +76,7 @@ def sample(name, check):
     if (len(image) != 49*10*4 or len(gold) != 12 or len(expected) != 72088
             or reference != source.with_suffix(".hybrid.tensors").read_bytes()
             or expected[-12:] != gold):
-        raise ValueError(f"{name}: invalid P4 reference or hybrid RTL trace")
+        raise ValueError(f"{name}: invalid KWS reference or hybrid RTL trace")
     payloads = {path: cmd, path.with_suffix(".cmd.params"): params,
                 path.with_suffix(".cmd.rgbx"): image, FOLDER / (name + ".gold"): gold}
     for file, data in payloads.items():
@@ -111,7 +113,7 @@ def main():
     args = parser.parse_args()
     names = [c["name"] for c in json.loads((SOURCE / "plan.json").read_text())["cases"] if c.get("hybrid")]
     if len(names) != 5 or len(set(names)) != 5:
-        raise ValueError("Expected five P4 hybrid KWS samples")
+        raise ValueError("Expected five hybrid KWS samples")
     FOLDER.mkdir(exist_ok=True, parents=True)
     rows = [sample(name, args.check) for name in names]
     params = (FOLDER / (names[0] + ".cmd.params")).read_bytes()

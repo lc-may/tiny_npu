@@ -41,11 +41,10 @@ def main():
     out.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory() as tmp:
         cmds = [fixture(v, Path(tmp)) for v in (5, 8, 11)]
-        if os.environ.get("TN_FUSE_SILU") == "1":
-            cmds.extend(fixture(v, Path(tmp), fused=True) for v in (5, 8, 11))
+        cmds.extend(fixture(v, Path(tmp), fused=True) for v in (5, 8, 11))
         subprocess.run(["bash", "dv/run_npu.sh", *cmds], check=True,
-                       cwd=WORK.parents[1], env=dict(os.environ, TN_YOLO="1", TN_PACKED="1",
-                                                     TN_STREAM="1", TN_MAC32="1"))
+                       cwd=WORK.parents[1], env=dict(os.environ, TN_PACKED="1",
+                                                     TN_STREAM="1"))
         from decode import decode
         for cmd in cmds:
             result = decode(cmd)

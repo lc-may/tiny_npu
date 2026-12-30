@@ -1,160 +1,136 @@
-# TinyNPU 验证说明
+# TinyNPU 验证与板测
 
-[文档总览](npu_index_zh.md) · [设计说明](npu_design_zh.md) · [配置与 ABI](npu_config_zh.md) · [使用指南](npu_usage_zh.md)
+[文档总览](npu_index_zh.md) · [RTL 设计](npu_design_zh.md) · [配置与 ABI](npu_config_zh.md) · [使用手册](npu_usage_zh.md) · [编译器](npu_toolchain_zh.md) · [历史摘要](npu_history_zh.md)
 
-## 1. 验证层次
+**所有回归使用同一套 32 MAC RTL。** `run_p5.sh`、`run_p6.sh`、`run_p7.sh` 是按功能组织的测试入口。硬件实现固定，P7 通过软件改变描述符和数据布局。比较旧版性能时使用已归档的原始报告，比较优化决策时在同一硬件上分别运行基线程序和优化程序。
 
-| 验证层次 | 源码及入口 | 检查内容 |
-| --- | --- | --- |
-| C11 参考模型 | [run_tn_model.sh](../dv/run_tn_model.sh)、[说明](npu_c_model_zh.md) | 全部 20 个操作码、定点边界、错误码、逐层输出、DMA 计数及完整检测图 |
-| MAC | [run_tn_mac.sh](../dv/run_tn_mac.sh)、[tb_tn_mac.sv](../dv/tb_tn_mac.sv) | 16/32 路阵列，首项乘积、有符号极值、PW/DW 路径与行为／Gowin 原语模型 |
-| 时钟桥 | [tb_tn_bridge.sv](../dv/tb_tn_bridge.sv) | 快慢时钟域的 APB 与 SDRAM CPU 事务及应答 |
-| 量化裁剪 | [tb_tn_clip.sv](../dv/tb_tn_clip.sv) | `TN_P2_POST_CLIP` 的 INT8 裁剪结果与原比较函数，遍历 256³ 组输入 |
-| SDRAM | [run_sdram.sh](../dv/run_sdram.sh)、[tb_sdram.sv](../dv/tb_sdram.sv) | 普通和流式 SDRAM 访问、AHB 接口 |
-| 指令与执行器 | [run_npu.sh](../dv/run_npu.sh)、[tb_npu.cpp](../dv/tb_npu.cpp) | 提交、错误描述符、指令链、计数以及 C 整数参考逐张量对比 |
-| NPU/SDRAM 联合 | [tb_tn_stream.sv](../dv/tb_tn_stream.sv) | 同一执行器接入 SDRAM 流式控制器，检查功能及周期、读写字数 |
-| [P0 优化](npu_p0_zh.md) | [p0_compare.py](../dv/p0_compare.py) | 42 组同输入 RTL 对照、实板回读和四个公开网络同样本周期对比 |
-| [P1 访存优化](npu_p1_memory_zh.md) | [p1_compare.py](../dv/p1_compare.py) | BL4 引脚及 DMA 队列测试、47 组 C/RTL/FPGA 对照、四个公开网络和布局布线时序 |
-| [P2 窗口优化](npu_p2_window_zh.md) | [p2_compare.py](../dv/p2_compare.py) | 67 组 C/RTL/FPGA 回归、三组同输入板测、ONNX 编译测试 |
-| [P3 五算子优化](npu_p3_stream_zh.md) | [p3_compare.py](../dv/p3_compare.py) | 83 组 C/RTL 回归、20 组算子和五个 KWS 输入、ONNX 串联测试 |
-| [P4 普通 3×3 卷积](npu_p4_dense_zh.md) | [p4_compare.py](../dv/p4_compare.py) | 103 组 C/RTL 回归、ResNet8 逐层计数、四个视觉网络及 20 组单算子和 KWS 板测 |
-| 检测图 | [run_yolo.sh](../dv/run_yolo.sh)、[compile_yolo.py](../evaluation/npu/yolo/compile_yolo.py) | 合成向量、指令映射及主机检测输出解码 |
-| 实际网络及层 | [evaluation/npu/u55](../evaluation/npu/u55) | P1/P2 算子定向测试、固定公开模型层与分类图、软件数值对照 |
-| FPGA | [fpga-build.ps1](../sdk/fpga-build.ps1)、[yolo-board.ps1](../sdk/yolo-board.ps1) | 布局布线、资源、时序、位流绑定、SDRAM 写入 CRC、CPU/NPU 执行及输出回读 |
+## 1. 基础回归
 
-`dv/run_npu.sh` 默认直接实例化 `apb_tiny_npu` 并使用测试台的 DMA 模型。设置 `TN_STREAM=1` 时，编译目标改为 `tb_tn_stream`，经 [prepare_sdram.py](../fpga/prepare_sdram.py) 准备流式 SDRAM 控制器。两种方式均包含 C++ 检查器。[配置与 ABI](npu_config_zh.md)给出各宏对应的能力范围。
-
-## 2. 基础回归
-
-从 WSL/Linux 仓库根目录执行，使用 Icarus Verilog、Verilator、C++ 编译器及 Python 3。`run_tn_mac.sh` 可通过 `GOWIN_PRIM` 指定 GW2A 原语仿真文件。缺少该文件时仅跳过原语测试。
+在 WSL/Linux 的仓库根目录执行。准备 Python 3、宿主 C/C++ 编译器、Icarus Verilog、Verilator 和 GNU Make。`dv/run_npu.sh` 可自动加载 `$HOME/fpga-tools/oss-cad-suite/environment`。其他脚本直接从 PATH 获取工具。
 
 ```bash
 bash dv/run_tn_mac.sh
-bash dv/run_npu.sh
+bash dv/run_p6_math.sh
 bash dv/run_sdram.sh
+bash dv/run_npu.sh
+TN_STREAM=1 bash dv/run_npu.sh
+bash dv/run_tn_model.sh --rtl
+bash dv/run_hybrid_runtime.sh
 ```
 
-基础 NPU 回归自动生成 15 份合成指令表，并选择四个默认 `.cmd` 文件执行，包括 96×96 的融合、显式与独立裁剪方案，以及一份 128×128、1000 类融合分类图。通过标准是检查器报告 `PASS` 且脚本退出码为 0。输出的 `clocks`、`R`、`W` 分别是仿真 NPU 周期、执行期间 DMA 读字数与写字数。
+| 测试 | 检查内容 |
+| --- | --- |
+| [MAC](../dv/run_tn_mac.sh) | 32 路有符号乘加、初值与极值。`GOWIN_PRIM` 可指定 GW2A 的 `prim_sim.v`，缺少时跳过原语仿真 |
+| [算术](../dv/tb_p6_math.sv) | 定点量化、GAP 和长内积的边界情况 |
+| [SDRAM](../dv/run_sdram.sh) | 普通 SoC SDRAM 及 NPU 的 BL4 引脚、AHB 仲裁、刷新和 DMA 队列 |
+| [执行器](../dv/run_npu.sh) | 先验证 [时钟桥](../dv/tb_tn_bridge.sv)，再用 [C++ 测试台](../dv/tb_npu.cpp) 检查邮箱、故障处理和指令列表。无参数时运行四组确定性分类用例 |
+| [C11 模型](../dv/run_tn_model.sh) | 已知答案、错误路径和打包图。`--rtl` 逐张量比较 C 与 RTL，另核对 DMA 字数。基础打包图覆盖操作码 1–21。已知答案另测 EW 操作码 22，其系统回归见第 2 节 |
+| [混合计划](../dv/run_hybrid_runtime.sh) | 计划校验、CPU 定点内核、段间调度与异常。混合图的 C/RTL 比较见 [混合执行](npu_hybrid_zh.md) |
 
-可以独立启动裁剪测试。
+`run_npu.sh` 默认直接实例化 `apb_tiny_npu`，由测试台插入可变 DMA 停顿。`TN_STREAM=1` 改用 [tb_tn_stream](../dv/tb_tn_stream.sv)，接入 [AHB SDRAM](../rtl/memory/ahb_sdram.sv) 与 [BL4 控制器](../rtl/memory/tn_sdram_bl4.sv)。两种模式都检查功能，周期应在相同存储模型下比较。`run_tn_model.sh --rtl` 默认使用 BL4，可用 `TN_STREAM=0` 切换。
+
+裁剪路径可单独遍历 256³ 组有符号字节输入和上下界。
 
 ```bash
 mkdir -p work
-iverilog -g2012 -DTN_P2_POST_CLIP -s tb_tn_clip -o work/tnclip.vvp \
-  rtl/npu/tn_post.sv rtl/npu/tn_quant.sv dv/tb_tn_clip.sv
+iverilog -g2012 -s tb_tn_clip -o work/tnclip.vvp \
+    rtl/npu/tn_post.sv rtl/npu/tn_quant.sv dv/tb_tn_clip.sv
 vvp work/tnclip.vvp
 ```
 
-## 3. P1、P2 与完整配置回归
+## 2. 算子和编译器专项
 
-公开模型的对照脚本使用 Python 环境中的 NumPy、LiteRT、Ethos-U Vela 等依赖。模型准备与版本固定信息见 [使用指南](npu_usage_zh.md) 和 [models.json](../sdk/app/u55_models/tools/models.json)。
-
-在生成测试向量后，可按下列方式直接调用 RTL 回归。仿真环境变量必须显式开启所需功能。`TN_P2=full_pipe` 与 `TN_P1=full` 均需设置才能对应 FPGA `-P2 full_pipe` 的功能集合。
+激活 [ONNX 编译环境](npu_toolchain_zh.md)。下列测试使用生成的输入和仓库内已有的参数，无需外部训练数据或连接 FPGA。各脚本会更新 `work/` 下的公共测试文件，应依次运行。
 
 ```bash
-export TN_STREAM=1 TN_MAC32=1 TN_YOLO=1 TN_FUSE_SILU=1
-export TN_EARLY_WRITE=1 TN_ROUTE_REG=1 TN_POST_OVERLAP=1
-export TN_PACKED=1 TN_P1=full TN_P2=full_pipe
-bash dv/run_npu.sh work/p1/p2_softmax/*.cmd \
-  work/p1/p2_reuse/dense_cancel_ci512_relu6.cmd
+export TN_PY="$(command -v python)"
+bash dv/run_p5.sh
+bash dv/run_p6.sh
+bash dv/run_p7.sh
 ```
 
-以上命令使用现有 `work/p1` 向量。若尚未准备该目录，先使用 `evaluation/npu/u55/p2.sh reuse` 和 `evaluation/npu/u55/p2.sh full_pipe` 在相应模型环境中生成、运行及比对测试。P1 的入口为 `bash evaluation/npu/u55/p1.sh <stage>`，支持 `pool`、`dw5`、`lut`、`mul`、`full`、`unary`、`mbv3`、`lite0`。
+- [逐元素和视图](../dv/run_p5.sh) 覆盖 5 种二元运算、8 种 H/W/C 广播掩码、通道切片与拼接，另检查 ped035 三个输出头。
+- [窗口与融合](../dv/run_p6.sh) 以可变停顿和 BL4 两种模式运行参数化卷积、残差、裁剪与 SiLU 组合，复查 127 个 EW/视图程序和 C 模型基础图。最后在 BL4 上验证 48 组 ONNX 窗口和 7×7 残差程序。见 `work/p6/stalls.log`、`work/p6/stream.log` 与 `work/p6/onnx/rtl.log`。
+- [P7 软件](../dv/run_p7.sh) 生成定向组合图、窗口边界和权重展开用例，验证 EW、视图消除、查表合并和残差开销估算。`work/p7/latest_graphs.txt` 指向本次图报告目录，微图 RTL 日志为 `work/p7/rtl.log`。其中的校准集结果仅用于回归。
 
-完整流水回归复用已经生成且比对过的 `full`、`p2_reuse`、`p2_softmax`、`p2_lite0_softmax`、`mbv3`、`mbv2` 参考用例。准备好这些集合后执行：
+仅重放某个打包用例时，使用第 1 节生成的文件，按实际用例名替换 `ped035.cmd`。需要复用 `verify` 或图解码时保留 SDRAM 镜像。
 
 ```bash
-python evaluation/npu/u55/p2_pipe_replay.py
-export TN_STREAM=1 TN_MAC32=1 TN_YOLO=1 TN_FUSE_SILU=1
-export TN_EARLY_WRITE=1 TN_ROUTE_REG=1 TN_POST_OVERLAP=1
-export TN_PACKED=1 TN_DUMP_TENSORS=1 TN_P1=full TN_P2=full_pipe
-bash dv/run_npu.sh work/p1/p2_pipe_sim/*/*.cmd
-python evaluation/npu/u55/p2_pipe_replay.py --compare
+TN_STREAM=1 TN_PACKED=1 TN_DUMP_TENSORS=1 \
+    bash dv/run_npu.sh work/p1/tn_model_p6/ped035.cmd
+cmp work/p1/tn_model_p6/ped035.cmd.tensors work/p1/tn_model_p6/ped035.reference.tensors
 ```
 
-比较脚本验证描述符字节、参考输出、DMA 读写计数一致性，并生成 `evaluation/npu/reports/npu_p2_full_pipe_rtl.csv`。`TN_DUMP_TENSORS=1` 使测试台保存指令中间张量用于后续比较。模型向量与 LiteRT 的偏差、板级输出与 C 整数参考的一致性是不同的比较对象。
+## 3. 准备完整模型和测试计划
 
-## 4. 本次文档核对期间的复跑结果
+完整回归额外需要固定公开 TFLite 模型、三张 Penn-Fudan 图片、五条已量化 MFCC 和 RISC-V 工具链。两个 Python 环境的 NumPy 版本不同。`TN_PY` 指向安装了 [ONNX 依赖](../tools/tinynpu/requirements.txt) 的解释器，`PYTHON` 指向安装了 [LiteRT/Vela 依赖](../sdk/app/u55_models/tools/requirements.txt) 的解释器。按 [五模型应用](../sdk/app/u55_models/README.md) 准备后，在 WSL 的仓库根目录执行。首次运行需要网络。
 
-| 测试 | 本次结果 |
-| --- | --- |
-| `dv/run_tn_mac.sh` | 16 路和 32 路，每种均通过行为与 Gowin 原语仿真，各 96 个求和检查 |
-| `dv/run_npu.sh` | 时钟桥 200 次事务通过；mailbox 测试通过；默认四组分类图通过 |
-| `dv/run_sdram.sh` | 普通与流式 SDRAM 的仲裁、掩码、译码、刷新检查通过；四组 DMA stride 和四组 MAC 探针检查通过 |
-| `tb_tn_clip` | 全部 16,777,216 组 INT8 输入、上下界组合的裁剪等价性检查通过 |
-| full_pipe 九个定向 `.cmd` | 时钟桥、mailbox、P1/P2 非法描述符、融合 PW+SiLU、SiLU 定向检查，以及八个 Softmax 和一个跨段宽卷积测试均通过 |
-| full_pipe 完整流水回归 + `p2_pipe_replay.py --compare` | 当前 RTL 42 组 `.cmd` 全部通过，再与参考记录校验通过，共 16,395,496 字节中间及最终张量，结果写入 [流水仿真明细](../evaluation/npu/reports/npu_p2_full_pipe_rtl.csv) |
-| 使用指南的 C 示例和自定义检测图 | RISC-V GCC `-Wall -Wextra -Werror` 语法检查通过，自定义 YOLO 示例生成 99 条描述符 |
-| 报告生成器 | 算子表生成、U55 交互报告生成、三步优化报告生成和 P2 流水对照输出均在新路径执行成功 |
-| `fpga-build.ps1 -P2 full_pipe -CheckOnly` | 已有位流的 32 个 PADD9、32 个 MULT9X9、55 个 SDRAM 信号、21 个板级引脚及 Setup/Hold 检查通过 |
-| P2 已保存的板测数据复核 | `p2_report.py` 的 `collect` 和 `routed` 校验通过，144 条原始回读、参考输出、CRC、计数、位流及板测 CSV 一致 |
+```bash
+export TN_PY="$HOME/venvs/tinynpu/bin/python"
+export PYTHON="$HOME/fpga-tools/tn-u55-5.3.0/bin/python"
+bash sdk/app/u55_models/run.sh fetch
+"$PYTHON" -B sdk/app/u55_models/tools/public_board.py --prepare --out work/p1/p2_public
+"$PYTHON" -B evaluation/npu/u55/replay_u55_32.py --prepare-board
+TN_STREAM=1 TN_PACKED=1 TN_DUMP_TENSORS=1 TN_DUMP_SDRAM=0 \
+    bash dv/run_npu.sh work/p1/p2_public/resnet8__FudanPed00001.cmd
+bash dv/run_p6.sh --models
+bash dv/run_p7.sh --models
+```
 
-本次 full_pipe 九个定向用例结果如下，使用已有打包向量与当前 RTL。周期是该次流式仿真计数，执行顺序可影响 SDRAM 刷新所处的位置。完整流水回归的周期另见 CSV。
+[视觉模型准备程序](../sdk/app/u55_models/tools/public_board.py) 生成 VWW、ResNet8、MobileNetV2 和 EfficientNet-Lite0 的原始指令、参数、输入、C 参考及 LiteRT 对照，并缓存 `work/ped/*.rgbx`。[算子与 KWS 回放](../evaluation/npu/u55/replay_u55_32.py) 生成 `work/p1/u55_32_npu/` 的 KWS 混合计划与 RTL 张量。单独回放的 ResNet8 首张图是残差融合的参考。
 
-| 用例 | 核对输出字节数 | 周期 | DMA 读字数 | DMA 写字数 |
-| --- | ---: | ---: | ---: | ---: |
-| Softmax classes1000 | 1000 | 25221 | 1006 | 250 |
-| Softmax classes1280 | 1280 | 25257 | 1216 | 320 |
-| Softmax equal | 12 | 2448 | 265 | 3 |
-| Softmax single | 4 | 2239 | 259 | 1 |
-| Softmax softmax | 12 | 2438 | 265 | 3 |
-| Softmax tail17 | 20 | 2616 | 271 | 5 |
-| Softmax tail257 | 260 | 7046 | 451 | 65 |
-| Softmax tail3 | 4 | 2277 | 259 | 1 |
-| DENSE3 Cin512 跨段抵消 + ReLU6 | 36 | 54820 | 20108 | 9 |
+`run_p6.sh --models` 在窗口专项中加入 ResNet8 与 KWS。`run_p7.sh --models` 生成 [分类排程](../dv/p7_models.py)、[检测图和视图](../dv/p7_view.py)、[KWS 布局](../dv/p7_kws.py) 的候选及对照程序。四个视觉模型各选第一张图的原始、按代价优化和全部融合三种程序做 BL4 RTL 检查，其余图片走 C 参考及板测。脚本最后生成 `work/p1/p7_*/plan.json` 和 `work/p7/pack/p7_pack.frame`。
 
-## 5. FPGA 时序与保存的板测证据
+## 4. FPGA 构建与实测
 
-在仓库根目录的 PowerShell 中可重新构建与检查配置。`-CheckOnly` 使用已有综合布局布线产物。
+在仓库根目录的 PowerShell 中构建，或用 `-CheckOnly` 复核已有产物。`-CheckOnly` 不检查源码是否比位流更新。
 
 ```powershell
-.\sdk\fpga-build.ps1 -P2 full_pipe
-.\sdk\fpga-build.ps1 -P2 full_pipe -CheckOnly
+.\sdk\fpga-build.ps1 -Npu
+.\sdk\fpga-build.ps1 -Npu -CheckOnly
+Get-FileHash -Algorithm SHA256 .\fpga\npu\impl\pnr\tangnano20k_npu.fs
 ```
 
-本工作区现存 `fpga/p2_full_pipe/impl/pnr/tangnano20k_p2_full_pipe.fs` 的 SHA-256 为 `c44d18ac89e721f7a7c1451638a57a3e0d8a71d558bb60393192a5bcdd7807cc`，已与 CSV 资源表及 UART 日志的位流标识核对一致。该位流记录中的整个 SoC 资源和最差时序如下。
+[构建检查](../sdk/fpga-build.ps1) 核对 ROM 初始化、`u_mac` 的 32 个 PADD9 和 32 个 MULT9X9、BL4、队列 DMA、XIP、窗口及行缓存实例，同时检查引脚、27/54 MHz 时钟的 setup/hold 与整机资源上限。报告来自 `fpga/npu/impl/`，普通布线时钟告警 PR1014 仍需结合时序报告复核。资源预算见 [P6 布局布线记录](../evaluation/npu/reports/npu_p6_resources.csv)。
 
-| 资源或指标 | 保存结果 |
-| --- | ---: |
-| Logic | 17,053 / 20,736 |
-| Register | 6,706 / 15,915 |
-| CLS | 9,522 / 10,368 |
-| BSRAM | 44 / 46 |
-| DSP | 20 / 24 |
-| 54 MHz 域 Fmax（静态时序估计） | 59.735 MHz |
-| 最差 Setup | +1.778 ns |
-| 最差 Hold | +0.219 ns |
-
-资源数据来自 [npu_p2_fpga.csv](../evaluation/npu/reports/npu_p2_fpga.csv)。Gowin 的 PR1014 普通布线时钟警告仍由检查脚本报告。实际 NPU 时钟为 54 MHz。Fmax 是静态时序计算结果。
-
-此前同一 SHA-256 位流的 [UART 原始记录](../evaluation/npu/reports/npu_p2_full_pipe_p2_final_uart.txt) 与 [板测 CSV](../evaluation/npu/reports/npu_p2_board.csv) 包含 `p2_full_pipe` 的 72 组用例、每组两轮，共 144 条回读记录，核对输出共 1,382,744 字节。20 个固定 U55 对照规格的细节保存在 [npu_p2_probes.csv](../evaluation/npu/reports/npu_p2_probes.csv)。这些数据使用固定测试形状与量化参数，各组 LiteRT 对照的最大偏差为 1 LSB。它们反映已记录的测试范围。
-
-本次核对检查了已有位流的哈希和静态报告，并复跑了上节所列软件及 RTL 验证，尚未重新布局布线或重新执行实体板测试。
-
-## 6. 板级复现与计数解释
-
-模型和参考计划准备好后，`p2_final.py` 将已验证的十组套件合成一份板测计划，再由 `yolo-board.ps1` 执行。PowerShell 的端口按实际板卡设置。
-
-```bash
-python evaluation/npu/u55/p2_final.py
-```
+完成第 3 节后连接单块板，按实际串口替换 `COM27`。以下命令会通过 JTAG 临时配置 FPGA 和 UART 加载 SRAM 固件，覆盖 SDRAM 测试区。先测独立 Ibex 打包程序，再运行八个推理套件。每次完整复测使用新的 `-RunTag`，避免混入之前的日志。
 
 ```powershell
-.\sdk\yolo-board.ps1 -P2 full_pipe -Suite p2_final -Repeat 2 -Port COM27
+$port = 'COM27'
+$tag = 'current01'
+.\dv\p7_pack.ps1 -Port $port
+foreach ($suite in 'p7_resnet8','p7_vww','p7_mbv2','p7_lite0') {
+    .\sdk\yolo-board.ps1 -Npu -Suite $suite -Repeat 2 -Port $port -RunTag $tag
+}
+.\sdk\yolo-board.ps1 -Npu -Suite p7_kws -Repeat 3 -Port $port -RunTag $tag
+foreach ($suite in 'p7_view','p7_ew','p7_windows') {
+    .\sdk\yolo-board.ps1 -Npu -Suite $suite -Port $port -RunTag $tag
+}
 ```
 
-该命令临时配置 FPGA 并覆盖 SDRAM 测试区，生成 `work/p1/p2_final/board-p2_full_pipe/uart.log`，其中记录位流 SHA-256、传输 CRC、`rc/status/index`、NPU 和 CPU 计数及输出回读校验。报告程序 [p2_report.py](../evaluation/npu/u55/p2_report.py) 读取现有各阶段日志、参考 CSV 和布局布线产物，验证后输出到 `evaluation/npu/reports`。
+| 套件 | 预期执行数 | 检查项 |
+| --- | ---: | --- |
+| 四个视觉模型 | 52 | 含 ResNet8 单处融合和 Lite0 全融合对照 |
+| `p7_kws` | 30 | 五个 MFCC，各两种输入布局、三轮 |
+| `p7_view` | 24 | 视图、查表、激活和 ped035 三输出头 |
+| `p7_ew` | 59 | 逐元素、广播、门控与不规则通道 |
+| `p7_windows` | 76 | 常规窗口、边界与残差 |
+| **合计** | **241** | 不含独立的 50 对 Ibex 打包测量 |
 
-计算时间时，NPU 计数以寄存器 0x30 返回的 54,000,000 Hz 换算，CPU tick 以 27,000,000 Hz 换算。普通指令执行的 NPU ticks 包含取指、检查、计算和 DMA 等待。tile 路径的 NPU report 汇总多次提交，CPU 时间还包含 halo 搬运与拼接。UART 传输、主机预处理和检测后处理的耗时需要单独从相应步骤测量。
+## 5. 复核日志和计数
 
-板级成功条件为测试程序返回 `rc=0`、完成状态 `status=2`，计划中的回读字节与参考数据匹配，传输 CRC 有效。运行多个网络时应逐组检查这些记录及所用位流 SHA-256。
+在 WSL 使用与 `-RunTag` 完全相同的标识。核对期间保留第 3 节的计划、参考输出、位流和固件。`p7_pack.ps1` 的日志固定写入 `work/p7/pack/uart.log`，再次运行前应另存需保留的记录。
 
-## 7. 输出位置与历史评估
+```bash
+"$TN_PY" -B -m dv.p7_board --run-tag current01
+python3 -B -m dv.p7_pack --check
+python3 -B -m evaluation.npu.u55.p7_report
+```
 
-当前设计手册位于 `docs/`。报告生成器统一将长期保存的 CSV、文本和 HTML 评估结果写到 [evaluation/npu/reports](../evaluation/npu/reports/README.md)。仿真中间文件与生成向量位于 `work/`，SDK 固件及下载日志位于 `sdk/out/`，Gowin 布局布线产物位于 `fpga/<variant>/impl/`。
+[板测校验](../dv/p7_board.py) 读取 `work/p1/<suite>/board-npu-current01/` 下的 `uart.log`、`.raw` 和 `.json`，在 `work/p7/board/` 中生成 `runs.csv` 和 `uart.txt`。[汇总脚本](../evaluation/npu/u55/p7_report.py) 在同目录生成 `summary.csv`、`history.csv`、`pairs.csv` 和 `windows.csv`。独立 [打包测试](../dv/p7_pack.py) 的结果在 `work/p7/pack/pack.csv`。
 
-新增 CPU/NPU 混合计划的独立 C Runtime 回归、CPU kernel 边界测试、混合 RTL 逐张量对比和 Ibex SDK 链接结果见 [混合执行验证](npu_hybrid_zh.md)。
+- **核对输出时**，检查返回值、传输 CRC、最终可见输出与 `.gold` 的每个字节，以及与 C 参考一致的 DMA 计数。板上只读保留的输出头。中间张量由 C 与 RTL 逐条比较，通道视图完整记录父张量，写回计数只覆盖实际修改的通道。
+- **核对计数时**，正常完成的指令表应满足 `status=2`、`index+1=count`、`cycles=fetch+exec+count`。NPU 耗时为 `cycles/54000` ms，主机报告的 Ibex 提交至完成时间为 `cpu_ticks/27000` ms，数据 DMA 字节数为 `4×(reads+writes)`。UART 传输、图像预处理、音频特征提取和检测后处理均需另计。
+- **解释结果时**，固定图像与 MFCC 只用于部署验证。模型准确率需在独立数据集评估。U55-32 列来自 Vela 估算，归档的 FPGA 结果绑定当时的位流和输入，重新构建后应记录本次哈希。
 
-五个固定公开量化模型本次 Vela U55 编译、原始 LiteRT 比较、TinyNPU 逐张量 C/RTL 验证及 44 次实体 FPGA 推理记录见 [公开 U55 模型验证](npu_u55_models_zh.md)。
-
-评估数据记录了各阶段不同配置与固定输入下的结果。核对其适用范围时需要同时读取对应变体、测试形状、量化参数和比较对象。支持某项有限规格及其数值参考用例，不代表所有相同名称算子、任意模型或外部命令流均能直接执行。
+归档入口包括 [历史摘要](npu_history_zh.md)、[板测逐次明细](../evaluation/npu/reports/npu_p7_board.csv)、[UART 记录](../evaluation/npu/reports/npu_p7_board_uart.txt)、[同板对照](../evaluation/npu/reports/npu_p7_pairs.csv)、[历史周期](../evaluation/npu/reports/npu_p7_history.csv) 和 [报告清单](../evaluation/npu/reports/README.md)。

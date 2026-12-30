@@ -1,6 +1,5 @@
 /* Scalar baseline on host. Never copy golden outputs to the device. */
 #define TN_REFERENCE_LIB
-#define TN_YOLO
 #include "../operators/reference.c"
 static void read_file(const char *name, void *dest, size_t size) {
     FILE *f=fopen(name,"rb");

@@ -10,7 +10,8 @@ extern "C" {
 #define TN_MODEL_BASE  0x30000000u
 #define TN_MODEL_BYTES 0x00800000u
 
-/* Only bitstream changes that affect functionality or DMA traffic. */
+/* TN_MODEL_P6 matches the current RTL, including P7 compiler output.
+ * Earlier profiles describe archived command and DMA behavior for replay. */
 typedef enum {
     TN_MODEL_BASELINE, TN_MODEL_YOLO, TN_MODEL_SILU, TN_MODEL_POOL,
     TN_MODEL_DW5, TN_MODEL_LUT, TN_MODEL_MUL, TN_MODEL_P1_FULL,

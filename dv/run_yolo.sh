@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Run from WSL. Optional TN_MAC32=0 uses the original 4x4 array.
+# Run from WSL using either the BL4 controller or a stalling DMA model.
 set -eo pipefail
 cd "$(dirname "$0")/.."
-export TN_MAC32=${TN_MAC32:-1} TN_STREAM=${TN_STREAM:-1} TN_YOLO=1
+export TN_STREAM=${TN_STREAM:-1}
 export PYTHONDONTWRITEBYTECODE=1
 y=evaluation/npu/yolo
-lanes=16
-if [[ $TN_MAC32 == 1 ]]; then lanes=32; fi
 mode=stall
 if [[ $TN_STREAM == 1 ]]; then mode=stream; fi
-out="work/yolo/${mode}${lanes}"
+out="work/yolo/${mode}32"
 mkdir -p "$out"
 python3 "$y/test_yolo.py"
 if [[ $# == 0 ]]; then

@@ -7,7 +7,7 @@ import onnx
 from onnx import TensorProto, helper, numpy_helper
 
 from .frontend import export_torch
-from .pipeline import compile_model, verify_package
+from .pipeline import P6_TARGET, P7_TARGET, compile_model, verify_package
 
 
 def make_onnx(path: Path) -> None:
@@ -97,6 +97,7 @@ def main():
     np.save(validation, rng.uniform(-1, 1, validation_shape).astype(np.float32))
     result = compile_model(model, calibration, args.out / "package", validation_path=validation,
                            samples=3, max_error=0.06)
+    assert result["target"] == P7_TARGET and result["hardware_target"] == P6_TARGET
     assert result["board_plan"] and result["command_count"] > 0
     if args.rtl:
         verify_package(args.out / "package")

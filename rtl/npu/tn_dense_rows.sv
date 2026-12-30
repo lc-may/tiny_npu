@@ -1,4 +1,4 @@
-// P4: cache dense 3x3 input lines in one 512 x 32 SRAM. A fourth
+// Cache dense 3x3 input lines in one 512 x 32 SRAM. A fourth
 // slot allows a power-of-two ring. Each valid input row is fetched once.
 // Emit [ky,kx,C/4] words into the normal tiled MAC path, including ZX pad.
 module tn_dense_rows(

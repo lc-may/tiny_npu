@@ -161,7 +161,7 @@ class Lowering:
     def __init__(self, model, ranges, *, hybrid=False, window_fast=False, p6=False, p7=False):
         p6 = p6 or p7
         if hybrid and p6:
-            raise ValueError("P6 only supports pure NPU packages")
+            raise ValueError("p2_p6 and p2_p7 packages must use the pure NPU format")
         self.p6 = p6
         self.p7 = p7
         self.window_fast = window_fast or p6

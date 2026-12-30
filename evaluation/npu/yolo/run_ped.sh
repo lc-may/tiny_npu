@@ -30,5 +30,5 @@ case "${1:-}" in
     *) echo 'Usage: run_ped.sh [--train]' >&2; exit 2;;
 esac
 "$py" -B "$y/prepare_ped.py" | tee "$d/val.log"
-TN_MAC32=1 TN_YOLO=1 TN_STREAM=1 TN_PACKED=1 bash dv/run_npu.sh "$d/ped.cmd" | tee "$d/packed.log"
+TN_STREAM=1 TN_PACKED=1 bash dv/run_npu.sh "$d/ped.cmd" | tee "$d/packed.log"
 python3 -B "$y/decode.py" "$d/ped.cmd" --conf .35

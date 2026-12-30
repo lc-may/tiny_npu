@@ -1,7 +1,8 @@
 # Tang Nano 20K｜RTL 与软件架构手册
 
-**Ibex RV32IMC · AHB-Lite · APB4 · FreeRTOS V11.3.3**  
-本地工程 `tangnano20k-ahb-apb-soc` · 2026-12-27 · 目标器件 GW2AR-LV18QN88C8/I7
+**Ibex RV32IMC · AHB-Lite · APB4 · TinyNPU · FreeRTOS V11.3.3**
+
+本地工程 `tangnano20k-ahb-apb-soc` · 2026-12-30 · 目标器件 GW2AR-LV18QN88C8/I7
 
 ## 01　系统总览
 
@@ -9,17 +10,19 @@
 
 ![图 1　主机、板载调试器、FPGA 与 U2 的连接](figures/system.svg)
 
-### 先分清三种存储
+### 存储层次
 
 | 存储 | 谁访问 | 内容与生命周期 |
 |---|---|---|
 | FPGA 配置 SRAM | Gowin Programmer 经 JTAG | 位流决定电路以及 Boot ROM 初值。断电丢失，本次未写配置 Flash。 |
 | CPU 片上 SRAM | Ibex 经 AHB-Lite | 32 KiB。应用可用前 28 KiB，Boot ROM 使用最后 4 KiB。按 S1 后重新运行 ROM，不能靠它保留上次应用的执行状态。 |
 | 板载 U2 | FPGA 配置逻辑或 XIP 控制器 | 8 MiB SPI NOR。当前 RTL 只能读。XIP 应用规划在上半区，实际部署前需核实已有内容。 |
+| 共享 SDRAM | CPU 经 AHB 访问，NPU 经 DMA 访问 | 8 MiB。保存权重、特征图和指令表，两个端口在 SDRAM 控制器前仲裁。 |
+| NPU 内部缓冲 | NPU 执行器 | 激活、权重、查找表、卷积行缓存和 Softmax 表共 54.66 KiB，队列及部分和另计。CPU 无直接地址映射。 |
 
 ### 本手册的范围
 
-以 `fpga/build_xip.tcl` 和 `sdk` 生成的本地扩展为准。第 2–7 节讲 RTL 和寄存器，第 8–11 节讲启动和调度，第 12–14 节讲构建与调试，第 15–16 节讲工具链和位流。总线图的 S0/S1/S2 表示从端口，板卡上的 S1/S2 表示按键。
+基础启动路径采用 [XIP 构建](../fpga/build_xip.tcl)。[NPU 构建](../fpga/build_npu.tcl)同时开启 XIP、SDRAM 和 TinyNPU。下文给出两者的连接差异。离线 [PDF](architecture_zh.pdf) 和 [HTML](architecture_zh.html) 在第 17 节集中说明 NPU 构建。第 2–7 节讲 RTL 和寄存器，第 8–11 节讲启动和调度，第 12–14 节讲构建与调试，第 15–16 节讲工具链和位流。总线图的 S0/S1/S2 表示从端口，板卡上的 S1/S2 表示按键。
 
 **已验证**　实板完成 JTAG 临时配置、UART 下载、CRC、回显与任务心跳。XIP 的取指、定时唤醒和坏镜像回退经过 RTL 仿真。Flash 未写入，尚未验证真实 U2 上的应用启动。
 
@@ -27,15 +30,47 @@
 
 `fpga_top` 处理板级复位与引脚，`soc_top` 连接主设备、存储器和外设。Ibex 有独立取指与数据请求端口，转换器把两路请求合并为一个 32 位 AHB-Lite 主端口。紫色虚线表示外设到 CPU 的中断。
 
-![图 2　RTL 实例层次与总线拓扑](figures/rtl.svg)
+![图 2　XIP 构建的 RTL 实例层次与总线拓扑](figures/rtl.svg)
 
 | 代码位置 | 设计选择和边界 |
 |---|---|
 | [fpga_top.sv](../rtl/fpga/fpga_top.sv) | 默认 `USE_IBEX=1`。设为 0 时选用硬件自测主机，需要配套的自测 ROM。 |
 | [soc_top.sv](../rtl/soc_top.sv) | 主设备优先级为自测、Ibex、外部测试端口。单独实例化 `soc_top` 时两个选择参数默认均为 0，必须接入外部测试激励。 |
 | [ibex_ahb_cpu.sv](../rtl/core/ibex_ahb_cpu.sv) | Hart 0，RV32I、慢速乘除法、Zca 压缩指令和触发器寄存器堆。未启用指令缓存、PMP 和 CPU 调试请求。JTAG 用于 FPGA 配置。 |
-| [ahb_interconnect.sv](../rtl/interconnect/ahb_interconnect.sv) | S0 服务 ROM 与 XIP，S1 服务 SRAM，S2 连接 APB4。默认从设备处理未映射访问。 |
+| [ahb_interconnect.sv](../rtl/interconnect/ahb_interconnect.sv) | S0 服务 ROM 与 XIP，S1 服务 SRAM，S2 连接 APB4，带 SDRAM 的构建还使用 S3。默认从设备处理未映射访问。 |
 | [prim_clock_gating.sv](../rtl/core/prim_clock_gating.sv) | FPGA 中把输入时钟直通至输出。处理器休眠指示不控制物理时钟门。 |
+
+### NPU 构建的数据路径
+
+`.\sdk\fpga-build.ps1 -Npu` 对应一套 32 路 INT8 MAC 硬件。PLL 提供 27 MHz 给 Ibex 和外设，54 MHz 给 TinyNPU 和 SDRAM 控制器。CPU 通过 [tn_bridge](../rtl/npu/tn_bridge.sv) 访问寄存器及 SDRAM。NPU 从共享内存自主取指和读写张量。
+
+```mermaid
+flowchart LR
+    subgraph cpu["27 MHz"]
+        Ibex --> OBI --> AHB["AHB-Lite"]
+        AHB --> APB["S2 · APB4"]
+        AHB --> S3["S3 · SDRAM 窗口"]
+    end
+    APB -->|控制和状态| CDC["tn_bridge"]
+    S3 -->|CPU 读写| CDC
+    subgraph fast["54 MHz"]
+        NPU["TinyNPU · 22 个操作码"] --> DMA["读队列和写 FIFO"]
+        DMA --> MEM["AHB / DMA 仲裁"]
+        MEM --> BL4["BL4 SDRAM 控制器"]
+    end
+    CDC -->|寄存器| NPU
+    CDC -->|数据| MEM
+    BL4 <--> RAM["8 MiB 共享 SDRAM"]
+```
+
+一次推理的控制流程如下。
+
+1. P7 编译器把受支持的静态图转换为 64 B 描述符、量化记录和参数。输入按包内指定的布局打包。P7 沿用 P6 硬件，板端没有第二套执行模式。
+2. Ibex 写入输入和指令，在 `0x40005000` 下设置列表地址与条数并启动。指令表位于 `[0x30750000, 0x30760000)`，首地址须按 64 B 对齐，一次最多 1,024 条。
+3. 前端每次用一个 16 字 DMA 请求取一条指令。执行器检查形状和地址后调度卷积、窗口、路由、逐元素或归约通路。卷积部分和采用 30 位，偏置和逐通道量化在阵列外完成。
+4. 写队列排空后才可上报完成。CPU 轮询状态并读取计数，软件超时后仍需确认 DMA 已停止，才能复用缓冲。
+
+设计细节见[数据通路](npu_design_zh.md)、[指令集](npu_isa_zh.md)和[上板步骤](npu_usage_zh.md)。
 
 ## 03　从 OBI 请求到 APB 写入
 
@@ -47,7 +82,7 @@
 
 1. **仲裁与授予。** [obi_to_ahb_adapter.sv](../rtl/interconnect/obi_to_ahb_adapter.sv) 在同时请求时选数据端口。地址被阻塞时锁定当前请求方。正常授权 `gnt` 对应地址被接受，`rvalid` 对应数据相位完成。读数据和错误按保存的端口归属返回。
 2. **地址与数据分离。** AHB 采用单次 NONSEQ 和 IDLE，`HBURST=000`、`HPROT=0011`。从设备仅在 `HSEL && HTRANS[1] && HREADY` 时接受地址。互连在 `HREADY` 有效时保存选中端口，数据相位按 `sel_q` 选择响应。
-3. **桥接。** [ahb_to_apb_bridge.sv](../rtl/interconnect/ahb_to_apb_bridge.sv) 在 SETUP 直接使用 HWDATA，随后锁存。ACCESS 保持地址、片选和写数据。若 PREADY 为 0 就继续等待。当前四个外设的 PREADY 均为 1，因此正常访问包含两个 AHB 等待周期。
+3. **桥接。** [ahb_to_apb_bridge.sv](../rtl/interconnect/ahb_to_apb_bridge.sv) 在 SETUP 直接使用 HWDATA，随后锁存。ACCESS 保持地址、片选和写数据。若 PREADY 为 0 就继续等待。基础 XIP 构建中四个外设的 PREADY 均为 1，正常访问包含两个 AHB 等待周期。NPU 寄存器读写需要等待跨时钟域应答。
 4. **完成或报错。** 正常进入 RESPONSE。PSLVERR、无效外设块、非法宽度或对齐错误触发两周期 ERROR，第一拍 HRESP=1、HREADY=0，第二拍二者均为 1。未映射的 AHB 地址由默认从设备同样处理。
 
 读请求对齐到 32 位，由 CPU 选择字节。写请求通过字节使能推导 HSIZE 和地址低位。无法表示为单个对齐字节、半字或字的写掩码会在适配器内报错，不发起总线写入。
@@ -62,13 +97,15 @@
 | `0x10000000` | `0x103FFFFF` | 4 MiB | S0，定义 `TANG_XIP` 时映射 U2 上半区，只读 |
 | `0x20000000` | `0x20006FFF` | 28 KiB | S1，可执行 SRAM，串口应用、数据和任务栈 |
 | `0x20007000` | `0x20007FFF` | 4 KiB | S1，由链接和下载协议留给 ROM 的数据与栈 |
+| `0x30000000` | `0x307FFFFF` | 8 MiB | S3，SDRAM 和 NPU 构建，CPU 与 DMA 共享 |
 | `0x40000000` | `0x40000FFF` | 4 KiB | S2，UART |
 | `0x40001000` | `0x40001FFF` | 4 KiB | S2，排针 SPI 主机 |
 | `0x40002000` | `0x40002FFF` | 4 KiB | S2，GPIO |
 | `0x40003000` | `0x40003FFF` | 4 KiB | S2，机器定时器 |
 | `0x40004000` | `0x40004FFF` | 预留 | `SYSCTRL_BASE` 仅有常量，未实例化，访问会报错 |
+| `0x40005000` | `0x40005FFF` | 4 KiB | S2，NPU 构建的 TinyNPU 控制、计数与当前描述符 |
 
-**译码窗口不等于有效寄存器范围。** 整个 `0x4xxxxxxx` 进入桥，但桥只选择四个 4 KiB 块。块内未实现的寄存器由外设返回 PSLVERR。例如读取 `0x40000010` 会触发总线错误。SRAM 的 28+4 KiB 分界是软件约定，没有硬件隔离。
+`0x4xxxxxxx` 进入 APB 桥，基础配置选择四个 4 KiB 块。NPU 构建增加第五个块。普通外设会对非法寄存器访问报告 PSLVERR。TinyNPU 对保留地址返回零，忽略不支持的写入，详见[寄存器定义](npu_config_zh.md)。SRAM 的 28+4 KiB 分界是软件约定，没有硬件隔离。
 
 ### ROM、SRAM 与 XIP 的不同等待行为
 
@@ -279,7 +316,11 @@ cd E:\fpga\tangnano20k-ahb-apb-soc\sdk
 
 ## 13　验证结果与故障定位
 
-### 当前实现快照
+### NPU 整机实现
+
+Gowin Education V1.9.11.03 的 [NPU 实现](../evaluation/npu/reports/npu_p6_resources.csv)包含 CPU、32 KiB CPU SRAM、XIP、BL4 和加速器。整机占用 19,064 Logic、6,817 个寄存器、46/46 BSRAM 和 18.75 DSP。54/27 MHz 约束下最小建立、保持裕量分别为 +0.105 和 +0.256 ns。`clk_27m_d` 仍有 PR1014 通用布线警告。
+
+### 基础 XIP 构建的历史快照
 
 | 检查 | 结果 | 证据与边界 |
 |---|---|---|
@@ -344,7 +385,11 @@ bash dv/run_regression.sh
 
 ![图 9　RTL、Boot ROM 和约束如何生成 FPGA 配置位流](figures/toolchain.svg)
 
-### 从 PowerShell 启动完整构建
+### 构建 NPU 位流
+
+从仓库根目录执行 `.\sdk\fpga-build.ps1 -Npu`，生成 `fpga/npu/impl/pnr/tangnano20k_npu.fs`。用 `.\sdk\fpga-build.ps1 -Npu -CheckOnly` 可重复检查资源、时序和引脚。纯 NPU 编译默认使用 `p2_p7`，旧的阶段名只用于识别软件包和测量数据。
+
+### 从 PowerShell 构建基础 XIP 版本
 
 ```powershell
 cd E:\fpga\tangnano20k-ahb-apb-soc\sdk

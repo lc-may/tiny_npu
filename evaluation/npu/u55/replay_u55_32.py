@@ -21,13 +21,13 @@ from sdk.app.u55_models.tools import kws_board
 from sdk.app.u55_models.tools.common import P1_ROOT, REPO_ROOT, packet, write_vectors
 
 
-def operators(folder, build, windows_only):
+def operators(folder, windows_only):
     # Same packers, seeds and RHS placement as the original FPGA suites.
     paths = []
     for name, cmd, params, image, _ in full_tests():
         if windows_only and name not in ("max3_s2", "avg2_s2", "bilinear2"):
             continue
-        if build in ("p2", "p3", "p4") and name == "bilinear2":
+        if name == "bilinear2":
             cmd = descriptor(21, 16, 16, 16, 16, out=(32, 32))
         paths.append(folder / (name + ".cmd"))
         write_vectors(folder, name, cmd, params, image)
@@ -78,12 +78,9 @@ def kws(folder):
     return paths, output_address
 
 
-def replay(paths, hybrid, build):
-    env = dict(os.environ, TN_STREAM="1", TN_MAC32="1", TN_YOLO="1", TN_FUSE_SILU="1",
-               TN_ROUTE_REG="1", TN_EARLY_WRITE="1", TN_POST_OVERLAP="1", TN_SAME_CHECKS="1",
-               TN_P1="full", TN_P2=build, TN_PACKED="1", TN_DUMP_TENSORS="1",
+def replay(paths, hybrid):
+    env = dict(os.environ, TN_STREAM="1", TN_PACKED="1", TN_DUMP_TENSORS="1",
                TN_DUMP_SDRAM="0", TN_HYBRID=str(int(hybrid)), TN_DWPW_TRACE="0")
-    env.pop("TN_P0", None)
     subprocess.run(["bash", "dv/run_npu.sh", *paths], cwd=REPO_ROOT,
                    env=env, stdout=sys.stderr, check=True)
     for path in paths:
@@ -105,7 +102,7 @@ def replay(paths, hybrid, build):
         diff = np.abs(output.astype(int) - reference)
         if len(trace) != size or size != 4 * writes + (5000 if hybrid else 0) or diff.max() > 1:
             raise ValueError(f"Tensor mismatch for {name}")
-        yield dict(kind="kws_hybrid" if hybrid else "probe", case=name, build=build,
+        yield dict(kind="kws_hybrid" if hybrid else "probe", case=name, build="npu",
                    commands=n, rtl_cycles=cycles, reads=reads, writes=writes,
                    trace_bytes=size, output_bytes=final_bytes,
                    litert_unequal=int(np.count_nonzero(diff)), litert_max_lsb=int(diff.max()),
@@ -113,7 +110,7 @@ def replay(paths, hybrid, build):
                    crc32=f"{crc32(trace[-final_bytes:]):08X}")
 
 
-def prepare_board(folder, paths, rows, kws_address, build):
+def prepare_board(folder, paths, rows, kws_address):
     cases = []
     for path, row in zip(paths, rows, strict=True):
         hybrid = row["kind"] == "kws_hybrid"
@@ -135,41 +132,27 @@ def prepare_board(folder, paths, rows, kws_address, build):
             case["rhs"] = packet(folder, path.name + ".rhs", rhs - BASE)
         (folder / (path.stem + ".gold")).write_bytes(Path(str(path) + ".tensors").read_bytes()[-size:])
         cases.append(case)
-    (folder / "plan.json").write_text(json.dumps(dict(target="p2_" + build, cases=cases), indent=2) + "\n")
+    (folder / "plan.json").write_text(json.dumps(dict(target="p2_p4", cases=cases), indent=2) + "\n")
 
 
-def main(build="p1"):
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--prepare-board", action="store_true", help="Keep vectors in work/p1/u55_32_<build>")
-    if build == "p1":
-        mode = parser.add_mutually_exclusive_group()
-        mode.add_argument("--windows", action="store_true", help="Run only the P2 window probes")
-        mode.add_argument("--p2", action="store_true", help="Run all 20 probes and five KWS samples on P2")
-        mode.add_argument("--p3", action="store_true", help="Run all 20 probes and five KWS samples on P3")
-        mode.add_argument("--p4", action="store_true", help="Run all 20 probes and five KWS samples on P4")
+    parser.add_argument("--prepare-board", action="store_true", help="Keep vectors in work/p1/u55_32_npu[_windows]")
+    parser.add_argument("--windows", action="store_true", help="Run only the three window probes")
     args = parser.parse_args()
-    windows_only = build == "p1" and args.windows
-    if build == "p1" and (windows_only or args.p2):
-        build = "p2"
-    elif build == "p1" and args.p3:
-        build = "p3"
-    elif build == "p1" and args.p4:
-        build = "p4"
-    if args.prepare_board and build == "p0":
-        parser.error("Board suites require -P2 p1, p2, p3 or p4")
-    with TemporaryDirectory(prefix=f"u55-{build}-") as temp:
-        # Keep the smaller P2 window regression and its UART evidence separate.
-        suite = "u55_32_p2_all" if build == "p2" and not windows_only else "u55_32_" + build
+    windows_only = args.windows
+    with TemporaryDirectory(prefix="u55-npu-") as temp:
+        suite = "u55_32_npu_windows" if windows_only else "u55_32_npu"
         folder = P1_ROOT / suite if args.prepare_board else Path(temp)
         folder.mkdir(parents=True, exist_ok=True)
-        probes = operators(folder, build, windows_only)
-        rows = list(replay(probes, False, build))
+        probes = operators(folder, windows_only)
+        rows = list(replay(probes, False))
         samples, output_address = [], None
         if not windows_only:
             samples, output_address = kws(folder)
-            rows.extend(replay(samples, True, build))
+            rows.extend(replay(samples, True))
         if args.prepare_board:
-            prepare_board(folder, probes + samples, rows, output_address, build)
+            prepare_board(folder, probes + samples, rows, output_address)
     writer = csv.DictWriter(sys.stdout, fieldnames=rows[0].keys(), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

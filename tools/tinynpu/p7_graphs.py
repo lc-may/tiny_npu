@@ -210,7 +210,7 @@ def main():
     root.mkdir(parents=True, exist_ok=False)
     data = np.random.default_rng(20261230).uniform(-5, 5, (2, 16, 16, 16)).astype(np.float32)
     np.save(root / "data.npy", data)
-    build_reference(root / "reference_runner", "cc", p6=True)
+    build_reference(root / "reference_runner", "cc")
     rows = []
     for name in CASES:
         row = compare(root, name)

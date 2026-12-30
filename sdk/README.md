@@ -15,28 +15,26 @@
 
 [boot/](boot/) 存放 ROM 启动代码、固件和链接脚本。[include/soc_map.h](include/soc_map.h) 由 ROM 和 FreeRTOS 驱动共用。[tools/boot_send.py](tools/boot_send.py) 将 `out/sram.bin` 打包成串口下载帧，板端下载步骤见[在本机运行](#在本机运行)。
 
-## 可选的 Tiny NPU
+## 可选的 TinyNPU
 
-NPU 的设计、硬件配置、描述符 ABI、SDK 接口和上板验证已统一整理到 [NPU 文档入口](../docs/npu_index_zh.md)。
-
-自有 PyTorch 或 ONNX 模型可使用 [TinyNPU 模型工具链](../docs/npu_toolchain_zh.md) 进行校准量化、编译和 RTL/板测包生成。
-
-已注册的 CPU fallback 算子可通过 `compile --hybrid` 生成 TNHY 执行计划，调用 [tiny_npu_hybrid.h](include/tiny_npu_hybrid.h) 的 `tn_hybrid_run`。配置与板级操作见 [CPU/NPU 混合执行 Runtime](../docs/npu_hybrid_zh.md)。
-
-五个公开 Ethos-U55 量化模型的独立 SDK 应用集中于 [app/u55_models](app/u55_models/README.md)，包含模型获取、转换、C/RTL 验证、应用固件 `out/u55_models.frame` 以及一键实体板测。运行步骤见应用 README。
-
-在本目录执行以下命令可构建带 XIP、8 MiB SDRAM 和 16 路 MAC 的基础配置并进行内置测试。
+NPU 工程固定使用 **32 MAC、22 个操作码、54 MHz NPU/SDRAM、27 MHz Ibex**，同时启用 XIP 和 8 MiB SDRAM。硬件包含 P6 窗口、融合、逐元素广播和通道视图。P7 是默认编译策略，所有模型共用同一位流。以下 PowerShell 命令在 `sdk/` 中执行，用实际串口替换 `COM27`。
 
 ```powershell
 .\fpga-build.ps1 -Npu
 .\download.ps1 -LoadFpga -NpuTest -Port COM27
 ```
 
-32 路基础配置使用 `-Npu32`。包含 P1/P2 算子的完整配置使用 `-P2 full_pipe`，构建完成后的模型下载、命令和测试流程参见 [使用指南](../docs/npu_usage_zh.md)。COM27 为本机示例，须按实际端口替换。
+位流写入 `../fpga/npu/impl/pnr/tangnano20k_npu.fs`。可执行 `.\fpga-build.ps1 -Npu -CheckOnly` 检查现有报告。下载会临时配置 FPGA，并覆盖 SRAM 固件和 SDRAM 测试区。要运行自己的 `app/*.c`，使用 `.\download.ps1 -LoadFpga -Npu -Port COM27`。
 
-统一使用 [tiny_npu.h](include/tiny_npu.h) 和 [tiny_npu_ops.h](include/tiny_npu_ops.h) 定义的驱动 API 与 64 字节描述符。一个任务管理提交和完成，准备好 SDRAM 中的指令、输入、权重和量化参数后调用 `tn_submit`、`tn_poll` 或 `tn_wait`。等待超时使用 27 MHz 的 CPU 计时器刻度，NPU 时间为 `report.clocks / report.clock_hz` 秒。等待超时不会取消 DMA。待空闲后方可复用相关内存。
+| 输入 | 运行方式 |
+| --- | --- |
+| 自有 PyTorch / ONNX | 按 [模型工具链](../docs/npu_toolchain_zh.md) 在仓库根目录以 `--target p2_p7` 编译并验证，随后在 `sdk/` 运行 `.\yolo-board.ps1 -Npu -Suite my_model -Port COM27`。套件名对应 `../work/p1/my_model/plan.json` |
+| 包含 CPU 算子的图 | 按 [混合执行](../docs/npu_hybrid_zh.md) 使用 `--hybrid` 生成 TNHY 计划，SDK 调用 [tn_hybrid_run](include/tiny_npu_hybrid.h) |
+| 固定的五个公开 TFLite 模型 | [五模型应用](app/u55_models/README.md) 提供模型验证、参考计算、仿真和板测脚本，固件为 `out/u55_models.frame` |
 
-[配置与 ABI](../docs/npu_config_zh.md) · [RTL 设计说明](../docs/npu_design_zh.md) · [验证指南](../docs/npu_verification_zh.md)
+用 [tiny_npu_ops.h](include/tiny_npu_ops.h) 定义的 64 字节描述符填充指令区，准备好 SDRAM 输入、权重和量化参数后，通过 [tiny_npu.h](include/tiny_npu.h) 的 `tn_submit` 提交，再用 `tn_poll` 或 `tn_wait` 等待。超时按 27 MHz CPU 计时，NPU 耗时为 `report.clocks / (double)report.clock_hz` 秒。超时不会取消 DMA，待空闲后才能复用缓冲区。
+
+[文档总览](../docs/npu_index_zh.md) · [配置与 ABI](../docs/npu_config_zh.md) · [RTL 设计](../docs/npu_design_zh.md) · [使用指南](../docs/npu_usage_zh.md) · [验证指南](../docs/npu_verification_zh.md)
 
 通用 SoC/XIP 架构见 [RTL 与软件架构手册](../docs/architecture_zh.md)，另有 [离线 HTML](../docs/architecture_zh.html) 和 [PDF](../docs/architecture_zh.pdf)。
 
@@ -93,7 +91,7 @@ Windows 通过 WSL 的 Ubuntu2204 调用 GCC 10.2.0 和 binutils 2.35.1。它们
 | out/xip.img | 带 256 字节镜像头的 U2 数据，目标偏移 0x400000 |
 | ../fpga/xip/impl/pnr/tangnano20k_xip.fs | FPGA 配置位流，包含 Boot ROM |
 
-首次从源码构建，或修改 RTL、约束、Boot ROM 后，先执行 `.\fpga-build.ps1`。它调用 `fpga/build_xip.tcl` 合并两份 CST，开启 MSPI 引脚复用，检查 21 个引脚和系统时钟的 Setup/Hold。可用 `.\fpga-build.ps1 -CheckOnly` 检查已有输出。不要用原仓库的默认工程替代这个 XIP 构建入口。Gowin 有 PR1014 普通布线时钟警告。系统时钟检查未覆盖 Flash 的外部 I/O 时序。
+对于 XIP 工程，首次从源码构建或修改 RTL、约束、Boot ROM 后，先执行 `.\fpga-build.ps1`。它调用 `fpga/build_xip.tcl` 合并两份 CST，开启 MSPI 引脚复用，检查 21 个引脚和系统时钟的 Setup/Hold。可用 `.\fpga-build.ps1 -CheckOnly` 检查已有输出。不要用原仓库的默认工程替代这个 XIP 构建入口。Gowin 有 PR1014 普通布线时钟警告。系统时钟检查未覆盖 Flash 的外部 I/O 时序。
 
 从 SoC 仓库根目录在 WSL 运行 `bash dv/run_xip.sh`。脚本用 Verilator 模拟真实 Ibex、SPI 引脚模型和串口。它验证损坏镜像回退到 BOOT、有效镜像的 XIP 取指、FreeRTOS 启动和 LED 任务被定时器唤醒。仿真默认匹配本例的版本字符串和灯序。
 

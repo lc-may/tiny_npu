@@ -5,9 +5,7 @@ cd "$(dirname "$0")/../../.."
 p=evaluation/npu/u55
 variant=${1:?Provide dense, reuse, full, full_timed or full_pipe}
 export PYTHONDONTWRITEBYTECODE=1
-export TN_STREAM=1 TN_MAC32=1 TN_YOLO=1 TN_FUSE_SILU=1 TN_EARLY_WRITE=1
-export TN_ROUTE_REG=1 TN_POST_OVERLAP=1 TN_PACKED=1 TN_DUMP_TENSORS=1 TN_P1=full
-export TN_P2="$variant"
+export TN_STREAM=1 TN_PACKED=1 TN_DUMP_TENSORS=1
 
 case "$variant" in
     dense|reuse)

@@ -1,12 +1,12 @@
-// Exhaustive equivalence check for the P2 signed-byte RELU timing refinement.
-// Compile with TN_P2_POST_CLIP and tn_post.sv / tn_quant.sv.
+// Exhaustive equivalence check for the signed-byte RELU datapath.
+// Compile with tn_post.sv and tn_quant.sv.
 module tb_tn_clip;
     tn_post dut(
         .clk(1'b0),.rst_n(1'b1),.d(512'd0),.issue_no(4'd0),.qi(4'd0),
         .og(10'd0),.row(2'd0),.last_row(2'd0),.acc(32'd0),.rdata(32'd0),
         .load_param(1'b0),.load_vector(1'b0),.load_rhs(1'b0),.store_gap(1'b0),
         .gap_byte(8'd0),.launch(1'b0),.clear_tile(1'b0),.post_issue(1'b0),
-        .join_issue(1'b0),.join_mode(1'b0),.can_write(),.early_write(),
+        .packed_byte(),.post_act(8'd0),.join_issue(1'b0),.join_mode(1'b0),.can_write(),.early_write(),
         .start_tail(),.post_tail(),.tile_done(),.join_done(),.word_data());
     integer value,minimum,maximum;
     reg signed [7:0] x,lo,hi;

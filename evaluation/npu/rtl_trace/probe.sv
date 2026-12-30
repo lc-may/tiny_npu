@@ -1,6 +1,7 @@
 // Passive simulation probe for NPU command lists. All signals sampled
 // just before the rising edge. There are no ports back into the design.
 module tn_profile(input wire clk);
+    `define CORE tb_tn_stream.core
     `define FE tb_tn_stream.core.u_dispatch
     `define EN tb_tn_stream.core.u_engine
     wire [5:0] s=`EN.state;
@@ -10,6 +11,7 @@ module tn_profile(input wire clk);
     integer fetch, checks, reads, writes, pads, tiles, j, cycle;
     integer patch_requests, patch_reads;
     bit capture;
+    wire accepted_write=`EN.req && `EN.ready && `EN.write_en;
     task automatic clear_counts;
         begin
             for (j=0;j<64;j=j+1) residency[j]=0;
@@ -19,21 +21,21 @@ module tn_profile(input wire clk);
     endtask
     initial begin
 `ifdef TN_LAYER_TRACE
-        f=$fopen("work/npu_profile/states.csv","w");
+        f=$fopen("work/npu_profile/npu/states.csv","w");
 `elsif TN_DWPW_TRACE
-        f=$fopen("work/dw_pw/states.csv","w");
-        csv=$fopen("work/dw_pw/events.csv","w");
-        trace=$fopen("work/dw_pw/first_group.csv","w");
-`else
-        f=$fopen("work/rtl_trace/states.csv","w");
-        csv=$fopen("work/rtl_trace/events.csv","w");
-        trace=$fopen("work/rtl_trace/first_group.csv","w");
+        f=$fopen("work/dw_pw/npu/states.csv","w");
+`elsif TN_PED_TRACE
+        f=$fopen("work/rtl_trace/npu/states.csv","w");
+        csv=$fopen("work/rtl_trace/npu/events.csv","w");
+        trace=$fopen("work/rtl_trace/npu/first_group.csv","w");
 `endif
 `ifdef TN_LAYER_TRACE
         $fdisplay(f,"count,index,fetch,checks,reads,writes,pad_words,tiles,patch_requests,patch_reads,state_histogram");
 `else
         $fdisplay(f,"count,index,fetch,checks,reads,writes,pad_words,tiles,state_histogram");
-        $fdisplay(csv,"index,cycle,state,issue,acc,tag,scaled,packed_tag,packed_byte,addr,data,rhs");
+`endif
+`ifdef TN_PED_TRACE
+        $fdisplay(csv,"index,cycle,state,issue,acc,tag,scaled,packed_tag,packed_byte,addr,data,rhs,write");
         $fdisplay(trace,"index,cycle,state,k,mac_valid,issue,scale_valid,tag,packed_valid,packed_tag,req,ready,ack,xrow0,w_even,w_odd,channel");
 `endif
         clear_counts();
@@ -51,17 +53,19 @@ module tn_profile(input wire clk);
             if (`FE.state==`FE.CHECK) checks=checks+1;
             if (`FE.op_valid) begin
                 residency[s]=residency[s]+1;
-                if (`EN.req && `EN.ready) begin
-                    if (`EN.write_en) writes=writes+1;
-                    else reads=reads+int'(`EN.read_count);
-                    if (`EN.dense && s==`EN.XWAIT && !`EN.write_en) begin
-                        patch_requests=patch_requests+1;
-                        patch_reads=patch_reads+int'(`EN.read_count);
-                    end
+                // Count physical DMA transfers at the same boundary as the CSR.
+                // Broadcast and prefetch decouple engine reads from pin traffic.
+                if (`CORE.dma_valid && `CORE.dma_ready) begin
+                    if (`CORE.dma_write) writes=writes+1;
+                    else reads=reads+int'(`CORE.dma_count);
+                end
+                if (`EN.dense && s==`EN.XWAIT && `EN.req && `EN.ready && !`EN.write_en) begin
+                    patch_requests=patch_requests+1;
+                    patch_reads=patch_reads+int'(`EN.read_count);
                 end
                 if (`EN.dense && s==`EN.XWAIT && `EN.patch_pad) pads=pads+1;
                 if (s==`EN.TILE) tiles=tiles+1;
-`ifndef TN_LAYER_TRACE
+`ifdef TN_PED_TRACE
                 if (`FE.count==128 && (i==3 || i==8 || i==77 || i==97)) begin
                     if (s==`EN.ZERO && residency[`EN.ZERO]==1) capture=1;
                     if (capture) begin
@@ -70,12 +74,12 @@ module tn_profile(input wire clk);
                             `EN.u_post.tag,`EN.u_post.packed_valid,`EN.u_post.packed_tag,`EN.req,`EN.ready,`EN.ack,
                             `EN.pixels[31:0],`EN.wreg,`EN.w_odd,`EN.channel);
                         if (s==`EN.POST || s==`EN.JOIN || `EN.u_post.scale_valid ||
-                            `EN.u_post.packed_valid || (s==`EN.YREQ && `EN.ready))
-                            $fdisplay(csv,"%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%h,%h,%h",
+                            `EN.u_post.packed_valid || accepted_write)
+                            $fdisplay(csv,"%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%h,%h,%h,%0d",
                                 i,cycle,s,`EN.issue_no,$signed(`EN.acc),
                                 `EN.u_post.scale_valid ? int'(`EN.u_post.tag) : -1,$signed(`EN.u_post.scaled),
                                 `EN.u_post.packed_valid ? int'(`EN.u_post.packed_tag) : -1,
-                                $signed(`EN.u_post.packed_byte),`EN.word_addr,`EN.wdata,`EN.u_post.rhs_word);
+                                $signed(`EN.u_post.packed_byte),`EN.word_addr,`EN.wdata,`EN.u_post.rhs_word,accepted_write);
                         if (s==`EN.ADV) capture=0;
                     end
                 end
@@ -95,11 +99,12 @@ module tn_profile(input wire clk);
     end
     final begin
         $fclose(f);
-`ifndef TN_LAYER_TRACE
+`ifdef TN_PED_TRACE
         $fclose(csv);
         $fclose(trace);
 `endif
     end
+    `undef CORE
     `undef FE
     `undef EN
 endmodule

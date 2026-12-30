@@ -1,4 +1,4 @@
-// P2 VALID stride-2 pooling and asymmetric bilinear 2x. One DMA read
+// VALID stride-2 pooling and asymmetric bilinear 2x. One DMA read
 // per covered input row. The X banks supply all rows of a column at once.
 // The sequencer waits for every read beat but posts writes into tn_mem_dma.
 module tn_window(
@@ -18,13 +18,9 @@ module tn_window(
         COL2=6, REDUCE=7, WRITE=8, FINISH=9, LAST=10;
     reg [3:0] state;
     reg mx, up;
-`ifdef TN_STREAM_OPS
     reg nearest;
     always @(posedge clk) if (start) nearest<=d[7:0]==8;
     wire resize=d[7:0]==21 || d[7:0]==8;
-`else
-    wire nearest=0, resize=d[7:0]==21;
-`endif
     reg [20:0] src, dst;
     reg [10:0] pos, base, col;
     reg [8:0] groups, g, x, y, xmax, ymax;

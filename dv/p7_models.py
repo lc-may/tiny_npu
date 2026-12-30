@@ -121,7 +121,7 @@ def main():
     folder.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix="tn-p7-models-") as tmp:
         runner = Path(tmp) / "reference_runner"
-        build_reference(runner, "cc", p6=True)
+        build_reference(runner, "cc")
         rows = [r for model in MODELS for sample in (args.sample or SAMPLES)
                 for r in _model(runner, folder, model, sample, args.check)]
     if not args.check:

@@ -222,7 +222,7 @@ def main():
     ap.add_argument("--versions", nargs="+", type=int, default=[5, 8, 11])
     ap.add_argument("--out", type=Path, default=WORK)
     ap.add_argument("--fused3", action="store_true", help="stream 3x3 patches into MAC tile RAM")
-    ap.add_argument("--fuse-silu", action="store_true", help="requires TN_FUSE_SILU bitstream")
+    ap.add_argument("--fuse-silu", action="store_true", help="fuse eligible Q4.4 SiLU operations")
     ap.add_argument("--pin-input", action="store_true", help="keep the RGBx image in TN_A")
     args = ap.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)

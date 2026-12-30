@@ -35,7 +35,7 @@ module ahb_sdram (
     reg pending, cpu_wr, err1, err2;
     reg active, owner_dma, prefer_dma;
     reg [8:0] age;
-    // 360 clocks = 13.33 us. Refresh preempts new grants, never an active word.
+    // 360 clocks = 6.67 us at 54 MHz or 13.33 us at 27 MHz. Refresh preempts new grants, never an active word.
     wire due = age >= 9'd359;
     wire refresh = rst_n && due && !busy;
     wire idle = rst_n && !busy && !active && !due;
@@ -52,7 +52,7 @@ module ahb_sdram (
     wire restart=1'b0;
 `endif
     wire grant_slot = idle && (!pending || prefer_dma);
-`ifdef TN_P0_CHAIN
+`ifdef TANG_NPU
     // Chain only already queued DMA writes in this row.
     // Never defer refresh or CPU arbitration to extend a series of writes.
     wire write_column;
@@ -70,11 +70,7 @@ module ahb_sdram (
     wire complete = active && !busy;
     wire cpu_done = complete && !owner_dma;
 `ifdef TANG_NPU
-`ifdef TN_P0_CHAIN
     assign dma_done = chain_write || (owner_dma && (saved_wr ? complete : read_valid));
-`else
-    assign dma_done = owner_dma && (saved_wr ? complete : read_valid);
-`endif
 `else
     assign dma_done = complete && owner_dma;
 `endif
@@ -134,12 +130,10 @@ module ahb_sdram (
 `ifdef TANG_NPU
             read_valid<=data_ready;
             if (grant_dma) begin page_beat<=0; resume_read<=0; end
-`ifdef TN_P0_CHAIN
             if (chain_write) begin
                 dma_word_q<=dma_word; dma_data_q<=dma_wdata;
                 page_beat<=page_beat+1'b1;
             end
-`endif
             if (read_column && owner_dma) begin
                 dma_word_q<=dma_word_q+{11'd0,stride};
                 words_left<=words_left-1'b1;
@@ -153,26 +147,19 @@ module ahb_sdram (
     end
 
 `ifdef TANG_NPU
-`ifdef TN_MEM_BL4
     tn_sdram_bl4 u_bl4 (
         .linear_read(stride==1),
         .linear_write(dma_word[7:0]==dma_word_q[7:0]+1'b1),
-`else
-    sdram #(.FREQ(54_000_000)) u_nestang (
-`endif
         .read_column(read_column), .more_columns(more_columns),
-`ifdef TN_P0_CHAIN
         .write_column(write_column), .more_writes(chain_write),
-`endif
 `else
+    wire [7:0] unused_byte;
     sdram #(.FREQ(27_000_000)) u_nestang (
+        .dout(unused_byte),
 `endif
         .clk(clk), .clk_sdram(clk_sdram), .resetn(rst_n),
         .rd(launch && !wr), .wr(launch && wr), .refresh(refresh),
         .addr({word_addr, 2'b00}), .din(data), .wstrb(use_dma ? 4'hf : cpu_mask),
-`ifndef TN_MEM_BL4
-        .dout(),
-`endif
         .dout32(dout), .busy(busy), .data_ready(data_ready),
         .SDRAM_CLK(O_sdram_clk), .SDRAM_CKE(O_sdram_cke), .SDRAM_nCS(O_sdram_cs_n),
         .SDRAM_nRAS(O_sdram_ras_n), .SDRAM_nCAS(O_sdram_cas_n),

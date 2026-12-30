@@ -9,18 +9,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <math.h>
 
 #define BASE 0x30000000u
 #define PARAM_END 0x30390000u
 #define LIST 0x30750000u
 #define SLOT 0x140000u
-#ifdef TN_YOLO
-#include <math.h>
 #define MAX_OPS 1024
 static int use_packed;
-#else
-#define MAX_OPS 99
-#endif
 static int8_t ram[8u<<20];
 static uint32_t rng;
 static uint32_t random_word(void) {
@@ -29,12 +25,10 @@ static uint32_t random_word(void) {
 }
 static unsigned align4(unsigned n) { return (n+3u)&~3u; }
 static int8_t *tensor(uint32_t a, size_t bytes) {
-#ifdef TN_YOLO
     if (a>=TN_YOLO_SCRATCH) {
         assert(a<BASE+sizeof ram && a%TN_YOLO_SLOT_BYTES==0 && bytes<=TN_YOLO_SLOT_BYTES);
         return ram+(a-BASE);
     }
-#endif
     assert(a>=PARAM_END && a<LIST && (a-PARAM_END)%SLOT==0 && bytes<=SLOT);
     return ram+(a-BASE);
 }
@@ -67,7 +61,6 @@ static unsigned load(const char *path, tn_op_desc *cmd) {
     return n;
 }
 
-#ifdef TN_YOLO
 static void route_reference(const tn_op_desc *d, const int8_t *x, int8_t *y) {
     const int ci=d->cin, co=d->cout, step=(d->cmd>>16)&3, op=d->cmd&255;
     assert(ci%4==0 && co%4==0 && d->zx==d->zy && x!=y);
@@ -116,7 +109,6 @@ static void route_reference(const tn_op_desc *d, const int8_t *x, int8_t *y) {
         }
     }
 }
-#endif
 static int8_t *execute(const tn_op_desc *d, int folded, size_t *length) {
     unsigned op=d->cmd&255, s=(d->cmd>>TN_STEP_SHIFT)&3;
     unsigned ci=d->cin, co=d->cout, xi=align4(ci), yo=align4(co);
@@ -124,7 +116,6 @@ static int8_t *execute(const tn_op_desc *d, int folded, size_t *length) {
     assert(ci && co && ci<=1280 && co<=1280 && d->win && d->hin && d->wout && d->hout);
     size_t in=(size_t)d->hin*d->win*xi, out=(size_t)d->hout*d->wout*yo;
     int8_t *x=tensor(d->x,in), *y=tensor(d->y,out);
-#ifdef TN_YOLO
     if (op==TN_SOFTMAX) {
         assert(ci==co && x!=y && d->hin==1 && d->win==1 && in==out);
         assert(d->zy==-128 && d->weights>=BASE && d->weights<=PARAM_END-1024);
@@ -198,7 +189,6 @@ static int8_t *execute(const tn_op_desc *d, int folded, size_t *length) {
         route_reference(d,x,y);
         return y;
     }
-#endif
     assert(op<=TN_FC || op==TN_DENSE3 || op==TN_DW5);
     int8_t *r=d->rhs ? tensor(d->rhs,out) : NULL;
     assert(y!=x && y!=r);
@@ -231,9 +221,7 @@ static int8_t *execute(const tn_op_desc *d, int folded, size_t *length) {
     int8_t *weights=ram+(d->weights-BASE);
     // DMA reads full OC4 records even when the final output group has
     // unused lanes. Padding must have valid (zero) multiplier/shift words.
-#ifdef TN_YOLO
     if (!use_packed)
-#endif
     {
         memset(ram+(d->qparams-BASE),0,yo*sizeof(tn_qparam));
         for (unsigned i=0;i<k*yo;i++) weights[i]=(int)(random_word()%7)-3;
@@ -262,12 +250,10 @@ static int8_t *execute(const tn_op_desc *d, int folded, size_t *length) {
             size_t pos=(oh*d->wout+ow)*yo+c;
             int mid=clamp(scale(acc,q.mul,q.shift)+d->zm,-128,127);
             if (d->cmd&TN_F_RELU6) mid=clamp(mid,d->clip_min,d->clip_max);
-#ifdef TN_YOLO
             if (d->cmd&TN_F_SILU) {
                 assert(!d->zm && !d->zy && !r && !(d->cmd&TN_F_RELU6));
                 mid=(int)round(mid/(1+exp(-mid/16.0)));
             }
-#endif
             if (r) mid=residual(d,mid,r[pos]);
             y[pos]=mid;
         }
@@ -307,7 +293,7 @@ int main(int argc, char **argv) {
             }
             logical++;
         }
-        assert(logical==MAX_OPS);
+        assert(logical==99);  /* number of unfused operators in this fixture */
     }
     for(unsigned i=0;i<MAX_OPS;i++) free(gold[i]);
     printf("PASS %s: 64+54 output tensors equal explicit reference\n",argv[3]);

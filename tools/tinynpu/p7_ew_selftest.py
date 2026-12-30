@@ -261,7 +261,7 @@ def main():
     folder = parser.parse_args().out.resolve()
     folder.mkdir(parents=True, exist_ok=True)
     runner = folder / "reference_runner"
-    build_reference(runner, "cc", p6=True)
+    build_reference(runner, "cc")
     rows = []
     for group in (gates, grid, tails):
         rows.extend(run(folder, runner, *args) for args in group(folder))

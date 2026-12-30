@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The software-only P7 profile always runs on the unmodified P6 bitstream.
-# With --models, stage P7 SRAM tests after the P6 KWS, P5 ped035 and
-# work/p1/p2_public assets in docs/npu_p7_software_zh.md have been prepared.
+# The software-only P7 profile always runs on the same hardware as P6.
+# With --models, stage P7 SRAM tests after the KWS, ped035 and
+# work/p1/p2_public inputs have been prepared.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $# -gt 1 || ( $# == 1 && $1 != --models ) ]]; then
@@ -9,8 +9,7 @@ if [[ $# -gt 1 || ( $# == 1 && $1 != --models ) ]]; then
     exit 2
 fi
 py=${TN_PY:-python3}
-export TN_P2=p6 TN_STREAM=1 TN_MAC32=1 TN_YOLO=1 TN_FUSE_SILU=1 TN_EARLY_WRITE=1
-export TN_ROUTE_REG=1 TN_POST_OVERLAP=1 TN_SAME_CHECKS=1 TN_P1=full
+export TN_STREAM=1
 export TN_PACKED=1 TN_DUMP_TENSORS=1 TN_HYBRID=0 TN_DUMP_SDRAM=0
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 mkdir -p work/p7
@@ -23,6 +22,10 @@ graphs=$(mktemp -d work/p7/ptq-XXXXXXXX)
 echo "$graphs/graphs" >work/p7/latest_graphs.txt
 lists=(work/p7/{ew,windows,sched_probe}/*.cmd)
 if [[ ${1:-} == --models ]]; then
+    # Regenerate comparison programs from the same source weights and inputs.
+    "$py" -B -m dv.p5_ped
+    "$py" -B -m dv.p6_resnet
+    "$py" -B -m dv.p6_kws
     "$py" -B -m dv.p7_view
     "$py" -B -m dv.p7_kws
     "$py" -B -m dv.p7_models
@@ -30,7 +33,17 @@ if [[ ${1:-} == --models ]]; then
 else
     "$py" -B -m dv.p7_view --no-ped
 fi
-lists+=(work/p7/view/*.cmd)
+# Avoid replaying stale detector files when following --models with a short run.
+mapfile -t view_lists < <("$py" -B - <<'PYTHON'
+import json
+from pathlib import Path
+root = Path("work/p7/view")
+for case in json.loads((root / "plan.json").read_text())["cases"]:
+    print(root / case["cmd"]["file"])
+PYTHON
+)
+[[ ${#view_lists[@]} -gt 0 ]] || exit 1
+lists+=("${view_lists[@]}")
 bash dv/run_npu.sh "${lists[@]}" >work/p7/rtl.log 2>&1 || { tail -20 work/p7/rtl.log; exit 1; }
 for path in work/p7/{ew,windows}/*.cmd; do
     cmp "$path.tensors" "${path%.cmd}.reference.tensors"

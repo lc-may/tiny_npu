@@ -73,7 +73,7 @@ def oracle(image, step, dw, weights, pads, sy, sx, d):
 
 def check_grid(folder, sample):
     runner = folder / "reference_runner"
-    build_reference(runner, "cc", p6=True)
+    build_reference(runner, "cc")
     rows = []
     for index, case in enumerate(cases()):
         dw, weights, pad, sy, sx, d = case

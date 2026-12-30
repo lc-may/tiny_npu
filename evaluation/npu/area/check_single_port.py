@@ -1,4 +1,4 @@
-"""Force read/write exclusion on temporary P1 copies. Never touch the FPGA or source RTL."""
+"""Force read/write exclusion on temporary RTL copies. Never touch the FPGA or source RTL."""
 import os
 from pathlib import Path
 import shutil
@@ -17,8 +17,8 @@ with tempfile.TemporaryDirectory(dir=WORK) as tmp:
     # write share a clock and a mutually exclusive address selection.
     for file, reads in {
         'tn_operand_cache.sv': ['out<=xbuf[read_index[AW-1:0]];',
-                               'w_even<=weights_even[k[10:1]];',
-                               'odd_data<=weights_odd[k[10:1]];'],
+                               'w_even<=weights_even[weight_addr[WA:1]];',
+                               'odd_data<=weights_odd[weight_addr[WA:1]];'],
         'tn_route.sv':['lut_q<=lut_mem[lut_addr];']
     }.items():
         p=rtl/file
@@ -46,8 +46,8 @@ with tempfile.TemporaryDirectory(dir=WORK) as tmp:
                 if Path(str(p)+ext).exists():
                     shutil.copyfile(str(p)+ext,str(dst)+ext)
             args.append(str(dst))
-    cfg='STREAM MAC32 YOLO FUSE_SILU EARLY_WRITE ROUTE_REG POST_OVERLAP PACKED DUMP_TENSORS'
-    env=dict(os.environ,TN_P1='full',**{'TN_'+flag:'1' for flag in cfg.split()})
+    cfg='STREAM PACKED DUMP_TENSORS'
+    env=dict(os.environ,**{'TN_'+flag:'1' for flag in cfg.split()})
     with (WORK/'single_port.log').open('w') as f:
         subprocess.run(['bash','-c',runner,'dv/run_npu.sh',*args],check=True,env=env,
                        stdout=f,stderr=subprocess.STDOUT)

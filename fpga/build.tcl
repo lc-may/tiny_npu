@@ -7,46 +7,16 @@ if {![info exists spi_demo]} {set spi_demo 0} ;# build_spi_demo.tcl sets this
 set_device GW2AR-LV18QN88C8/I7 -device_version C
 add_file ../../rtl/fpga/synthesis_defines.sv
 if {![info exists npu]} {set npu 0}
-if {![info exists mac32]} {set mac32 0}
-if {![info exists yolo]} {set yolo 0}
-if {![info exists silu]} {set silu 0}
-if {![info exists early]} {set early 0}
-if {![info exists route_reg]} {set route_reg 0}
-if {![info exists post_overlap]} {set post_overlap 0}
 if {$npu} {
     set sdram 1
     set xip 1
     add_file ../../rtl/fpga/npu_config.sv
-    if {$mac32} {add_file ../../rtl/fpga/npu32_config.sv}
-    if {$yolo} {
-        add_file ../../rtl/fpga/yolo_config.sv
-        if {$silu} {add_file ../../rtl/fpga/silu_config.sv}
-        if {$early} {add_file ../../rtl/fpga/early_config.sv}
-        if {$route_reg} {add_file ../../rtl/fpga/route_reg_config.sv}
-        if {$post_overlap} {add_file ../../rtl/fpga/post_overlap_config.sv}
-        if {[info exists p1]} {
-            add_file ../../rtl/fpga/p1_${p1}_config.sv
-            add_file ../../rtl/npu/tn_pool_mean.sv
-            if {$p1 eq "mul" || $p1 eq "full"} {add_file ../../rtl/npu/tn_mul.sv}
-        }
-        if {[info exists p2]} {
-            if {$p2 in {p0 p1 p2 p3 p4 p5 p6}} {add_file ../../rtl/fpga/p2_full_pipe_config.sv}
-            if {$p2 in {p1 p2 p3 p4 p5 p6}} {
-                add_file ../../rtl/fpga/p2_p0_config.sv
-            }
-            if {$p2 in {p2 p3 p4 p5 p6}} {add_file ../../rtl/fpga/p2_p1_config.sv}
-            if {$p2 in {p3 p4 p5 p6}} {add_file ../../rtl/fpga/p2_p2_config.sv}
-            add_file ../../rtl/fpga/p2_${p2}_config.sv
-            if {$p2 in {p4 p5 p6}} {add_file ../../rtl/npu/tn_dense_rows.sv}
-            # DMA and its consumers must see the same TN_STREAM_OPS definition.
-            if {$p2 in {p1 p2 p3 p4 p5 p6}} {add_file ../../rtl/npu/tn_mem_dma.sv}
-            if {$p2 in {p2 p3 p4 p5 p6}} {add_file ../../rtl/npu/tn_window.sv}
-            if {$p2 in {full full_timed full_pipe p0 p1 p2 p3 p4 p5 p6}} {
-                add_file ../../rtl/npu/tn_softmax.sv
-            }
-        }
-        add_file ../../rtl/npu/tn_route.sv
-    }
+    add_file ../../rtl/npu/tn_pool_mean.sv
+    add_file ../../rtl/npu/tn_dense_rows.sv
+    add_file ../../rtl/npu/tn_mem_dma.sv
+    add_file ../../rtl/npu/tn_window.sv
+    add_file ../../rtl/npu/tn_softmax.sv
+    add_file ../../rtl/npu/tn_route.sv
     add_file ../../rtl/npu/tn_bridge.sv
     add_file ../../rtl/npu/op_dispatch.sv
     add_file ../../rtl/npu/tn_mac.sv
@@ -63,11 +33,7 @@ if {$sdram} {
     add_file ../../rtl/fpga/sdram_config.sv
     if {$npu} {
         add_file ../../work/sipeed/npu_pll.v
-        if {[info exists p2] && $p2 in {p1 p2 p3 p4 p5 p6}} {
-            add_file ../../rtl/memory/tn_sdram_bl4.sv
-        } else {
-            add_file ../../work/sipeed/sdram_stream.v
-        }
+        add_file ../../rtl/memory/tn_sdram_bl4.sv
     } else {
         add_file ../../work/sipeed/gowin_rpll.v
         add_file ../../work/sipeed/sdram.v
@@ -163,15 +129,6 @@ set_option -output_base_name [expr {$spi_demo ? "tangnano20k_spi_demo" : "tangna
 if {$xip} {set_option -output_base_name tangnano20k_xip}
 if {$sdram} {set_option -output_base_name tangnano20k_sdram}
 if {$npu} {set_option -output_base_name tangnano20k_npu}
-if {$mac32} {set_option -output_base_name tangnano20k_npu32}
-if {$yolo} {set_option -output_base_name [expr {$mac32 ? "tangnano20k_yolo32" : "tangnano20k_yolo"}]}
-if {$silu} {set_option -output_base_name tangnano20k_silu}
-if {$early} {set_option -output_base_name tangnano20k_early}
-if {$route_reg} {set_option -output_base_name tangnano20k_route_reg}
-if {$post_overlap} {set_option -output_base_name tangnano20k_post_overlap}
-if {[info exists same_upper] && $same_upper} {set_option -output_base_name tangnano20k_same_upper}
-if {[info exists p1]} {set_option -output_base_name tangnano20k_p1_$p1}
-if {[info exists p2]} {set_option -output_base_name tangnano20k_p2_$p2}
 set_option -top_module [expr {$spi_demo ? "fpga_top_spi_demo" : "fpga_top"}]
 set_option -verilog_std sysv2017
 set_option -include_path "$ibex/vendor/lowrisc_ip/ip/prim/rtl;$ibex/rtl;$ibex/vendor/lowrisc_ip/dv/sv/dv_utils"

@@ -1,28 +1,8 @@
-param([switch]$CheckOnly, [switch]$Sdram, [switch]$Npu, [switch]$Npu32,
-      [switch]$Yolo, [switch]$Silu, [switch]$EarlyWrite, [switch]$RouteReg,
-      [switch]$PostOverlap, [switch]$SameUpper,
-      [ValidateSet('pool','dw5','lut','mul','full')][string]$P1,
-      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0','p1','p2','p3','p4','p5','p6')][string]$P2)
+param([switch]$CheckOnly, [switch]$Sdram, [switch]$Npu)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
-if ($P2) { $P1='full' }
-if ($P1) { $SameUpper=$true }
-if ($SameUpper) { $PostOverlap=$true }
-if ($PostOverlap) { $RouteReg=$true }
-if ($RouteReg) { $EarlyWrite=$true }
-if ($EarlyWrite) { $Silu=$true }
-if ($Silu) { $Yolo=$true; $Npu32=$true }
-if ($Npu32 -or $Yolo) { $Npu=$true }
 if ($Npu) { $Sdram=$true }
-$variant=if ($Npu32) {'npu32'} elseif ($Npu) {'npu'} elseif ($Sdram) {'sdram'} else {'xip'}
-if ($Yolo) { $variant=if ($Npu32) {'yolo32'} else {'yolo'} }
-if ($Silu) { $variant='silu' }
-if ($EarlyWrite) { $variant='early' }
-if ($RouteReg) { $variant='route_reg' }
-if ($PostOverlap) { $variant='post_overlap' }
-if ($SameUpper) { $variant='same_upper' }
-if ($P1) { $variant='p1_'+$P1.ToLowerInvariant() }
-if ($P2) { $variant='p2_'+$P2.ToLowerInvariant() }
+$variant=if ($Npu) {'npu'} elseif ($Sdram) {'sdram'} else {'xip'}
 $dir=Join-Path $root "fpga\$variant"
 $base="$dir\impl\pnr\tangnano20k_$variant"
 $gw=Join-Path (Split-Path $root) 'Gowin_V1.9.11.03_Education_x64\IDE\bin\gw_sh.exe'
@@ -48,34 +28,26 @@ if (!$CheckOnly) {
         }
     } finally { Pop-Location }
 }
-if ($P2 -in 'p3','p4','p5','p6' -and (Select-String -Path "$dir\build.log" -Pattern 'EX1998.*[\\/]rtl[\\/]npu[\\/]')) {
-    throw 'Undriven TinyNPU signal in stream build. Check configuration file order.'
+if ($Npu -and (Select-String -Path "$dir\build.log" -Pattern 'EX1998.*[\\/]rtl[\\/]npu[\\/]')) {
+    throw 'Undriven TinyNPU signal in synthesis report'
 }
 if (!(Test-Path "$base.fs") -or (Select-String -Path "$dir\build.log" -Pattern '^ERROR|EX3988')) {
     throw 'Missing bitstream or invalid ROM initialization'
 }
 $pins=Get-Content "$base.rpt.txt" -Raw
-if ($P2 -in 'p5','p6') {
-    # Compare the full SoC against the preceding post-route build.
-    if ($P2 -eq 'p6') {
-        $previous = 'p5'
-        $budget = [ordered]@{Logic=19250; Register=6890; CLS=10097; BSRAM=46; '--SSRAM(RAM16)'=79; DSP=18.75}
-    } else {
-        $previous = 'p4'
-        $budget = [ordered]@{Logic=19536; Register=7054; CLS=10179; BSRAM=46; '--SSRAM(RAM16)'=80; DSP=20}
-    }
+if ($Npu) {
+    # Full SoC limits from the verified P6 implementation.
+    $budget = [ordered]@{Logic=19064; Register=6817; CLS=10028; BSRAM=46; '--SSRAM(RAM16)'=78; DSP=18.75}
     foreach ($unit in $budget.Keys) {
         $pattern = '(?m)^\s*' + [regex]::Escape($unit) + '\s*\|\s*([0-9.]+)'
         $match = [regex]::Match($pins, $pattern)
-        if (!$match.Success) { throw "Missing $P2 $unit count" }
+        if (!$match.Success) { throw "Missing $variant $unit count" }
         $used = [double]::Parse($match.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)
-        if ($used -gt $budget[$unit]) { throw "$P2 $unit exceeds $previous budget ($used > $($budget[$unit]))" }
+        if ($used -gt $budget[$unit]) { throw "$variant $unit exceeds P6 budget ($used > $($budget[$unit]))" }
         Write-Host "$unit $used <= $($budget[$unit])"
     }
-}
-if ($Npu) {
     $resource=Get-Content "$dir\impl\gwsynthesis\tangnano20k_${variant}_syn_rsc.xml" -Raw
-    $lanes=if ($Npu32) {32} else {16}
+    $lanes=32
     if ($resource -notmatch ('<SubModule name="u_mac"[^>]* MULT9X9="{0}"' -f $lanes)) {
         throw "NPU requires $lanes MULT9X9 instances. Check synthesis_defines.sv file order."
     }
@@ -85,20 +57,12 @@ if ($Npu) {
         throw "Expected $lanes PADD9 instances in the NPU array. Check input selection."
     }
     Write-Host "Verified $lanes PADD9 and $lanes MULT9X9 instances in u_mac"
-    if ($P2 -in 'p1','p2','p3','p4','p5','p6') {
-        foreach ($unit in 'u_bl4','u_dma','u_xip') {
-            if ($resource -notmatch ('<SubModule name="{0}"' -f $unit)) {
-                throw "$P2 build missing $unit in synthesis report"
-            }
+    foreach ($unit in 'u_bl4','u_dma','u_xip','u_window','u_dense_rows') {
+        if ($resource -notmatch ('<SubModule name="{0}"' -f $unit)) {
+            throw "Missing $unit in synthesis report"
         }
-        if ($P2 -in 'p2','p3','p4','p5','p6' -and $resource -notmatch '<SubModule name="u_window"') {
-            throw "$P2 build missing window engine"
-        }
-        if ($P2 -in 'p4','p5','p6' -and $resource -notmatch '<SubModule name="u_dense_rows"') {
-            throw "$P2 build missing DENSE3 line buffer"
-        }
-        Write-Host 'Verified BL4 SDRAM, queued DMA and Flash XIP'
     }
+    Write-Host 'Verified BL4 SDRAM, queued DMA, Flash XIP, windows and dense rows'
 }
 $n=0
 foreach ($path in 'tangnano20k.cst','flash.cst') {

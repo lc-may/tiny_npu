@@ -4,6 +4,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 sim=$(mktemp)
 trap 'rm -f "$sim"' EXIT
-iverilog -g2012 -s tb_p6_math -DTN_STREAM_OPS -DTN_MAC32 -DTN_P5 -DTN_P6 \
+iverilog -g2012 -s tb_p6_math \
     -o "$sim" dv/tb_p6_math.sv rtl/npu/{tn_gap,tn_mac,tn_quant}.sv
 vvp "$sim"

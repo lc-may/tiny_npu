@@ -1,4 +1,4 @@
-// Stress the P1 queues independently of SDRAM timing. A delayed target
+// Stress the DMA queues independently of SDRAM timing. A delayed target
 // provides backpressure on both command and response channels.
 `timescale 1ns/1ps
 module tb_tn_mem_dma;
@@ -11,7 +11,7 @@ module tb_tn_mem_dma;
     reg [10:0] request_count=1;
     reg [9:0] request_stride=1;
     reg [31:0] data_wdata;
-    wire request_ready, drained, posted_ack, response_done;
+    wire request_ready, drained, posted_ack, response_done, read_ready, write_ready;
     wire [31:0] response_data;
     wire dma_valid, dma_write;
     wire [20:0] dma_word;

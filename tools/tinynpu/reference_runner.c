@@ -7,21 +7,7 @@
 #include <string.h>
 
 static uint8_t ram[TN_MODEL_BYTES];
-#ifdef TN_P6
 static const tn_model model = {ram, sizeof ram, TN_MODEL_P6};
-#elif defined(TN_P5)
-static const tn_model model = {ram, sizeof ram, TN_MODEL_P5};
-#elif defined(TN_DENSE_ROWS)
-static const tn_model model = {ram, sizeof ram, TN_MODEL_P4_DENSE};
-#elif defined(TN_STREAM_OPS)
-static const tn_model model = {ram, sizeof ram, TN_MODEL_P3_STREAM};
-#elif defined(TN_WINDOW_FAST)
-static const tn_model model = {ram, sizeof ram, TN_MODEL_P2_WINDOW};
-#elif defined(TN_P0_TILE)
-static const tn_model model = {ram, sizeof ram, TN_MODEL_P0_TILE};
-#else
-static const tn_model model = {ram, sizeof ram, TN_MODEL_FULL_PIPE};
-#endif
 
 static size_t read_region(const char *path, uint32_t address, size_t capacity) {
     FILE *file = fopen(path, "rb");

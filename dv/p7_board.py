@@ -1,4 +1,4 @@
-"""Stage paired P7 programs for the existing p2_p6 SRAM loader and audit captures."""
+"""Stage paired P7 programs for the NPU SRAM loader and audit captures."""
 import argparse
 import csv
 import hashlib
@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 
 from dv.p5_board import records, upload
-from dv.tn_model_vectors import A, BASE, DESC, LIST, P1_ROOT
+from dv.tn_model_vectors import A, BASE, DESC, LIST, P1_ROOT, capture_dir
 
 ROOT = Path("work/p7")
 MODELS = ("resnet8", "vww", "mbv2", "lite0")
@@ -83,17 +83,23 @@ def stage(group):
     print(f"{dst}: {len(cases)} cases x {REPEATS[group]} trials")
 
 
-def collect(groups):
+def collect(groups, tag=None):
     out = ROOT / "board"
     out.mkdir(parents=True, exist_ok=True)
     rows, logs = [], []
+    images = set()
     for group in groups:
         directory = P1_ROOT / ("p7_" + group)
         plan = json.loads((directory / "plan.json").read_text())
-        log = (directory / "board-p2_p6/uart.log").read_text()
+        board = capture_dir(directory, tag)
+        runs = list(records(directory, board, repeat=REPEATS[group]))
+        log = (board / "uart.log").read_text()
+        header = log.splitlines()
+        images.add((header[1].split()[0], header[2]))
+        if len(images) != 1:
+            raise ValueError("Cannot combine captures from different bitstreams or firmware")
         if "CRC mismatch" in log:
             print(f"{group}: retry count {log.count('CRC mismatch')}")
-        runs = list(records(directory, "p6", repeat=REPEATS[group]))
         if len(runs) != len(plan["cases"]) * REPEATS[group] or not runs:
             raise ValueError(f"{group}: incomplete captures")
         programs = {c["name"]: c for c in plan["cases"]}
@@ -118,9 +124,12 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--prepare", action="store_true")
     p.add_argument("--groups", nargs="+", choices=list(REPEATS), default=list(REPEATS))
+    p.add_argument("--run-tag", help="SDK -RunTag for capture verification")
     args = p.parse_args()
+    if args.run_tag is not None and args.prepare:
+        p.error("--run-tag is only for verification")
     if args.prepare:
         for group in args.groups:
             stage(group)
     else:
-        collect(args.groups)
+        collect(args.groups, args.run_tag)

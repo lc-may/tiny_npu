@@ -27,6 +27,6 @@ foreach ($key in $selected) {
 
 foreach ($key in $selected) {
     Write-Host "U55 model suite $key, port $Port, run tag $RunTag"
-    & (Join-Path $sdk 'yolo-board.ps1') -P2 full_pipe -Suite $suiteNames[$key] `
+    & (Join-Path $sdk 'yolo-board.ps1') -Npu -Suite $suiteNames[$key] `
         -Firmware u55_models -Port $Port -Repeat $Repeat -RunTag $RunTag -Slow:$Slow
 }

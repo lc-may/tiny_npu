@@ -33,8 +33,7 @@ STREAM_TARGET = "p2_p3"
 DENSE_TARGET = "p2_p4"
 P6_TARGET = "p2_p6"
 P7_TARGET = "p2_p7"  # Software profile. Both the RTL and the loader use P6.
-RTL_BUILDS = {TARGET: "full_pipe", WINDOW_TARGET: "p2", STREAM_TARGET: "p3", DENSE_TARGET: "p4",
-              P6_TARGET: "p6", P7_TARGET: "p6"}
+TARGETS = (TARGET, WINDOW_TARGET, STREAM_TARGET, DENSE_TARGET, P6_TARGET, P7_TARGET)
 
 
 def read_samples(path: Path, expected_shape: tuple[int, ...]) -> np.ndarray:
@@ -114,13 +113,9 @@ def metrics(actual: np.ndarray, expected: np.ndarray) -> dict:
             "cosine": float(np.clip(np.dot(actual, expected) / norm, -1, 1)) if norm else None}
 
 
-def build_reference(path: Path, compiler: str, window_fast: bool = False, stream_ops: bool = False,
-                    dense_rows: bool = False, *, p6: bool = False) -> None:
+def build_reference(path: Path, compiler: str) -> None:
+    """All package profiles run on the same P6 execution engine."""
     subprocess.run([compiler, "-std=c11", "-O2", "-UNDEBUG",
-                    *(["-DTN_WINDOW_FAST"] if window_fast else []),
-                    *(["-DTN_STREAM_OPS"] if stream_ops else []),
-                    *(["-DTN_DENSE_ROWS"] if dense_rows else []),
-                    *(["-DTN_P6"] if p6 else []),
                     "-iquote", str(ROOT / "sdk/include"),
                     str(Path(__file__).with_name("reference_runner.c")),
                     str(Path(__file__).with_name("tn_model.c")),
@@ -178,17 +173,19 @@ def instruction_quantization(steps: list[dict]) -> list[dict]:
 def compile_model(model_path: Path, calibration_path: Path, output: Path,
                   validation_path: Path | None = None, labels_path: Path | None = None,
                   samples: int = 3, compiler: str = "cc", max_error: float | None = None,
-                  *, fuse_residuals: bool = True, hybrid: bool = False, target: str = TARGET,
+                  *, fuse_residuals: bool = True, hybrid: bool = False, target: str | None = None,
                   max_weight_expansion: float | None = None) -> dict:
     """Compile one static FP32 graph and create CPU-reference test cases."""
-    if target not in RTL_BUILDS:
+    if target is None:
+        target = DENSE_TARGET if hybrid else P7_TARGET
+    if target not in TARGETS:
         raise ValueError(f"unsupported target {target}")
     p7 = target == P7_TARGET
     p6 = target == P6_TARGET or p7
     if max_weight_expansion is not None and not p7:
         raise ValueError("--max-weight-expansion requires --target p2_p7")
     if hybrid and p6:
-        raise ValueError("P6 only supports pure NPU packages, remove --hybrid")
+        raise ValueError("--hybrid requires a compatible profile. Omit --target or use p2_p4")
     if samples < 1:
         raise ValueError("--samples must be positive")
     if max_error is not None and (not np.isfinite(max_error) or max_error < 0):
@@ -276,8 +273,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
 
         with tempfile.TemporaryDirectory(prefix="tn-ref-") as ref_dir:
             reference = Path(ref_dir) / "reference_runner"
-            build_reference(reference, compiler, target != TARGET, target == STREAM_TARGET,
-                            target == DENSE_TARGET, p6=p6)
+            build_reference(reference, compiler)
             for index in range(min(samples, len(validation))):
                 sample = validation[index:index + 1]
                 stem = f"sample_{index:04d}"
@@ -418,7 +414,7 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path,
 def verify_package(folder: Path, *, existing: bool = False) -> list[dict]:
     folder = folder.resolve()
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    if manifest["target"] not in RTL_BUILDS:
+    if manifest["target"] not in TARGETS:
         raise ValueError(f"unsupported package target {manifest['target']}")
     for name, expected_hash in manifest.get("artifact_sha256", {}).items():
         if Path(name).name != name:
@@ -433,15 +429,13 @@ def verify_package(folder: Path, *, existing: bool = False) -> list[dict]:
         raise ValueError(f"unsupported package format {package_format!r}")
     hybrid = package_format == "hybrid_v1"
     if hybrid and manifest["target"] in (P6_TARGET, P7_TARGET):
-        raise ValueError("P6 only supports pure NPU packages")
+        raise ValueError("p2_p6 and p2_p7 packages must use the pure NPU format")
     suffix = ".hybrid" if hybrid else ".cmd"
     commands = [folder / (name + suffix) for name in manifest["samples"]]
     if not existing:
-        env = dict(os.environ, TN_STREAM="1", TN_MAC32="1", TN_YOLO="1", TN_FUSE_SILU="1",
-                   TN_EARLY_WRITE="1", TN_ROUTE_REG="1", TN_POST_OVERLAP="1", TN_PACKED="1",
-                   TN_DUMP_TENSORS="1", TN_DUMP_SDRAM="1", TN_P1="full", TN_P2=RTL_BUILDS[manifest["target"]],
-                   TN_SAME_CHECKS="0",
-                   TN_DWPW_TRACE="0", TN_HYBRID="1" if hybrid else "0")
+        env = dict(os.environ, TN_STREAM="1", TN_PACKED="1", TN_DUMP_TENSORS="1",
+                   TN_DUMP_SDRAM="1", TN_LAYER_TRACE="0", TN_DWPW_TRACE="0",
+                   TN_HYBRID="1" if hybrid else "0")
         subprocess.run(["bash", str(ROOT / "dv/run_npu.sh"), *map(str, commands)], cwd=ROOT, env=env, check=True)
     rows = []
     for stem, command in zip(manifest["samples"], commands):

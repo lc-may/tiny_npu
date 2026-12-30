@@ -235,7 +235,7 @@ def main():
     if not __debug__:
         raise RuntimeError("Enable Python assertions for this test")
     OUT.mkdir(parents=True, exist_ok=True)
-    build_reference(RUNNER, "cc", p6=True)
+    build_reference(RUNNER, "cc")
     guard_cases()
     rows = list(micrographs())
     if not args.no_ped:

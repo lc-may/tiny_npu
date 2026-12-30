@@ -1,10 +1,10 @@
-// Command fetch through the real SDRAM wrapper and staged Sipeed RTL.
+// Command fetch through the real SDRAM wrapper and BL4 controller.
 // Only the external memory contents and the downstream completion are modeled.
 `timescale 1ns/1ps
 module tb_dispatch;
     localparam [31:0] LIST = 32'h30750000;
     reg clk=0, rst_n=0;
-    always #18.518 clk=~clk;
+    always #(500.0/54) clk=~clk;
     reg sel=0, en=0, wr=0, op_done=0, op_error=0;
     reg [11:0] addr=0;
     reg [31:0] wd=0;
@@ -24,6 +24,7 @@ module tb_dispatch;
         .htrans(2'd0), .hwrite(1'b0), .hsize(3'd2), .haddr(23'd0), .hwdata(32'd0),
         .hrdata(), .hreadyout(), .hresp(),
         .dma_valid(dma_valid), .dma_write(1'b0), .dma_word(dma_word), .dma_wdata(32'd0),
+        .dma_count(11'd16), .dma_stride(10'd1),
         .dma_ready(dma_ready), .dma_done(dma_done), .dma_rdata(dma_rdata),
         .O_sdram_clk(sc), .O_sdram_cke(cke), .O_sdram_cs_n(cs), .O_sdram_ras_n(ras),
         .O_sdram_cas_n(cas), .O_sdram_wen_n(we), .O_sdram_addr(a), .O_sdram_ba(ba),
@@ -31,26 +32,36 @@ module tb_dispatch;
     );
     reg [31:0] words[0:1583];
     reg [12:0] row;
-    reg [20:0] col;
-    reg [2:0] q=0;
-    integer requests=0,refreshes=0;
-    assign dq=q[2]?words[col-LIST[22:2]]:32'bz;
+    reg [20:0] col, col_q, burst;
+    reg [1:0] q=0;
+    integer requests=0,refreshes=0,beats=0;
+    // Read-only CAS=2 model. Descriptors cover four aligned BL4 bursts.
+    assign #5.4 dq=q[1]?words[col_q-LIST[22:2]]:32'bz;
     always @(posedge sc) begin
-        q<={q[1:0],1'b0};
+        col_q<=col;
+        q<={q[0],1'b0};
         if (rst_n && cke && !cs) case ({ras,cas,we})
             3'b011: row<={ba,a};
             3'b101: begin
-                if (ba!==row[12:11] || !a[10] || dqm!=0) $fatal(1,"bad SDRAM read");
-                col<={row,a[7:0]}; q[0]<=1;
+                if (beats || ba!==row[12:11] || a[10] || a[1:0]!=0) $fatal(1,"bad BL4 read");
+                burst={row,a[7:0]};
+                beats=4;
             end
             3'b100: $fatal(1,"unexpected SDRAM write");
             3'b001: refreshes=refreshes+1;
             default: ;
         endcase
+        if (beats!=0) begin
+            if (dqm!=0) $fatal(1,"masked descriptor word");
+            col<=burst;
+            q[0]<=1;
+            burst[1:0]=burst[1:0]+1'b1;
+            beats=beats-1;
+        end
     end
     always @(posedge clk) if (dma_valid && dma_ready) begin
         if (dma_word!==LIST[22:2]+requests || op_valid) $fatal(1,"out-of-order fetch");
-        requests=requests+1;
+        requests=requests+16;
     end
 
     task put(input [11:0] offset, input [31:0] value);
@@ -84,7 +95,7 @@ module tb_dispatch;
             $fatal(1,"missing test vector");
         $readmemh(filename,words,0,count*16-1);
         repeat(6) @(negedge clk); rst_n=1;
-        repeat(5500) @(negedge clk);
+        repeat(11000) @(negedge clk);
         start(LIST,count);
         exec_cycles=0;
         for (i=0;i<count;i=i+1) begin
@@ -119,7 +130,7 @@ module tb_dispatch;
             start(32'h307fffc0,2); failure(1);
             original=words[0];
             words[0]=32'h010100ff; start(LIST,1); failure(2);
-            words[0]=32'h01010302; start(LIST,1); failure(2);
+            words[0]=32'h01011002; start(LIST,1); failure(2);
             words[0]=original;
             words[3]=32'h30800000; start(LIST,1); failure(3);
             words[3]=32'h304d0000;

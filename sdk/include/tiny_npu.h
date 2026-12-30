@@ -15,7 +15,7 @@ int tn_poll(tn_report *report);
 // Timeout is in CPU timer ticks. NPU counters run at report->clock_hz.
 int tn_wait(uint32_t timeout_clocks, tn_report *report);
 
-/* Spatial halo tiling for 3x3 RGB, DW and DENSE3 (P2 for wide DENSE3).
+/* Spatial halo tiling for 3x3 RGB, DW and DENSE3.
  * full holds the complete input/output shape and SAME padding. X/Y must
  * lie outside A, B, the descriptor list and both parameter records.
  * A/B are private tile buffers. The caller owns all buffers until return.

@@ -1,4 +1,4 @@
-// Functional x32 CAS=2 model for NESTang single beats and open-row reads.
+// Functional x32 CAS=2 model for CPU-only single beats and NPU BL4 transfers.
 // Checks commands at the SDRAM pins. This is not a timing sign-off model.
 `timescale 1ns/1ps
 module tb_sdram;
@@ -52,17 +52,12 @@ module tb_sdram;
     reg [2:0] q=0;
     reg opened=0, init=0;
     integer n=0, last_ref=0, maxgap=0, refs=0, lane;
-`ifdef TN_P0_CHAIN
-    integer chained=0, last_write=-10, row_writes=0;
-`endif
-`ifdef TN_MEM_BL4
+`ifdef TANG_NPU
     integer beats=0, implicit_reads=0, implicit_writes=0;
     integer last_cmd=-10, last_act=-10, last_wr=-10, last_pre=-10;
     reg writing;
     reg [20:0] burst_addr;
     wire [2:0] command={ras,cas,we};
-`endif
-`ifdef TN_MEM_BL4
     // Provide the CL2 word before the second SDRAM sampling edge, then
     // change DQ after that edge. Consecutive words must not be held over.
     assign #5.4 dq=q[1] ? mem[col1] : 32'bz;
@@ -77,7 +72,7 @@ module tb_sdram;
         q <= {q[1:0],1'b0};
         if (rst_n && cke && !cs) case ({ras,cas,we})
             3'b010: begin
-`ifdef TN_MEM_BL4
+`ifdef TANG_NPU
                 if (beats || n-last_wr<2 || (init && (ba!=row[12:11] || !opened)))
                     $fatal(1,"early/incorrect precharge");
                 last_pre=n;
@@ -90,7 +85,7 @@ module tb_sdram;
                 last_ref=n; refs=refs+1;
             end
             3'b000: begin
-`ifdef TN_MEM_BL4
+`ifdef TANG_NPU
                 if (a!==11'h22 || refs<2 || n<200*MHZ) $fatal(1,"bad BL4 init");
 `else
                 if (a!==11'h20 || refs<2 || n<200*MHZ) $fatal(1,"bad init");
@@ -100,31 +95,18 @@ module tb_sdram;
             3'b011: begin
                 if (opened || !init) $fatal(1,"bad activate");
                 row={ba,a}; opened=1;
-`ifdef TN_MEM_BL4
+`ifdef TANG_NPU
                 if (n-last_pre<1 || n-last_ref<4) $fatal(1,"bad tRP/tRFC");
                 last_act=n;
-`endif
-`ifdef TN_P0_CHAIN
-                row_writes=0;
 `endif
             end
             3'b100, 3'b101: begin
                 if (!opened || ba!==row[12:11]) $fatal(1,"bad row/bank");
-`ifdef TN_MEM_BL4
+`ifdef TANG_NPU
                 if (n-last_cmd<2 || n-last_act<1 || a[10]) $fatal(1,"bad BL4 command");
                 last_cmd=n; beats=4; writing=!we; burst_addr={row,a[7:0]};
 `else
-`ifdef TN_P0_CHAIN
-                if (!we) begin
-                    if (n-last_write<2) $fatal(1,"adjacent write commands");
-                    last_write=n;
-                    row_writes=row_writes+1;
-                    if (row_writes>32) $fatal(1,"write series too long");
-                    if (!a[10]) chained=chained+1;
-                end
-`else
                 if (!we && !a[10]) $fatal(1,"write without auto-precharge");
-`endif
                 opened=!a[10];
                 if (we) begin
                     col <= {row,a[7:0]};
@@ -136,7 +118,7 @@ module tb_sdram;
             3'b111: ;
             default: $fatal(1,"unknown command");
         endcase
-`ifdef TN_MEM_BL4
+`ifdef TANG_NPU
         if (beats!=0) begin
             if (writing) begin
                 if (q[1]) $fatal(1,"bus contention");
@@ -228,28 +210,18 @@ module tb_sdram;
             for (i=0;i<250;i=i+1) access(0,'h30000000,2,'hab34cdef,0);
         join
 `ifdef TANG_NPU
-`ifdef TN_P0_CHAIN
-`ifndef TN_MEM_BL4
-        if (chained<1900) $fatal(1,"same-page write chain did not run");
-`endif
         // CPU traffic must be serviced between bursts even with a full queue.
         fork
             stream(1,1024);
             for (i=0;i<128;i=i+1) access(0,'h30000000,2,'hab34cdef,0);
         join
-`ifndef TN_MEM_BL4
-        $display("PASS chained writes: %0d open-row WRITE commands",chained);
-`endif
-`endif
         read_run(251,1280,1);
         read_run(99,7,320);
-`ifdef TN_MEM_BL4
         read_run(1,2047,1);
         read_run(255,13,0);
         for (i=1;i<=17;i=i+1) read_run(252+i%4,i,1);
         if (implicit_writes<1400 || implicit_reads<2200) $fatal(1,"missing BL4 beats");
         $display("PASS native BL4 data beats with NOP: writes=%0d reads=%0d",implicit_writes,implicit_reads);
-`endif
         fork
             begin
                 read_run(234,571,3);

@@ -5,7 +5,7 @@
 #define TN_A    0x30390000u
 #define TN_B    0x304d0000u
 #define TN_C    0x30610000u
-/* P1 mul bitstream. With a second constant bank the allocator must
+/* With a second constant bank the allocator must
  * limit all tensors in C to 128 KiB for the entire command list. */
 #define TN_PARAM2 (TN_C+0x20000u)
 #include <stdint.h>
@@ -13,18 +13,18 @@
 
 enum tn_opcode {
     TN_CONV3 = 1, TN_PW, TN_DW, TN_ADD, TN_RELU6, TN_GAP, TN_FC,
-    /* -Yolo extension. SLICE uses lhs_mul as the first channel. */
+    /* SLICE uses lhs_mul as the first channel. */
     TN_UP2, TN_CONCAT, TN_SLICE, TN_MAX5, TN_IM2COL3, TN_SILU, TN_DENSE3,
-    /* P1 local pool. D12 low bytes = Kw, Kh. Exclude all padded samples. */
+    /* Local pool. D12 low bytes = Kw, Kh. Exclude all padded samples. */
     TN_MAXPOOL, TN_AVGPOOL, TN_DW5,
     TN_LUT,  /* weights == qparams, 256 bytes indexed by (uint8_t)x.
-              * P1 full: lhs_mul=16 selects 16 channel-major tables for C=16. */
+              * lhs_mul=16 selects 16 channel-major tables for C=16. */
     TN_MUL,  /* lhs_mul / 2^lhs_shift, rhs_mul = tn_broadcast, rhs_shift = 0 */
-    TN_SOFTMAX, /* P2 full. 1x1xC, output scale 1/256, zy=-128.
+    TN_SOFTMAX, /* 1x1xC, output scale 1/256, zy=-128.
                 * D4=D5: 256 uint32_t Q20 exp(-delta*scale*beta) entries. */
-    TN_BILINEAR2, /* TN_WINDOW_FAST only. Asymmetric 2x, clamp edges, same INT8 domain.
+    TN_BILINEAR2, /* Asymmetric 2x, clamp edges, same INT8 domain.
                    * Step=1, no pads, D12..D15=0. Input row <= 2047 NHWC4 words. */
-    TN_EW /* P5 binary INT8. D9 low byte (top) selects mode and RHS broadcast axes. */
+    TN_EW /* Binary INT8. D9 low byte (top) selects mode and RHS broadcast axes. */
 };
 enum tn_broadcast { TN_ELEMENTWISE, TN_CHANNEL, TN_SCALAR };
 /* TN_EW ADD/SUB use ADD scales, MUL uses D12/D13 with D14/D15 zero.
@@ -39,16 +39,16 @@ enum {
 #define TN_VIEW_OFFSET_MASK 0x7ffu
 #define TN_YOLO_SCRATCH 0x30760000u
 #define TN_YOLO_SLOT_BYTES 0x10000u
-/* P6 applies optional ADD, then clip, then SiLU to the quantized INT8
+/* Apply optional ADD, then clip, then SiLU to the quantized INT8
  * result of CONV3/PW/DW/DW5/DENSE3. FC/ADD/MUL/EW allow clip and SiLU.
  * SiLU requires Q4.4 at its input and output, with zero point 0. */
 enum {
     TN_F_RELU6 = 1u << 8, TN_F_ADD = 1u << 9,
     TN_F_SILU = 1u << 10,
-    TN_F_VIEW = 1u << 11,  /* P5 PW/DW/DW5 or DENSE3 output, no residual. D12/D13 give
+    TN_F_VIEW = 1u << 11,  /* PW/DW/DW5 or DENSE3 output, no residual. D12/D13 give
                               parent input/output channel counts, D14/D15 zero.
                               X and Y include a word-aligned byte offset. DENSE3 requires compact X. */
-    TN_F_WINDOW = 1u << 12, /* P6 explicit kernel, stride, dilation and padding on DENSE3/DW. */
+    TN_F_WINDOW = 1u << 12, /* Explicit kernel, stride, dilation and padding on DENSE3/DW. */
     TN_STEP_SHIFT = 16, TN_ABI_V1 = 1u << 24, TN_LIST_ALIGN = 64
 };
 typedef struct {

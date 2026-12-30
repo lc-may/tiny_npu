@@ -1,4 +1,7 @@
-"""Cross-check hardware counters with two simulation traces. Run from WSL."""
+"""Archive-only comparison of the route_reg and post_overlap builds from commit 599735b.
+
+Use run_dw_pw.sh for the current hardware, which writes work/dw_pw/npu/profile.csv.
+"""
 import csv
 import hashlib
 import json

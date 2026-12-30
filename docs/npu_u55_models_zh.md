@@ -1,10 +1,10 @@
 # 公开 Ethos-U55 模型移植与 TinyNPU FPGA 验证
 
-[TinyNPU P3 与 Ethos-U55-32 对比](npu_vs_u55_32_zh.md)使用相同的五个 TFLite 文件，提供 P3 视觉模型、KWS 混合执行和 20 组单算子的实板结果，以及两套 Arm 参考系统的 Vela 估算。
+五个公开模型共用 [SDK 移植应用](../sdk/app/u55_models/README.md)。本文记录原始模型、转换和精度核验。当前 P7 的整网周期与公开 U55 结果见[性能对比](npu_vs_u55_32_zh.md)，完整回归和输入准备见[验证流程](npu_verification_zh.md)。
 
 ## 1. 模型与目标平台
 
-目标是将可由 Arm Ethos-U55 执行的公开预训练量化网络转换为 TinyNPU ABI v1 指令列表、权重和量化参数，并在 Tang Nano 20K 的 `P2 full_pipe` 实体 FPGA 上执行。板上 CPU 为 Ibex RV32IMC（27 MHz），NPU 和 SDRAM 控制器为 54 MHz，可用 SDRAM 为 8 MiB。
+目标是将可由 Arm Ethos-U55 执行的公开预训练量化网络转换为 TinyNPU ABI v1 指令列表、权重和量化参数，并在 Tang Nano 20K 的 `-Npu` 硬件上执行。板上 CPU 为 Ibex RV32IMC（27 MHz），NPU 和 SDRAM 控制器为 54 MHz，可用 SDRAM 为 8 MiB。
 
 | 模型 | 固定公开来源 | 输入形状（NHWC） | 输出类别 | 原 TFLite 节点数 |
 | --- | --- | --- | ---: | ---: |
@@ -37,7 +37,7 @@ flowchart TD
     C --> D[形状与量化语义检查、等价变换和融合]
     D --> E[SDRAM 静态布局及 NHWC4 参数打包]
     E --> F[TinyNPU 描述符及板测 manifest]
-    F --> G[C 整数参考与 full_pipe RTL 比对]
+    F --> G[C 整数参考与 BL4 RTL 比对]
     G --> H[UART 上传及 FPGA 推理]
     A --> I[LiteRT BUILTIN_REF]
     I --> J[最终分类概率对应比较]
@@ -48,15 +48,17 @@ TinyNPU 转换入口读取原始 TFLite FlatBuffer。Vela 负责独立兼容性�
 
 - 原 INT8 权重按每 4 个输出通道进行打包，bias 保留 INT32。每输出通道的 requant 乘数由 `input_scale × weight_scale / output_scale` 转换到硬件定点格式，并核对零点、取值范围和累加器范围。
 - UINT8 视觉模型的首个量化转换使用代数等价的 `q_int8 = q_uint8 − 128`。最终 INT8 Softmax 输出转换回 UINT8 时执行 `q_uint8 = q_int8 + 128`。
-- SAME_UPPER padding、ReLU/ReLU6 clamp、可融合的 PW+ADD、GAP、空间 stride 和 NHWC4 静态 tensor liveness 依据具体图映射。Reshape 仅改变视图时移除描述符。1×1、stride 2 的采样通过单位 DW 选择器再接 PW；1×1 空间、类别数未对齐的 PW 采用带尾部 mask 的 FC。
+- SAME_UPPER padding、ReLU/ReLU6 clamp、可融合的 PW+ADD、GAP、空间 stride 和 NHWC4 静态 tensor liveness 依据具体图映射。Reshape 仅改变视图时移除描述符。1×1、stride 2 的采样通过单位 DW 选择器再接 PW。1×1 空间、类别数未对齐的 PW 采用带尾部 mask 的 FC。
 - EfficientNet-Lite0 的 5×5 depthwise 使用 `DW5`，部分参数放在第二常量区，使完整参数与中间张量同时放入 8 MiB SDRAM。
-- 所有五个模型完整计算至原始 Softmax，使用 `P2 full_pipe` 的 `TN_SOFTMAX` 和基于 logits scale 与 beta 生成的指数查找表。输出为 scale=1/256、zero point=−128 的 INT8 码，未对齐类别数按 4 通道打包并保留有效类别数。
+- 所有五个模型完整计算至原始 Softmax，使用 `TN_SOFTMAX` 和基于 logits scale 与 beta 生成的指数查找表。输出为 scale=1/256、zero point=−128 的 INT8 码，未对齐类别数按 4 通道打包并保留有效类别数。
 
 ### KWS 首层几何适配
 
-输入为 `[1,49,10,1]` 的已量化 MFCC 特征。原第一层卷积核为 10×4、stride=2、SAME_UPPER padding（上/下/左/右为 4/5/1/1），TinyNPU 的原生卷积几何集合没有该组合。转换时把每个输出位置的 40 个原输入 tap 按原卷积布局展开为 `[1,25,5,40]`，越界填输入 zero point 83，再执行 40→64 的 PW。每次完整点积的权重顺序、bias 和每通道量化比例均来自原始模型。后续 DW3、PW、GAP、FC 和 Softmax 使用原生路径。
+输入为 `[1,49,10,1]` 的已量化 MFCC。原始卷积使用 10×4 核、步长 2，SAME_UPPER 补边为上 4、下 5、左 1、右 1。
 
-已实现两种部署计划。
+- [P6 纯 NPU 路径](../dv/p6_kws.py)可直接用带窗口字段的 DENSE3。单通道输入按 NHWC4 补齐，首层权重占 10,240 B。
+- [P7 路径](../dv/p7_kws.py)把相邻 2×2 输入打包为四通道，转换成 25×6×4 输入与 5×2、步长 1 的卷积，首层权重降至 2,560 B。其余 11 条指令继续在 NPU 执行。
+- SDK 的原始 TFLite 示例保留两种兼容计划。每个输出位置展开为 40 个 tap，越界填输入零点 83，得到 `[1,25,5,40]`，再执行 40→64 的 PW。二者用来对照主机和 Ibex 执行输入展开的代价。
 
 | 计划 | 输入上传 | 执行方式 |
 | --- | ---: | --- |
@@ -78,9 +80,9 @@ KWS 输入是来自公开 [EEMBC EnergyRunner `kws01`](https://github.com/eembc/
 
 照片和 MFCC 是固定小样本功能测试。模型任务的完整 CIFAR-10、VWW、ImageNet、Speech Commands 数据集准确率需要单独评估。
 
-## 4. 实体 FPGA 结果（2026-12-29）
+## 4. 原始移植应用的历史验证（2026-12-29）
 
-使用 COM27、Gowin GW2AR-18C 和 `p2_full_pipe` SRAM 位流。板测脚本检查 32 个 PADD9、32 个 MULT9X9、SDRAM 信号、引脚及 Setup/Hold。通过 JTAG 配置位流，UART 以 500,000 baud 上传当前 SDK 固件、模型参数、输入和指令列表。
+当时使用 COM27、Gowin GW2AR-18C 和 `p2_full_pipe` SRAM 位流。板测脚本检查 32 个 PADD9、32 个 MULT9X9、SDRAM 信号、引脚及 Setup/Hold。通过 JTAG 配置位流，UART 以 500,000 baud 上传当时的 SDK 固件、模型参数、输入和指令列表。
 
 **44 次实际推理全部通过**，共读取并校验 12,360 字节最终输出。全部状态码为 0，上传与回读 CRC、NPU 指令数、CPU stage 数、计时和 FreeRTOS 心跳均符合预期。三张照片每个视觉模型执行两次；五个 KWS 输入在主机展开与板上 IM2COL 两种部署方式中均执行两次。
 
@@ -121,10 +123,10 @@ EfficientNet-Lite0 的 `FudanPed00006` 样本发生 Top-1 变化。原 LiteRT �
 bash sdk/app/u55_models/run.sh all-host
 ```
 
-主机工具生成 `work/p1/u55_public_classifiers`、`work/p1/u55_kws` 和 `work/p1/u55_kws_hybrid` 的部署计划。随后在 PowerShell 运行 `P2 full_pipe` 实体板测应用。
+主机工具生成 `work/p1/u55_public_classifiers`、`work/p1/u55_kws` 和 `work/p1/u55_kws_hybrid` 的部署计划。随后在 PowerShell 使用当前 NPU 位流运行这些兼容包。新运行的周期与第 4 节的旧位流记录会有差异。
 
 ```powershell
-.\sdk\fpga-build.ps1 -P2 full_pipe
+.\sdk\fpga-build.ps1 -Npu
 .\sdk\app\u55_models\board.ps1 -Suite all -Port COM27 -Repeat 2 -RunTag u55-sdk-app
 ```
 

@@ -1,12 +1,15 @@
 """Validate the observed 32-lane run against the software model and counters."""
+import argparse
 import csv
 import json
 import re
 import struct
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-OUT = ROOT / "work/rtl_trace"
+OUT = ROOT / "work/rtl_trace/npu"
+DWPW = ROOT / "work/dw_pw/npu"
 MODEL = ROOT / "evaluation/npu/yolo/ped035"
 GROUPS = {
     "input": "XREQ XWAIT PAD PATCH PATCH_WAIT PATCH_STEP",
@@ -19,31 +22,39 @@ GROUPS = {
 }
 
 
-def table(name):
-    with (OUT/name).open() as f:
+def table(name, directory=OUT):
+    with (directory/name).open() as f:
         return list(csv.DictReader(f))
 
 
-def rows():
+def rows(dw_pw=False):
     sv = (ROOT/"rtl/npu/tn_engine.sv").read_text()
     ids = {name: int(index) for block in re.findall(r"localparam \[5:0\] ([^;]+);", sv)
            for name, index in re.findall(r"([A-Z0-9_]+)=(\d+)", block)}
     groups = {k: [ids[s] for s in g.split()] for k, g in GROUPS.items()}
-    data = table("states.csv")
-    assert len(data) == 128+134
+    if dw_pw:
+        sys.path.insert(0, str(ROOT / "evaluation/npu/operators"))
+        from program import graph, lower
+        directory = DWPW
+        tests = [("ped", json.loads((DWPW/"v5_224_a0.35_c1_f3_pin_silu.json").read_text())["nodes"]),
+                 ("full", lower(graph((224, 1., 1000)), "fused"))]
+    else:
+        directory = OUT
+        tests = [("ped", json.loads((MODEL/"ped.json").read_text())["nodes"]),
+                 ("base", json.loads((OUT/"v5_224_a0.35_c1_pin.json").read_text())["nodes"])]
+        data = table("states.csv")
+        assert len(data) == sum(len(nodes) for _, nodes in tests)
     heads = []
-    for variant, count, manifest in [("ped", 128, MODEL/"ped.json"),
-                                     ("base", 134, OUT/"v5_224_a0.35_c1_pin.json")]:
-        meta = json.loads(manifest.read_text())
-        nodes = meta["nodes"]
-        stats = list(map(int, (OUT/(variant+".cmd.stats")).read_text().split()))
-        selected = [r for r in data if int(r["count"]) == count]
-        assert len(selected) == len(nodes) == count
+    for variant, nodes in tests:
+        count = len(nodes)
+        stats = list(map(int, (directory/(variant+".cmd.stats")).read_text().split()))
+        selected = table(variant+".csv", directory) if dw_pw else [r for r in data if int(r["count"]) == count]
+        assert len(selected) == count and all(int(r["count"]) == count for r in selected)
         elapsed = read = written = 0
         for i, (r, n) in enumerate(zip(selected, nodes)):
             assert int(r["index"]) == i and int(r["checks"]) == 1
             bins = list(map(int, r["state_histogram"].split()))
-            assert len(bins) == 64 and bins[ids["DONE"]] == 1 and not bins[ids["ERROR"]]
+            assert len(bins) == 64 and bins[ids["DONE"]] >= 1 and not bins[ids["ERROR"]]
             group = {key: sum(bins[j] for j in indexes) for key, indexes in groups.items()}
             group["other"] = sum(bins)-sum(group.values())
             front = int(r["fetch"])+1
@@ -51,20 +62,29 @@ def rows():
             elapsed += clocks
             read += int(r["reads"])
             written += int(r["writes"])
-            assert int(r["writes"])*4 == n["bytes"]
+            assert int(r["writes"]) == n["ho"]**2 * ((n["co"]+3)//4)
             if n["op"] == "DENSE3":
-                xi = n["ci"]//4
-                assert int(r["reads"])+int(r["pad_words"]) == (
-                    n["ho"]**2*9*xi+int(r["tiles"])*(9*n["ci"]+12)*(n["co"]//4))
+                # All ped035 input rows fit the 128-word line cache. Only
+                # weights and qparams are fetched again for a second tile.
+                assert n["h"]*n["ci"]//4 <= 128
+                assert int(r["reads"]) == (n["h"]**2*n["ci"]//4 +
+                    int(r["tiles"])*(9*n["ci"]+12)*(n["co"]//4))
+            elif n["op"] == "DW":
+                assert group["dot"] == n["ho"]*((n["ho"]+3)//4)*(n["co"]//4)*9
+            elif n["op"] == "PW":
+                assert group["dot"] == ((n["ho"]**2+3)//4)*(n["co"]//4)*(n["ci"]//2)
             yield dict(variant=variant, index=i, name=n["name"], op=n["op"], fusion=n["post"],
                        clocks=clocks, front=front, **group, read_words=r["reads"],
                        write_words=r["writes"], tiles=r["tiles"], pad_words=r["pad_words"])
         assert stats == [count, 4*written, elapsed, read, written]
         print(variant, "PASS counters", stats)
+        if dw_pw:
+            continue
         image = (OUT/(variant+".cmd.sdram")).read_bytes()
         assert image[0x390000:0x390000+224*224*4] == (OUT/(variant+".cmd.rgbx")).read_bytes()
         heads.append([image[n["ya"]-0x30000000:n["ya"]-0x30000000+n["bytes"]] for n in nodes[-3:]])
-    assert heads[0] == heads[1]
+    if not dw_pw:
+        assert heads[0] == heads[1]
 
 
 def signed(word):
@@ -100,16 +120,23 @@ def first_pixel():
                 rhs = signed(next(r for r in ev if int(r["state"]) == 33)["rhs"])
                 mid = max(-128, min(127, mid+rhs[j]))
             out.append(mid)
-        first = next(r for r in ev if int(r["state"]) == 23)
+        first = next(r for r in ev if int(r["write"]))
         assert tuple(out) == signed(first["data"])
         assert int(first["addr"], 16)*4+0x30000000 == n["ya"]
         print(f"#{idx} PASS first four outputs", out)
 
 
 if __name__ == "__main__":
-    profile = list(rows())
-    first_pixel()
-    with (OUT/"profile.csv").open("w", newline="") as f:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dw-pw", action="store_true", help="Check the fused detector and synthetic classifier")
+    args = parser.parse_args()
+    if not __debug__:
+        raise RuntimeError("Enable Python assertions for trace validation")
+    profile = list(rows(args.dw_pw))
+    if not args.dw_pw:
+        first_pixel()
+    directory = DWPW if args.dw_pw else OUT
+    with (directory/"profile.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, profile[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(profile)

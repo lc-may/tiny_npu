@@ -26,7 +26,6 @@ module tn_bridge (
     wire accept_apb=psel && !penable;
     // 排除数据相位，否则 request 翻转前的旧 response 会造成提前完成。
     wire complete=pending && !data_phase && (responses[1]==request);
-`ifdef TN_P2_CPU_RDATA
     // 快域结果和 response 同拍更新，之后保持到下一次请求完成。
     // 慢域首拍采样结果，response 的二级同步给出完成时刻。完成时本地
     // 寄存器已持有稳定数据，CPU 侧的错误响应和读数不增加等待周期。
@@ -37,10 +36,6 @@ module tn_bridge (
     always @(posedge clk or negedge rst_n)
         if (!rst_n) cpu_error<=0;
         else cpu_error<=error;
-`else
-    wire [31:0] cpu_result=result;
-    wire cpu_error=error;
-`endif
     assign hreadyout=!pending || (complete && (!cpu_error || err_second));
     assign hresp=complete && cpu_error;
     assign pready=complete && apb;

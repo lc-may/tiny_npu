@@ -1,6 +1,6 @@
 # 五个公开 Ethos-U55 模型移植应用
 
-目标设备为 Tang Nano 20K、Ibex RV32IMC、TinyNPU `P2 full_pipe`。应用使用固定公开版本的量化 TFLite 模型，通过 Vela 核验 U55-32 兼容性，执行 TinyNPU 静态转换、整数参考、RTL 验证及实体 FPGA 推理。图像模型执行至 Softmax，KWS 支持主机预处理与板上 CPU/NPU 混合执行两条路径。
+目标设备为 Tang Nano 20K、Ibex RV32IMC、TinyNPU 32 MAC（P6 硬件）。本示例保留旧版 TFLite 打包和混合 KWS 流程，[P7 优化和实测](../../../docs/npu_history_zh.md)另列。应用使用固定公开版本的量化 TFLite 模型，通过 Vela 核验 U55-32 兼容性，执行 TinyNPU 静态转换、整数参考、RTL 验证及实体 FPGA 推理。图像模型执行至 Softmax，KWS 支持主机预处理与板上 CPU/NPU 混合执行两条路径。
 
 ## 1. 应用目录
 
@@ -94,7 +94,7 @@ bash sdk/app/u55_models/run.sh all-host
 首次构建、清理位流或更新 RTL 后，在 Windows PowerShell 仓库根目录执行以下命令。
 
 ```powershell
-.\sdk\fpga-build.ps1 -P2 full_pipe
+.\sdk\fpga-build.ps1 -Npu
 .\sdk\build.cmd out/u55_models.frame
 ```
 
@@ -119,7 +119,7 @@ bash sdk/app/u55_models/run.sh all-host
 如果第 4 节生成的是独立 `u55_resnet8` 套件，通过 SDK 通用传输入口运行本应用固件。
 
 ```powershell
-.\sdk\yolo-board.ps1 -P2 full_pipe -Firmware u55_models -Suite u55_resnet8 -Port COM27 -Repeat 2 -RunTag u55-sdk-app
+.\sdk\yolo-board.ps1 -Npu -Firmware u55_models -Suite u55_resnet8 -Port COM27 -Repeat 2 -RunTag u55-sdk-app
 ```
 
 板端固件纯 NPU 路径使用 `R` 命令，KWS 混合路径使用 `H` 命令，后者调用 `tn_hybrid_run`。每次运行校验状态、指令计数、输入及权重 CRC 和完整输出字节，并记录 DMA 计数。精确的命令字段与地址范围见 [SDK NPU 配置](../../../docs/npu_config_zh.md) 和 [TNHY Runtime](../../../docs/npu_hybrid_zh.md)。板测使用易失性存储，会覆盖 SDRAM 测试区域。默认 RunTag 为 `u55-sdk-app`，保存不同运行的独立日志时指定新的 RunTag。
@@ -136,7 +136,7 @@ bash sdk/app/u55_models/run.sh report --run-tag u55-sdk-app
 
 ```bash
 "$PYTHON" sdk/app/u55_models/tools/public_board_report.py --out work/u55_public_run/board_reports/resnet8 \
-  work/p1/u55_resnet8/board-p2_full_pipe-u55-sdk-app
+  work/p1/u55_resnet8/board-npu-u55-sdk-app
 ```
 
 | 位置（相对仓库根目录） | 文件 |
@@ -147,7 +147,7 @@ bash sdk/app/u55_models/run.sh report --run-tag u55-sdk-app
 | `work/p1/u55_public_classifiers/` | 四视觉模型板测包、参考、RTL 结果 |
 | `work/p1/u55_kws/` | KWS 主机展开板测包、参考和 RTL 结果 |
 | `work/p1/u55_kws_hybrid/` | KWS CPU/NPU 混合板测包、参考和 RTL 结果 |
-| 各套件 `board-p2_full_pipe-<RunTag>/` | 对应运行的 `uart.log`、逐次 `.raw` 和计数 JSON |
+| 各套件 `board-npu-<RunTag>/` | 对应运行的 `uart.log`、逐次 `.raw` 和计数 JSON |
 | `work/u55_public_run/board_reports/<RunTag>/` | 应用此次板测的 CSV、计划和 UART 记录归档 |
 | `sdk/out/` | SDK 固件及链接映射 |
 | `evaluation/npu/reports/` | 长期保存的独立 C/RTL、Vela 和实体 FPGA 结果 |

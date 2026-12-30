@@ -6,8 +6,8 @@
 static inline void tn_fence(void) { __asm__ volatile ("fence iorw, iorw" ::: "memory"); }
 
 int tn_submit(uint32_t addr, uint32_t count) {
-    if ((addr & (TN_LIST_ALIGN-1u)) || addr<TN_LIST || addr>=SDRAM_BASE+SDRAM_SIZE ||
-        !count || count>(SDRAM_BASE+SDRAM_SIZE-addr)/sizeof(tn_op_desc))
+    if ((addr & (TN_LIST_ALIGN-1u)) || addr<TN_LIST || addr>=TN_YOLO_SCRATCH ||
+        !count || count>(TN_YOLO_SCRATCH-addr)/sizeof(tn_op_desc))
         return TN_INVALID;
     if (CSR(0x2c)!=0x544e0101u) return TN_VERSION;
     if (CSR(4)&1) return TN_BUSY;

@@ -1,4 +1,0 @@
-`define TN_P2_TIMING
-`define TN_P2_DENSE
-`define TN_P2_REUSE
-`define TN_P2_DMA

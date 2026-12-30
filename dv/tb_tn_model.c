@@ -6,7 +6,7 @@
 #include <string.h>
 
 static uint8_t ram[TN_MODEL_BYTES];
-static const tn_model model = {ram, sizeof ram, TN_MODEL_FULL_PIPE};
+static const tn_model model = {ram, sizeof ram, TN_MODEL_P6};
 static tn_model_result r;
 static int8_t *const x = (int8_t *)ram + (TN_A - TN_MODEL_BASE);
 static int8_t *const y = (int8_t *)ram + (TN_B - TN_MODEL_BASE);
@@ -59,6 +59,13 @@ static void arithmetic(void) {
     d.rhs_mul = TN_SCALAR;
     *rhs = -3;
     expect(d, (int8_t[]){-3,3,-9,9}, 4, 2);
+
+    d = op(TN_EW);
+    d.rhs = TN_C;
+    d.top = TN_EW_SUB | TN_EW_BCAST_C;
+    d.lhs_mul = d.rhs_mul = 1;
+    memcpy(rhs, (int8_t[]){-3,127,127,127}, 4); /* Ignore RHS channel padding. */
+    expect(d, (int8_t[]){4,2,6,0}, 4, 2);
 
     d = op(TN_GAP);
     d.zx = d.zy = 1;
@@ -164,7 +171,7 @@ static void windows(void) {
     memset(x, -128, 144); x[4 * (2 * 6 + 2)] = 127;
     assert(!tn_model_step(&p2, &d, &r) && r.read_words == 25);
     for (int i = 0; i < 16; ++i) assert(y[i] == (i%4 ? -128 : 127));
-    assert(!tn_model_step(&model, &d, &r) && r.read_words == 36);
+    assert(!tn_model_step(&model, &d, &r) && r.read_words == 25);
 }
 
 static void dense_rows(void) {

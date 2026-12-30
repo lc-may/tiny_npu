@@ -1,7 +1,7 @@
 """Fresh P2 classification suite for the four pinned, fully lowered TFLite models.
 
 Run --prepare to produce independent integer gold and the SRAM board plan.
-Run --rtl to replay all prepared cases with full_pipe RTL and compare to gold.
+Run --rtl to replay all prepared cases with 32-MAC RTL and compare to gold.
 Without either switch the script runs both stages. Original experiment reports
 are untouched. Test inputs are three shared local Penn-Fudan photos, not
 task-specific accuracy benchmarks.
@@ -39,7 +39,7 @@ from .vww import BASE, MODEL as VWW_MODEL, CASES, SLOTS, lower
 OUT = ROOT/'u55_public_classifiers'
 MODELS = ('vww', 'resnet8', 'mbv2', 'lite0')
 SAMPLES = tuple(CASES[:3])
-TARGET = 'p2_full_pipe'
+TARGET = 'p2_full_pipe'  # Package profile for the original TFLite examples.
 PARAM2 = 0x30630000
 PHOTO_DIR = DEST.parent/'ped'
 PHOTO_URL = 'https://www.cis.upenn.edu/~jshi/ped_html/PennFudanPed.zip'
@@ -325,10 +325,7 @@ def rtl(out):
     plan = json.loads((out/'plan.json').read_text(encoding='utf-8'))
     cases = plan['cases']
     env = os.environ.copy()
-    env.update(TN_STREAM='1', TN_MAC32='1', TN_YOLO='1', TN_FUSE_SILU='1',
-               TN_EARLY_WRITE='1', TN_ROUTE_REG='1', TN_POST_OVERLAP='1',
-               TN_PACKED='1', TN_DUMP_TENSORS='1', TN_P1='full', TN_P2='full_pipe',
-               TN_HYBRID='0')
+    env.update(TN_STREAM='1', TN_PACKED='1', TN_DUMP_TENSORS='1', TN_HYBRID='0')
     for case in cases:
         path = out/case['cmd']['file']
         # An unsuccessful run cannot accidentally validate leftovers.
@@ -343,7 +340,7 @@ def rtl(out):
             print(line, end='', flush=True)
             log.write(line)
         if proc.wait():
-            raise RuntimeError('full_pipe RTL replay failed; see rtl.log')
+            raise RuntimeError('32-MAC RTL replay failed; see rtl.log')
     results = []
     for case in cases:
         name = case['name']
@@ -363,7 +360,7 @@ def rtl(out):
                             output_crc=packet(out, name+'.gold', 0)['crc'],
                             rtl_matches_integer_reference=True))
     write_csv(out/'rtl_compare.csv', results)
-    print('PASS fresh full_pipe RTL', len(results), 'cases', flush=True)
+    print('PASS fresh 32-MAC RTL', len(results), 'cases', flush=True)
 
 
 def archive_reports(out):
