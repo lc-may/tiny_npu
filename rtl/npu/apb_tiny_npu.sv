@@ -162,9 +162,17 @@ module apb_tiny_npu (
         if (!rst_n) begin reads<=0; writes<=0; end
         else if (list_start) begin
             reads<=0; writes<=0;
+`ifdef TN_P5
+        // C broadcast can serve eight logical operands from one DMA word.
+        // Count accepted physical requests, still excluding command fetch.
+        end else if (go && dma_valid && dma_ready) begin
+            if (dma_write) writes<=writes+1'b1;
+            else reads<=reads+{21'b0,dma_count};
+`else
         end else if (go && req && request_ready) begin
             if (write_en) writes<=writes+1'b1;
             else reads<=reads+{21'b0,data_count};
+`endif
         end
     end
     op_dispatch u_dispatch (

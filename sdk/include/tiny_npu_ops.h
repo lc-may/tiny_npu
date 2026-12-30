@@ -22,15 +22,29 @@ enum tn_opcode {
     TN_MUL,  /* lhs_mul / 2^lhs_shift, rhs_mul = tn_broadcast, rhs_shift = 0 */
     TN_SOFTMAX, /* P2 full. 1x1xC, output scale 1/256, zy=-128.
                 * D4=D5: 256 uint32_t Q20 exp(-delta*scale*beta) entries. */
-    TN_BILINEAR2 /* TN_WINDOW_FAST only. Asymmetric 2x, clamp edges, same INT8 domain.
-                  * Step=1, no pads, D12..D15=0. Input row <= 2047 NHWC4 words. */
+    TN_BILINEAR2, /* TN_WINDOW_FAST only. Asymmetric 2x, clamp edges, same INT8 domain.
+                   * Step=1, no pads, D12..D15=0. Input row <= 2047 NHWC4 words. */
+    TN_EW /* P5 binary INT8. D9 low byte (top) selects mode and RHS broadcast axes. */
 };
 enum tn_broadcast { TN_ELEMENTWISE, TN_CHANNEL, TN_SCALAR };
+/* TN_EW ADD/SUB use ADD scales, MUL uses D12/D13 with D14/D15 zero.
+ * MIN/MAX use a shared quantization domain and D12..D15 = 1,0,0,0.
+ * Each broadcast dimension has logical size 1. C still occupies one
+ * NHWC4 word per RHS pixel and only its low byte is used. */
+enum tn_ew_mode { TN_EW_ADD, TN_EW_SUB, TN_EW_MUL, TN_EW_MIN, TN_EW_MAX };
+enum {
+    TN_EW_MODE_MASK = 7, TN_EW_BCAST_H = 1u << 3,
+    TN_EW_BCAST_W = 1u << 4, TN_EW_BCAST_C = 1u << 5
+};
+#define TN_VIEW_OFFSET_MASK 0x7ffu
 #define TN_YOLO_SCRATCH 0x30760000u
 #define TN_YOLO_SLOT_BYTES 0x10000u
 enum {
     TN_F_RELU6 = 1u << 8, TN_F_ADD = 1u << 9,
     TN_F_SILU = 1u << 10,  /* TN_FUSE_SILU, Q4.4 PW/DW/DW5/DENSE3 only */
+    TN_F_VIEW = 1u << 11,  /* P5 PW/DW/DW5 or DENSE3 output, no residual. D12/D13 give
+                              parent input/output channel counts, D14/D15 zero.
+                              X and Y include a word-aligned byte offset. DENSE3 requires compact X. */
     TN_STEP_SHIFT = 16, TN_ABI_V1 = 1u << 24, TN_LIST_ALIGN = 64
 };
 typedef struct {
@@ -45,6 +59,11 @@ typedef struct {
     uint16_t reserved;
     uint32_t lhs_mul, lhs_shift, rhs_mul, rhs_shift;
 } tn_op_desc;
+
+/* The low 11 address bits of a view select a channel in the parent slot. */
+static inline uint32_t tn_tensor_base(const tn_op_desc *d, uint32_t address) {
+    return (d->cmd & TN_F_VIEW) ? address & ~TN_VIEW_OFFSET_MASK : address;
+}
 
 /* Call only for CONV3/DW/DENSE3/IM2COL3, after setting cmd and hin/win.
  * A legacy descriptor with four ones keeps its original window origin. */

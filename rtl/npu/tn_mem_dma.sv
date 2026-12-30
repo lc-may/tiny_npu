@@ -27,8 +27,21 @@ module tn_mem_dma (
     // A bank holds eight OC4 words from each input. Reserve before queuing
     // the LHS and release only after the consumer takes the final RHS.
     wire mul=desc[7:0]==19;
+`ifdef TN_P5
+    // Keep the two existing eight-word banks. Split at pixel boundaries
+    // only when a broadcast dimension changes the read pattern.
+    wire ew=desc[7:0]==22;
+    wire bh=ew && desc[291], bw=ew && desc[292], bc=ew && desc[293];
+    reg [7:0] col;
+    reg [20:0] row_rhs;
+    wire end_row=col==desc[215:208]-1'b1;
+    wire channel=(mul && desc[448]) || bh || bw || bc;
+    wire vector=go && (desc[7:0]==4 || mul || ew);
+`else
+    wire bc=0;
     wire vector=go && (desc[7:0]==4 || mul);
     wire channel=mul && desc[448];
+`endif
     wire scalar=mul && desc[449];
     wire [8:0] groups=desc[242+:9];
     reg running, producer, side, consumer, operand;
@@ -39,6 +52,7 @@ module tn_mem_dma (
     reg [20:0] lhs, rhs;
     wire [3:0] length=channel && channel_left<8 ? channel_left[3:0] :
                       remaining<8 ? remaining[3:0] : 4'd8;
+    wire [20:0] next_rhs=rhs+{17'b0,(bc ? 4'd1 : length)};
     wire start=vector && request_valid && !running;
     wire hit=filled[consumer] && running;
     wire take=vector && request_valid && !request_write && hit;
@@ -67,7 +81,7 @@ module tn_mem_dma (
 `endif
     always @(posedge clk) begin
         if (enqueue) reads[rt[1:0]]<=prefetch ?
-            {1'b1,producer,side,9'd0,!(side && scalar),7'd0,length,side ? rhs : lhs} :
+            {1'b1,producer,side,9'd0,!(side && scalar),7'd0,(side && bc ? 4'd1 : length),side ? rhs : lhs} :
             {3'd0,request_stride,request_count,request_word};
         if (store) writes[wt[2:0]]<={request_word,data_wdata};
         if (enqueue && prefetch && side) last[producer]<=length[2:0]-1'b1;
@@ -121,7 +135,7 @@ module tn_mem_dma (
     reg [31:0] buffer_mem[0:31];
     always @(posedge clk) begin
         if (read_beat && tag[2]) buffer_mem[location]<=dma_rdata;
-        response_data<=running ? buffer_mem[{consumer,operand,pos}] : dma_rdata;
+        response_data<=running ? buffer_mem[{consumer,operand,(operand && bc ? 3'd0 : pos)}] : dma_rdata;
     end
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -133,6 +147,9 @@ module tn_mem_dma (
             running<=1; producer<=0; consumer<=0; operand<=0; side<=0; pos<=0;
             remaining<=vector_words; channel_left<=groups;
             lhs<=desc[34+:21]; rhs<=desc[66+:21];
+`ifdef TN_P5
+            col<=0; row_rhs<=desc[66+:21];
+`endif
         end else if (running) begin
             if (enqueue) begin
                 side<=!side;
@@ -143,10 +160,20 @@ module tn_mem_dma (
                     lhs<=lhs+{17'b0,length};
                     if (channel && channel_left<=8) begin
                         channel_left<=groups;
+`ifdef TN_P5
+                        col<=end_row ? 8'd0 : col+1'b1;
+                        if (mul || (bh && end_row)) rhs<=desc[66+:21];
+                        else if (bw && !end_row) rhs<=row_rhs;
+                        else begin
+                            rhs<=next_rhs;
+                            row_rhs<=next_rhs;
+                        end
+`else
                         rhs<=desc[66+:21];
+`endif
                     end else if (!scalar) begin
                         channel_left<=channel_left-{5'b0,length};
-                        rhs<=rhs+{17'b0,length};
+                        if (!bc) rhs<=next_rhs;
                     end
                 end
             end

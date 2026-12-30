@@ -32,8 +32,18 @@ module tn_post (
     reg [7:0] packed_byte;
 `endif
     function automatic [7:0] clip(input signed [33:0] v, input signed [7:0] mn,mx);
+`ifdef TN_P5
+        // Out-of-range signed values hit the corresponding INT8 limit
+        // regardless of the programmed interval. Only compare low bytes
+        // when all high bits agree with bit 7.
+        if (v[33] && !(&v[33:7])) clip=mn;
+        else if (!v[33] && |v[33:7]) clip=mx;
+        else if ($signed(v[7:0])<mn) clip=mn;
+        else if ($signed(v[7:0])>mx) clip=mx;
+`else
         if (v<$signed({{26{mn[7]}},mn})) clip=mn;
         else if (v>$signed({{26{mx[7]}},mx})) clip=mx;
+`endif
         else clip=v[7:0];
     endfunction
 `ifdef TN_P2_POST_CLIP
@@ -55,8 +65,51 @@ module tn_post (
     wire [3:0] pi={lane,2'b0}-{2'b0,lane};
     wire signed [7:0] amid=result[{row,lane}];
     wire signed [7:0] ar=rhs_word[8*lane+:8];
+`ifdef TN_P5
+    // 原 MUL 和 EW 的 MUL/MIN/MAX 仅发射 4..7。两级前置流水
+    // 分别寄存去零点后的有符号数和乘积，复用 POST 的量化与饱和。
+    // MIN/MAX 同量化域，乘数为 1，移位为 0。
+    wire ew=d[7:0]==22, old_mul=d[7:0]==19;
+    // Decode once, before any arithmetic. Keep the descriptor fanout
+    // and opcode decode off the input-to-scale critical path.
+    wire one_input=old_mul || (ew && |d[290:289]);
+    reg single_scale, broadcast_c, subtract;
+    reg signed [7:0] left_zero;
+    always @(posedge clk) if (launch) begin
+        single_scale<=one_input;
+        broadcast_c<=(ew && d[293]) || (old_mul && d[449]);
+        subtract<=ew && d[290:288]==3'd1;
+        left_zero<=one_input ? d[327:320] : zm;
+    end
+    wire signed [8:0] lval=$signed({amid[7],amid})-left_zero;
+    wire signed [8:0] rval=$signed({ar[7],ar})-zr;
+    reg signed [8:0] a_q,b_q;
+    reg signed [17:0] value_q;
+    reg [1:0] lane_q,scale_lane;
+    reg pair_valid,value_valid;
+    wire signed [17:0] product=a_q*b_q;
+    wire signed [8:0] selected=((a_q<b_q) ^ d[290]) ? a_q : b_q;
+    always @(posedge clk) begin
+        a_q<=lval; b_q<=rval;
+        lane_q<=lane; scale_lane<=lane_q;
+        value_q<=ew && (d[290] || d[288]) ? {{9{selected[8]}},selected} : product;
+    end
+    always @(posedge clk or negedge rst_n)
+        if (!rst_n) begin pair_valid<=0; value_valid<=0; end
+        else begin pair_valid<=join_issue && single_scale; value_valid<=pair_valid; end
+    wire [3:0] scale_tag=single_scale ? {2'b01,scale_lane} : issue_no;
+    wire issue_join=single_scale ? value_valid : join_issue;
+    wire right_scale=!single_scale && issue_no[2];
+    wire signed [8:0] side=issue_no[2] ? rval : lval;
+    wire signed [31:0] join_value=single_scale ? {{14{value_q[17]}},value_q} :
+                                               {{23{side[8]}},side};
+`else
     wire signed [31:0] lval=$signed({{24{amid[7]}},amid})-$signed({{24{zm[7]}},zm});
     wire signed [31:0] rval=$signed({{24{ar[7]}},ar})-$signed({{24{zr[7]}},zr});
+    wire [3:0] scale_tag=issue_no;
+    wire issue_join=join_issue, right_scale=issue_no[2];
+    wire signed [31:0] join_value=issue_no[2] ? rval : lval;
+`endif
     wire scale_valid;
     wire [3:0] tag;
     wire signed [31:0] scaled;
@@ -68,11 +121,16 @@ module tn_post (
 `else
     assign post_tail=1'b0;
 `endif
-    tn_quant u_scale(.clk(clk),.rst_n(rst_n),.issue(post_issue || join_issue || post_tail),
-        .tag(issue_no),.value(join_mode ? (issue_no[2]?rval:lval) : acc),
+    tn_quant u_scale(.clk(clk),.rst_n(rst_n),.issue(post_issue || issue_join || post_tail),
+`ifdef TN_P5
+        .tag(scale_tag),.value(acc),.bias(params[pi]),
+        .bypass_bias(join_mode),.vector_value(join_value),
+`else
+        .tag(scale_tag),.value(join_mode ? join_value : acc),
         .bias(join_mode ? 32'd0 : params[pi]),
-        .multiplier(join_mode ? (issue_no[2]?d[478:448]:d[414:384]) : params[pi+1][30:0]),
-        .shift(join_mode ? (issue_no[2]?d[484:480]:d[420:416]) : params[pi+2][4:0]),
+`endif
+        .multiplier(join_mode ? (right_scale?d[478:448]:d[414:384]) : params[pi+1][30:0]),
+        .shift(join_mode ? (right_scale?d[484:480]:d[420:416]) : params[pi+2][4:0]),
         .valid(scale_valid),.out_tag(tag),.scaled(scaled));
     wire signed [33:0] wide={{2{scaled[31]}},scaled};
     wire signed [31:0] lhs_val=lhs[tag[1:0]];
@@ -104,9 +162,18 @@ module tn_post (
     wire [7:0] result_byte=packed_byte;
 `endif
     wire signed [7:0] zero_point=join_mode ? zy : zm;
+`ifdef TN_P5
+    // SUB 先分别缩放并饱和到 INT32，再按 34 位计算 L + (~R) + (zy + 1)。
+    // 不能在 INT32 上直接取负，否则 INT32_MIN 会溢出。
+    wire signed [33:0] skip=join_mode && !single_scale ? {{2{lhs_val[31]}},lhs_val} : 34'sd0;
+    wire signed [8:0] adjusted_zero=$signed({zero_point[7],zero_point})+$signed({8'd0,subtract});
+    always @(posedge clk) begin
+        sum_q<=(wide ^ {34{subtract}})+skip+{{25{adjusted_zero[8]}},adjusted_zero};
+`else
     wire signed [33:0] skip=join_mode ? {{2{lhs_val[31]}},lhs_val} : 34'sd0;
     always @(posedge clk) begin
         sum_q<=wide+skip+$signed({{26{zero_point[7]}},zero_point});
+`endif
         pad_q<=!join_mode && tag_co>=co[11:0];
         lo_q<=relu && !join_mode ? lo : 8'sh80;
         hi_q<=relu && !join_mode ? high : 8'sh7f;
@@ -155,7 +222,11 @@ module tn_post (
     assign word_data={result[{row,2'd3}],result[{row,2'd2}],result[{row,2'd1}],result[{row,2'd0}]};
     integer j;
     always @(posedge clk) begin
+`ifdef TN_P5
+        if (load_rhs) rhs_word<=broadcast_c ? {4{rdata[7:0]}} : rdata;
+`else
         if (load_rhs) rhs_word<=rdata;
+`endif
         if (scale_valid && join_mode && !tag[2]) lhs[tag[1:0]]<=scaled;
         if (result_valid)
             result[join_mode ? {row,result_tag[1:0]} : result_tag]<=result_byte;

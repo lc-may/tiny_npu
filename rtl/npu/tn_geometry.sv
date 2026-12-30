@@ -28,7 +28,12 @@ module tn_geometry (
 `else
     wire dw5=0;
 `endif
-    wire vector=(op==ADD || op==RELU);
+`ifdef TN_P5
+    wire ew=op==22, view_en=d[11];
+`else
+    wire ew=0;
+`endif
+    wire vector=(op==ADD || op==RELU || ew);
     wire [20:0] xb=d[34+:21], rb=d[66+:21], yb=d[98+:21];
     wire [20:0] wb=d[130+:21], qb=d[162+:21];
     wire [15:0] hi=d[192+:16], wi=d[208+:16], ci=d[224+:16], co=d[240+:16];
@@ -70,11 +75,32 @@ module tn_geometry (
     // 默认 INIT 计算输入像素数；寄存后的最终乘积在 LAUNCH 拍作为输出字数。
     reg [15:0] ma, mb;
     reg [31:0] geom, xsize, wsize;
+`ifdef TN_P5
+    // Check the entire parent from its slot base, then the lane range.
+    wire [20:0] xslot=view_en ? {xb[20:9],9'd0} : xb;
+    wire [20:0] yslot=view_en ? {yb[20:9],9'd0} : yb;
+    wire [9:0] xphysical=view_en ? {1'b0,d[394:386]} : xi;
+    wire [9:0] yphysical=view_en ? {1'b0,d[426:418]} : yo;
+    wire bad_view=view_en && ((dense && xphysical!=xi) || |d[511:448] || d[415:384]>1280 || d[447:416]>1280 ||
+        |d[385:384] || |d[417:416] || {1'b0,xb[8:0]}+xi>xphysical ||
+        {1'b0,yb[8:0]}+yo>yphysical);
+    // EW reuses the weight-size multiply to validate its reduced RHS.
+    wire [2:0] ew_mode=d[290:288];
+    wire bad_ew=ew && (|d[319:294] || ew_mode>4 || !slot(rb) || rb==yb ||
+        (rb>=21'h1d8000 && wsize>32'h4000) ||
+        d[415] || |d[447:421] ||
+        (ew_mode<2 ? (zx!=zm || d[479] || |d[511:485]) :
+        (|d[511:448] || (ew_mode!=2 && (zx!=zr || zx!=zy || d[447:384]!=1)))));
+`else
+    wire [20:0] xslot=xb, yslot=yb;
+    wire [9:0] xphysical=xi, yphysical=yo;
+    wire bad_view=0, bad_ew=0;
+`endif
     always @* begin
         ma=hi;
         mb=wi;
         if (calc_pitch)      begin ma=wi;   mb={6'b0,xi}; end
-        else if (calc_xsize) begin ma=ipix; mb={6'b0,xi}; end
+        else if (calc_xsize) begin ma=ipix; mb={6'b0,xphysical}; end
         else if (calc_opix)  begin ma=ho;   mb=wo;        end
         else if (calc_wsize) begin
 `ifdef TN_P2_DENSE
@@ -83,12 +109,18 @@ module tn_geometry (
             ma={5'b0,klen};
 `endif
             mb={6'b0,yo};
+`ifdef TN_P5
+            if (ew) begin
+                ma=d[291] ? (d[292] ? 16'd1 : wi) : (d[292] ? hi : ipix);
+                mb=d[293] ? 16'd1 : {6'b0,xi};
+            end
+`endif
         end
 `ifdef TN_WINDOW_FAST
         // A 2x resize can exceed 65535 output pixels. Use the full input area.
         else if (calc_ysize && (op==8 || op==21)) begin ma=ipix; mb={4'b0,yo,2'b0}; end
 `endif
-        else if (calc_ysize) begin ma=opix; mb={6'b0,yo}; end
+        else if (calc_ysize) begin ma=opix; mb={6'b0,yphysical}; end
     end
     always @(posedge clk) begin
         geom<=ma*mb;
@@ -112,7 +144,7 @@ module tn_geometry (
                     (step2 && !wi[0] && pad[31:16]==16'h0100);
 `ifdef TN_YOLO
     localparam UP2=8, CAT=9, SLICE=10, MAX5=11, COL3=12, SILU=13;
-    wire route=op>=UP2 && !dense && !dw5;
+    wire route=op>=UP2 && !dense && !dw5 && !ew;
 `ifdef TN_WINDOW_FAST
     wire upsample=op==UP2 || op==21;
     wire bad_resize=op==21 && (|d[511:384] || |pitch_words[16:11]);
@@ -148,7 +180,7 @@ module tn_geometry (
     wire dw5_y=pad[15:0]==16'h0202 || (step2 && !hi[0] && pad[15:0]==16'h0201);
     wire dw5_x=pad[31:16]==16'h0202 || (step2 && !wi[0] && pad[31:16]==16'h0201);
     wire bad_pad=dw5 ? !(dw5_y && dw5_x) : window3 ? !(pad_y_ok && pad_x_ok) :
-                 (op==MAX5 ? pad!=32'h02020202 : (!local_pool && pad!=0));
+                 (op==MAX5 ? pad!=32'h02020202 : (!local_pool && !ew && pad!=0));
     reg [31:0] cat_limit;
     always @(posedge clk) if (calc_wsize) cat_limit<=xsize+32'h4000;
     // 三个主槽各 1.25 MiB；扩展槽各 64 KiB。双输入拼接的第二路
@@ -185,19 +217,29 @@ module tn_geometry (
     // 权重和量化记录必须完整落在同一个区间。P1 最终版允许在 C 槽尾部
     // 放第二段常量。使用扩展区的图由分配器保证 C 槽的所有活跃张量
     // 只占前 128 KiB。当前指令也检查 C 的读写跨度，禁止越过指令表。
+`ifdef TN_P5
+    // 9*1280*320 + 21-bit base < 2^23. Input axes have already
+    // been limited to 224, so ceil(n/2) needs only an 8-bit adder.
+    wire [31:0] weight_end={9'd0,({2'd0,wb}+wsize[22:0])};
+    wire [15:0] expected_h={8'd0,step2 ? {1'b0,hi[7:1]}+{7'd0,hi[0]} : hi[7:0]};
+    wire [15:0] expected_w={8'd0,step2 ? {1'b0,wi[7:1]}+{7'd0,wi[0]} : wi[7:0]};
+`else
     wire [31:0] weight_end={11'b0,wb}+wsize;
+    wire [15:0] expected_h=step2 ? ((hi+1)>>1) : hi;
+    wire [15:0] expected_w=step2 ? ((wi+1)>>1) : wi;
+`endif
     wire [31:0] quant_end={11'b0,qb}+({22'b0,yo}<<3)+({22'b0,yo}<<2);
 `ifdef TN_MUL
     wire bank2=wb>=21'h18c000 && qb>=21'h18c000 &&
         weight_end<=32'h1d4000 && quant_end<=32'h1d4000 &&
-        (xb!=21'h184000 || xsize<=32'h8000) &&
-        (yb!=21'h184000 || geom<=32'h8000) &&
+        (xslot!=21'h184000 || xsize<=32'h8000) &&
+        (yslot!=21'h184000 || geom<=32'h8000) &&
         (!residual || rb!=21'h184000 || geom<=32'h8000);
 `else
     wire bank2=0;
 `endif
     always @(posedge clk) begin
-        reject_header<= bad_route || !slot(xb) || !slot(yb) || xb==yb ||
+        reject_header<= bad_route || bad_view || bad_ew || !slot(xslot) || !slot(yslot) || xslot==yslot ||
         hi==0 || wi==0 || hi>224 || wi>224 || ci==0 || co==0 || ci>1280 || co>1280 ||
         (op==CONV ? ci!=3 : (!softmax && ci[1:0]!=0)) ||
         (op!=FC && !softmax && co[1:0]!=0) ||
@@ -206,7 +248,7 @@ module tn_geometry (
         reject_stride<=
         (local_pool ? pool_bad : upsample ? (ho!=(hi<<1) || wo!=(wi<<1)) :
           op==GAP ? (ho!=1 || wo!=1 || zx!=zy) :
-          (ho!=(step2 ? ((hi+1)>>1) : hi) || wo!=(step2 ? ((wi+1)>>1) : wi))) ||
+          (ho!=expected_h || wo!=expected_w)) ||
         bad_pad || (relu && lo>high);
         reject_output<=
         ((op==ADD || residual) && (!slot(rb) || rb==yb || d[415] || d[479] ||

@@ -22,6 +22,10 @@ module tn_mul (
     wire ready;
     wire signed [31:0] scaled;
     tn_quant u_scale(.clk(clk),.rst_n(rst_n),.issue(valid),.tag({2'b0,lane}),
+`ifdef TN_P5
+        // Standalone simulations only. P5 routes MUL through tn_post.
+        .bypass_bias(1'b0),.vector_value(32'd0),
+`endif
         .value({{14{product[17]}},product}),.bias(32'd0),.multiplier(multiplier),
         .shift(shift),.valid(ready),.out_tag(tag),.scaled(scaled));
     // 先将缩放结果限制到 [-256,255]，任意 INT8 零点都无法将范围外的值

@@ -6,6 +6,10 @@ module tn_quant (
     input wire clk, rst_n, issue,
     input wire [3:0] tag,
     input wire signed [31:0] value, bias,
+`ifdef TN_P5
+    input wire bypass_bias,
+    input wire signed [31:0] vector_value,
+`endif
     input wire [30:0] multiplier,
     input wire [4:0] shift,
     output wire valid,
@@ -26,7 +30,12 @@ module tn_quant (
         else v<={v[3:0],issue};
     always @(posedge clk) begin
         tags<={tags[15:0],tag};
+`ifdef TN_P5
+        // Each vector operand is already centered. Bypass the MAC adder.
+        a<=bypass_bias ? vector_value : value+bias;
+`else
         a<=value+bias;
+`endif
         b<={1'b0,multiplier};
         s0<=shift;
         p<=a*b;

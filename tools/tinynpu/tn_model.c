@@ -10,8 +10,23 @@
 
 static unsigned align4(unsigned n) { return (n + 3u) & ~3u; }
 static unsigned stride(const tn_op_desc *d) { return (d->cmd >> TN_STEP_SHIFT) & 3u; }
+static unsigned input_pitch(const tn_op_desc *d) {
+    return (d->cmd & TN_F_VIEW) ? d->lhs_mul : align4(d->cin);
+}
+static unsigned output_pitch(const tn_op_desc *d) {
+    return (d->cmd & TN_F_VIEW) ? d->lhs_shift : align4(d->cout);
+}
+static uint32_t input_bytes(const tn_op_desc *d) {
+    return (uint32_t)d->hin * d->win * input_pitch(d);
+}
 static uint32_t output_bytes(const tn_op_desc *d) {
-    return (uint32_t)d->hout * d->wout * align4(d->cout);
+    return (uint32_t)d->hout * d->wout * output_pitch(d);
+}
+
+static uint32_t ew_rhs_bytes(const tn_op_desc *d) {
+    unsigned h = (d->top & TN_EW_BCAST_H) ? 1 : d->hin;
+    unsigned w = (d->top & TN_EW_BCAST_W) ? 1 : d->win;
+    return h * w * ((d->top & TN_EW_BCAST_C) ? 4 : d->cin);
 }
 
 static unsigned kernel_size(unsigned op) {
@@ -56,20 +71,23 @@ static bool valid_scale(uint32_t mul, uint32_t shift) {
 int tn_model_check(tn_model_profile profile, const tn_op_desc *d) {
     static const uint8_t last_op[] = {
         TN_FC, TN_DENSE3, TN_DENSE3, TN_AVGPOOL, TN_DW5, TN_LUT, TN_MUL,
-        TN_MUL, TN_MUL, TN_MUL, TN_SOFTMAX, TN_SOFTMAX, TN_BILINEAR2, TN_BILINEAR2, TN_BILINEAR2
+        TN_MUL, TN_MUL, TN_MUL, TN_SOFTMAX, TN_SOFTMAX, TN_BILINEAR2, TN_BILINEAR2, TN_BILINEAR2,
+        TN_EW
     };
-    _Static_assert(sizeof last_op == TN_MODEL_P4_DENSE + 1, "Missing model opcode limit");
-    if (!d || (unsigned)profile > TN_MODEL_P4_DENSE) return TN_MODEL_INVALID;
+    _Static_assert(sizeof last_op == TN_MODEL_P5 + 1, "Missing model opcode limit");
+    if (!d || (unsigned)profile > TN_MODEL_P5) return TN_MODEL_INVALID;
     unsigned op = d->cmd & 255, s = stride(d);
     bool clip = d->cmd & TN_F_RELU6, add = d->cmd & TN_F_ADD, silu = d->cmd & TN_F_SILU;
+    bool view = d->cmd & TN_F_VIEW;
     bool pool = op == TN_MAXPOOL || op == TN_AVGPOOL;
     bool dw = op == TN_DW || op == TN_DW5;
     bool window = op == TN_CONV3 || dw || op == TN_DENSE3 || op == TN_IM2COL3;
     bool mac = op == TN_CONV3 || dw || op == TN_DENSE3 || op == TN_PW || op == TN_FC;
-    bool rhs = op == TN_ADD || add || op == TN_CONCAT || op == TN_MUL;
+    bool rhs = op == TN_ADD || add || op == TN_CONCAT || op == TN_MUL || op == TN_EW;
 
     /* op_dispatch checks the header first, even on a bad address. */
-    if ((d->cmd & 0xfffcf800u) != TN_ABI_V1 || !op || op > last_op[profile] ||
+    if ((d->cmd & 0xfffcf000u) != TN_ABI_V1 || !op || op > last_op[profile] ||
+        (view && (profile < TN_MODEL_P5 || add || !(op == TN_PW || dw || op == TN_DENSE3))) ||
         (s != 1 && !(s == 2 && (window || pool))) || clip + add + silu > 1 ||
         (clip && !(op == TN_CONV3 || op == TN_PW || dw ||
                    (op == TN_DENSE3 && profile >= TN_MODEL_P2_DENSE))) ||
@@ -104,15 +122,23 @@ int tn_model_check(tn_model_profile profile, const tn_op_desc *d) {
         if (op == TN_BILINEAR2 && (d->win * (ci / 4) > 2047 ||
             d->lhs_mul || d->lhs_shift || d->rhs_mul || d->rhs_shift)) return TN_MODEL_EXEC;
         if (op == TN_GAP) h = w = 1;
-        if (d->hout != h || d->wout != w ||
-            !same_axis(d->hin, d->top, d->bottom, radius, s) ||
-            !same_axis(d->win, d->left, d->right, radius, s))
+        if (d->hout != h || d->wout != w) return TN_MODEL_EXEC;
+        if (op == TN_EW) {
+            if (d->top >> 6 || d->bottom || d->left || d->right) return TN_MODEL_EXEC;
+        } else if (!same_axis(d->hin, d->top, d->bottom, radius, s) ||
+                   !same_axis(d->win, d->left, d->right, radius, s))
             return TN_MODEL_EXEC;
     }
 
+    /* View offsets are relative to the parent slot, never to its next pixel. */
+    if (view && ((op == TN_DENSE3 && d->lhs_mul != ci) || d->lhs_mul > 1280 || d->lhs_shift > 1280 ||
+        d->lhs_mul % 4 || d->lhs_shift % 4 || d->rhs_mul || d->rhs_shift ||
+        (d->x & TN_VIEW_OFFSET_MASK) + ci > d->lhs_mul ||
+        (d->y & TN_VIEW_OFFSET_MASK) + co > d->lhs_shift)) return TN_MODEL_EXEC;
     /* Both resize outputs can exceed 65535 pixels. Check the full physical span. */
-    uint32_t in = (uint32_t)d->hin * d->win * align4(ci), out = output_bytes(d);
-    if (!fits(profile, d->x, in) || !fits(profile, d->y, out) || d->x == d->y ||
+    uint32_t in = input_bytes(d), out = output_bytes(d);
+    uint32_t xb = tn_tensor_base(d, d->x), yb = tn_tensor_base(d, d->y);
+    if (!fits(profile, xb, in) || !fits(profile, yb, out) || xb == yb ||
         (rhs && d->y == d->rhs) || ((clip || op == TN_RELU6) && d->clip_min > d->clip_max))
         return TN_MODEL_EXEC;
     if ((op == TN_ADD || add) && (!fits(profile, d->rhs, out) ||
@@ -125,13 +151,13 @@ int tn_model_check(tn_model_profile profile, const tn_op_desc *d) {
         if (we <= TN_A && qe <= TN_A) return TN_MODEL_OK;
         if (profile < TN_MODEL_MUL || d->weights < TN_PARAM2 || d->qparams < TN_PARAM2 ||
             we > TN_LIST || qe > TN_LIST ||
-            (d->x == TN_C && in > TN_PARAM2 - TN_C) ||
-            ((d->y == TN_C || (add && d->rhs == TN_C)) && out > TN_PARAM2 - TN_C))
+            (xb == TN_C && in > TN_PARAM2 - TN_C) ||
+            ((yb == TN_C || (add && d->rhs == TN_C)) && out > TN_PARAM2 - TN_C))
             return TN_MODEL_EXEC;
         return TN_MODEL_OK;
     }
 
-    if (op != TN_ADD && op != TN_LUT && op != TN_MUL && op != TN_SOFTMAX &&
+    if (op != TN_ADD && op != TN_LUT && op != TN_MUL && op != TN_SOFTMAX && op != TN_EW &&
         d->zx != d->zy) return TN_MODEL_EXEC;
     switch (op) {
     case TN_CONCAT:
@@ -156,6 +182,19 @@ int tn_model_check(tn_model_profile profile, const tn_op_desc *d) {
             !fits(profile, d->rhs, d->rhs_mul == TN_SCALAR ? 4 :
                   d->rhs_mul == TN_CHANNEL ? ci : in)) return TN_MODEL_EXEC;
         break;
+    case TN_EW: {
+        unsigned mode = d->top & TN_EW_MODE_MASK;
+        if (mode > TN_EW_MAX || !fits(profile, d->rhs, ew_rhs_bytes(d)) ||
+            !valid_scale(d->lhs_mul, d->lhs_shift)) return TN_MODEL_EXEC;
+        if (mode == TN_EW_ADD || mode == TN_EW_SUB) {
+            if (d->zx != d->zm || !valid_scale(d->rhs_mul, d->rhs_shift)) return TN_MODEL_EXEC;
+        } else {
+            if (d->rhs_mul || d->rhs_shift) return TN_MODEL_EXEC;
+            if (mode != TN_EW_MUL && (d->zx != d->zr || d->zx != d->zy ||
+                d->lhs_mul != 1 || d->lhs_shift)) return TN_MODEL_EXEC;
+        }
+        break;
+    }
     case TN_SOFTMAX:
         if (d->hin != 1 || d->win != 1 || d->zy != -128 || d->weights > TN_A - 1024 ||
             d->weights != d->qparams || d->lhs_mul || d->lhs_shift || d->rhs_mul || d->rhs_shift)
@@ -171,7 +210,7 @@ int tn_model_layout(tn_model_profile profile, const tn_op_desc *d, tn_model_size
     memset(sizes, 0, sizeof *sizes);
     int err = tn_model_check(profile, d);
     if (err) return err;
-    sizes->x = (uint32_t)d->hin * d->win * align4(d->cin);
+    sizes->x = input_bytes(d);
     sizes->y = output_bytes(d);
     if (d->cmd & TN_F_ADD) sizes->rhs = sizes->y;
     switch (d->cmd & 255) {
@@ -182,6 +221,7 @@ int tn_model_layout(tn_model_profile profile, const tn_op_desc *d, tn_model_size
     case TN_LUT: sizes->weights = d->lhs_mul ? 4096 : 256; break;
     case TN_SOFTMAX: sizes->weights = 1024; break;
     case TN_ADD: sizes->rhs = sizes->y; break;
+    case TN_EW: sizes->rhs = ew_rhs_bytes(d); break;
     case TN_CONCAT: sizes->rhs = sizes->y - sizes->x; break;
     case TN_MUL:
         sizes->rhs = d->rhs_mul == TN_SCALAR ? 4 : d->rhs_mul == TN_CHANNEL ? d->cin : sizes->x;
@@ -219,10 +259,37 @@ static int silu(int q) {
     return (q < 0 ? 0 : q) - correction;
 }
 
-static int residual(const tn_op_desc *d, int lhs, int rhs) {
+static int scaled_sum(const tn_op_desc *d, int lhs, int rhs, bool subtract) {
+    /* Sign-extend both saturated INT32 terms before subtraction and zy. */
     int64_t left = scale(lhs - d->zm, d->lhs_mul, d->lhs_shift);
     int64_t right = scale(rhs - d->zr, d->rhs_mul, d->rhs_shift);
-    return clamp(left + right + d->zy, -128, 127);
+    return clamp((subtract ? left - right : left + right) + d->zy, -128, 127);
+}
+
+static int scaled_mul(const tn_op_desc *d, int lhs, int rhs) {
+    int product = (lhs - d->zx) * (rhs - d->zr);
+    int64_t v = scale(product, d->lhs_mul, d->lhs_shift);
+    return clamp(v + d->zy, -128, 127);
+}
+
+static void elementwise(const tn_op_desc *d, const int8_t *x, const int8_t *rhs, int8_t *y) {
+    unsigned mode = d->top & TN_EW_MODE_MASK;
+    bool bh = d->top & TN_EW_BCAST_H, bw = d->top & TN_EW_BCAST_W, bc = d->top & TN_EW_BCAST_C;
+    unsigned width = bw ? 1 : d->win, pitch = bc ? 4 : d->cin;
+    for (unsigned h = 0; h < d->hin; ++h) {
+        for (unsigned w = 0; w < d->win; ++w) {
+            unsigned pixel = (bh ? 0 : h) * width + (bw ? 0 : w);
+            for (unsigned c = 0; c < d->cin; ++c) {
+                int a = *x++, b = rhs[pixel * pitch + (bc ? 0 : c)];
+                switch (mode) {
+                case TN_EW_ADD: case TN_EW_SUB: *y++ = scaled_sum(d, a, b, mode == TN_EW_SUB); break;
+                case TN_EW_MUL: *y++ = scaled_mul(d, a, b); break;
+                case TN_EW_MIN: *y++ = a < b ? a : b; break;
+                case TN_EW_MAX: *y++ = a > b ? a : b; break;
+                }
+            }
+        }
+    }
 }
 
 static int8_t *at(const tn_model *m, uint32_t address) {
@@ -256,6 +323,7 @@ static int mac(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
     bool wide = op == TN_DENSE3 && d->cin > 140 && !share;
     bool spatial = dw || op == TN_CONV3;
     unsigned depth = dw ? 1 : d->cin, xi = align4(d->cin), yo = align4(d->cout);
+    unsigned xstep = input_pitch(d), ystep = output_pitch(d);
     unsigned pixels = (unsigned)d->hout * d->wout;
 
     /* Match the order of OC4 parameter checks and partial writes on error.
@@ -295,20 +363,20 @@ static int mac(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
                 for (unsigned tap = 0; tap < side * side; ++tap) {
                     int ip = pixel(d, p, tap / side, tap % side);
                     if (ip < 0) continue; /* padding equals zx */
-                    const int8_t *a = x + ip * xi + (dw ? oc : 0);
+                    const int8_t *a = x + ip * xstep + (dw ? oc : 0);
                     const int8_t *w = weights + oc * k + tap * depth * 4;
                     for (unsigned j = 0; j < depth; ++j)
                         for (unsigned i = 0; i < 4; ++i)
                             acc[i] += (a[dw ? i : j] - d->zx) * w[4 * j + i];
                 }
                 for (unsigned i = 0; i < 4; ++i) {
-                    unsigned pos = p * yo + oc + i;
+                    unsigned pos = p * ystep + oc + i;
                     if (oc + i >= d->cout) { y[pos] = d->zy; continue; }
                     int64_t v = scale(acc[i], q[i].mul, q[i].shift);
                     int mid = (d->cmd & TN_F_RELU6) ? clamp(v + d->zm, d->clip_min, d->clip_max)
                                                    : clamp(v + d->zm, -128, 127);
                     if (d->cmd & TN_F_SILU) mid = silu(mid);
-                    y[pos] = rhs ? residual(d, mid, rhs[pos]) : mid;
+                    y[pos] = rhs ? scaled_sum(d, mid, rhs[pos], false) : mid;
                 }
                 ++r->write_words;
             }
@@ -394,7 +462,7 @@ static int execute(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
         return mac(m, d, r);
     case TN_ADD: {
         const int8_t *rhs = at(m, d->rhs);
-        for (unsigned i = 0; i < bytes; ++i) y[i] = residual(d, x[i], rhs[i]);
+        for (unsigned i = 0; i < bytes; ++i) y[i] = scaled_sum(d, x[i], rhs[i], false);
         r->read_words += 2 * words;
         break;
     }
@@ -464,13 +532,16 @@ static int execute(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
         const int8_t *rhs = at(m, d->rhs);
         for (unsigned i = 0; i < bytes; ++i) {
             unsigned j = d->rhs_mul == TN_SCALAR ? 0 : d->rhs_mul == TN_CHANNEL ? i % ci : i;
-            int product = (x[i] - d->zx) * (rhs[j] - d->zr);
-            int64_t v = scale(product, d->lhs_mul, d->lhs_shift);
-            y[i] = clamp(v + d->zy, -128, 127);
+            y[i] = scaled_mul(d, x[i], rhs[j]);
         }
         r->read_words += 2 * words;
         break;
     }
+    case TN_EW:
+        elementwise(d, x, at(m, d->rhs), y);
+        /* A C-broadcast word is reused within each eight-OC4 chunk. */
+        r->read_words += words + ((d->top & TN_EW_BCAST_C) ? pixels * ((ci + 31) / 32) : words);
+        break;
     case TN_SOFTMAX:
         softmax(d, x, y, at(m, d->weights));
         r->read_words += 256 + 3 * words;
@@ -484,7 +555,7 @@ static int execute(const tn_model *m, const tn_op_desc *d, tn_model_result *r) {
 static bool ready(const tn_model *m, tn_model_result *r) {
     if (!r) return false;
     memset(r, 0, sizeof *r);
-    return m && m->sdram && m->bytes >= TN_MODEL_BYTES && (unsigned)m->profile <= TN_MODEL_P4_DENSE;
+    return m && m->sdram && m->bytes >= TN_MODEL_BYTES && (unsigned)m->profile <= TN_MODEL_P5;
 }
 
 static int finish(tn_model_result *r, int err) {
@@ -510,7 +581,8 @@ int tn_model_run(const tn_model *m, uint32_t list, uint32_t count,
         r->index = i;
         int err = execute(m, &d, r);
         if (err) return finish(r, err);
-        if (trace && trace(user, i, &d, at(m, d.y), output_bytes(&d))) return TN_MODEL_TRACE_ERROR;
+        if (trace && trace(user, i, &d, at(m, tn_tensor_base(&d, d.y)), output_bytes(&d)))
+            return TN_MODEL_TRACE_ERROR;
     }
     return finish(r, TN_MODEL_OK);
 }

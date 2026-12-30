@@ -62,7 +62,7 @@ cc -std=c11 -O2 -iquote sdk/include -iquote tools/tinynpu \
 
 [P1 访存构建](npu_p1_memory_zh.md)沿用 `TN_MODEL_P0_TILE`。突发调度和双缓冲保留有效 DMA 字数及错误返回时的已写范围。运行 `TN_P2=p1 bash dv/run_tn_model.sh --rtl` 可对照全部 47 组用例。
 
-[P2 窗口优化](npu_p2_window_zh.md)选择 `TN_MODEL_P2_WINDOW`，新增 `TN_BILINEAR2`，池化快速路径统计窗口覆盖区域的实际读取字数。`TN_P2=p2 bash dv/run_tn_model.sh --rtl` 核对全部 21 个操作码。
+[P2 窗口优化](npu_p2_window_zh.md)选择 `TN_MODEL_P2_WINDOW`，新增 `TN_BILINEAR2`，池化快速路径统计窗口覆盖区域的实际读取字数。`TN_P2=p2 bash dv/run_tn_model.sh --rtl` 核对该配置的 21 个操作码。
 
 | 功能 | 覆盖内容 |
 | --- | --- |
@@ -77,7 +77,9 @@ cc -std=c11 -O2 -iquote sdk/include -iquote tools/tinynpu \
 
 [P4 普通 3×3 卷积](npu_p4_dense_zh.md)使用 `TN_MODEL_P4_DENSE`。当 DENSE3 按空间分块且行距不超过 128 字时，模型按已经到达的输入行计数，跨分块保留行进度。遇到非法量化参数时仅计出错前已经装入的行。长行的请求合并和宽卷积的权重预取不改变 DMA 总字数。
 
-**跨度保护**　P2 窗口版本及 P3、P4 版本根据输入像素数与通道组数校验两种放大的完整输出跨度。旧版 RTL 的 `tn_geometry.opix` 宽度是 16 位。UP2 输出超过 65,535 像素时，硬件的跨度预检可能低估真实长度。C 端始终使用完整长度，越槽时返回错误 4，避免损坏相邻槽。跨指令的张量存活期、第二常量区与 C 槽的复用，以及量化域一致性仍由调用方管理。
+[P5 逐元素运算、广播和通道视图](npu_p5_ew_zh.md)使用 `TN_MODEL_P5`。`tn_model_layout` 对视图返回父张量的完整大小，回调指针指向父张量槽首，未写通道保留原值。实际写入字节数按逻辑通道计算。使用 `bash dv/run_p5.sh` 核对 22 个操作码和通道视图。
+
+**跨度保护**　P2 窗口版本及 P3、P4、P5 版本根据输入像素数与通道组数校验两种放大的完整输出跨度。旧版 RTL 的 `tn_geometry.opix` 宽度是 16 位。UP2 输出超过 65,535 像素时，硬件的跨度预检可能低估真实长度。C 端始终使用完整长度，越槽时返回错误 4，避免损坏相邻槽。跨指令的张量存活期、第二常量区与 C 槽的复用，以及量化域一致性仍由调用方管理。
 
 ## 3. 复跑 C、RTL 和实板
 

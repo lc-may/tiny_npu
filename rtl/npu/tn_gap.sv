@@ -40,7 +40,9 @@ module tn_gap (
             memory[group_no]<=(first ? 25'd0 : sums[i])+{{16{centered[8]}},centered};
     end
     wire [24:0] selected=sums[lane];
+`ifndef TN_P5
     wire [24:0] magnitude=selected[24] ? -selected : selected;
+`endif
     reg [7:0] quotient;
     reg [3:0] div_left;
 `else
@@ -70,14 +72,26 @@ module tn_gap (
             // The integer quotient never exceeds 255. Seed the restoring
             // divider with the high bits, then emit only eight quotient bits.
             neg<=selected[24];
+`ifdef TN_P5
+            // Break RAM read -> lane select -> negate into two cycles.
+            // Reuse the divider registers for the signed input.
+            {remainder,quotient}<=selected;
+            div_left<=9;
+`else
             quotient<=magnitude[7:0];
             remainder<=magnitude[24:8];
             div_left<=8;
+`endif
 `else
             neg<=sums[lane][31];
             quotient<=sums[lane][31] ? -sums[lane] : sums[lane];
             remainder<=0;
             div_left<=32;
+`endif
+`ifdef TN_P5
+        end else if (div_step && div_left==9) begin
+            if (neg) {remainder,quotient}<= -{remainder,quotient};
+            div_left<=8;
 `endif
         end else if (div_step) begin
             remainder<=take ? trial[16:0]-{1'b0,ipix} : trial[16:0];

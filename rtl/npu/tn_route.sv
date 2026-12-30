@@ -133,7 +133,13 @@ module tn_route (
     wire [7:0] act_byte=silu(route_data[7:0]);
     wire lut_read=0;
 `endif
+`ifndef TN_P5
 `ifdef TN_MUL
+    // P5 将 MUL 移到 tn_post，与 ADD 共用量化器。
+`define TN_ROUTE_MUL
+`endif
+`endif
+`ifdef TN_ROUTE_MUL
     // D14 指定 RHS 寻址方式。逐元素连续前进，逐通道在每个像素回卷，
     // 标量重复使用同一个字的低字节。读回后再发射，避免覆盖左操作数。
     localparam [4:0] MUL_REQ=17, MUL_WAIT=18, MUL_RUN=19;
@@ -359,7 +365,7 @@ module tn_route (
                     state<=last_tap ? pool_finish : NEXT_TAP;
                 end else begin
                     route_data<=rdata; lane<=0;
-`ifdef TN_MUL
+`ifdef TN_ROUTE_MUL
                     if (op==19) begin src<=rhs; state<=MUL_REQ; end
                     else
 `endif
@@ -404,7 +410,7 @@ module tn_route (
 `endif
 `endif
             end
-`ifdef TN_MUL
+`ifdef TN_ROUTE_MUL
             MUL_REQ: if (ready) state<=MUL_WAIT;
             MUL_WAIT: if (ack) state<=MUL_RUN;
             MUL_RUN: if (mul_done) begin route_data<=mul_out; state<=WRITE; end
@@ -433,9 +439,10 @@ module tn_route (
             WAIT_W: if (ack) begin
                 dst<=dst+1'b1;
                 if (second) rhs<=rhs+1'b1;
-`ifdef TN_MUL
+`ifdef TN_ROUTE_MUL
                 if (op==19 && !d[449])
                     rhs<=d[448] && g+1'b1==yo ? d[66+:21] : rhs+1'b1;
+`undef TN_ROUTE_MUL
 `endif
                 // Im2col layout is [dy,dx,C]. Pool reduces taps per OC4.
                 if (g+1'b1<(col ? xi : yo)) begin

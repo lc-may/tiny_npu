@@ -2,7 +2,7 @@ param([switch]$CheckOnly, [switch]$Sdram, [switch]$Npu, [switch]$Npu32,
       [switch]$Yolo, [switch]$Silu, [switch]$EarlyWrite, [switch]$RouteReg,
       [switch]$PostOverlap, [switch]$SameUpper,
       [ValidateSet('pool','dw5','lut','mul','full')][string]$P1,
-      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0','p1','p2','p3','p4')][string]$P2)
+      [ValidateSet('timing','dense','reuse','full','full_timed','full_pipe','p0','p1','p2','p3','p4','p5')][string]$P2)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 if ($P2) { $P1='full' }
@@ -48,13 +48,25 @@ if (!$CheckOnly) {
         }
     } finally { Pop-Location }
 }
-if ($P2 -in 'p3','p4' -and (Select-String -Path "$dir\build.log" -Pattern 'EX1998.*[\\/]rtl[\\/]npu[\\/]')) {
+if ($P2 -in 'p3','p4','p5' -and (Select-String -Path "$dir\build.log" -Pattern 'EX1998.*[\\/]rtl[\\/]npu[\\/]')) {
     throw 'Undriven TinyNPU signal in stream build. Check configuration file order.'
 }
 if (!(Test-Path "$base.fs") -or (Select-String -Path "$dir\build.log" -Pattern '^ERROR|EX3988')) {
     throw 'Missing bitstream or invalid ROM initialization'
 }
 $pins=Get-Content "$base.rpt.txt" -Raw
+if ($P2 -eq 'p5') {
+    # Post-route P4 SoC limits, including the unchanged Ibex and Flash XIP.
+    $budget = [ordered]@{Logic=19536; Register=7054; CLS=10179; BSRAM=46; '--SSRAM(RAM16)'=80; DSP=20}
+    foreach ($unit in $budget.Keys) {
+        $pattern = '(?m)^\s*' + [regex]::Escape($unit) + '\s*\|\s*([0-9.]+)'
+        $match = [regex]::Match($pins, $pattern)
+        if (!$match.Success) { throw "Missing P5 $unit count" }
+        $used = [double]::Parse($match.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)
+        if ($used -gt $budget[$unit]) { throw "P5 $unit exceeds P4 budget ($used > $($budget[$unit]))" }
+        Write-Host "$unit $used <= $($budget[$unit])"
+    }
+}
 if ($Npu) {
     $resource=Get-Content "$dir\impl\gwsynthesis\tangnano20k_${variant}_syn_rsc.xml" -Raw
     $lanes=if ($Npu32) {32} else {16}
@@ -67,17 +79,17 @@ if ($Npu) {
         throw "Expected $lanes PADD9 instances in the NPU array. Check input selection."
     }
     Write-Host "Verified $lanes PADD9 and $lanes MULT9X9 instances in u_mac"
-    if ($P2 -in 'p1','p2','p3','p4') {
+    if ($P2 -in 'p1','p2','p3','p4','p5') {
         foreach ($unit in 'u_bl4','u_dma','u_xip') {
             if ($resource -notmatch ('<SubModule name="{0}"' -f $unit)) {
                 throw "$P2 build missing $unit in synthesis report"
             }
         }
-        if ($P2 -in 'p2','p3','p4' -and $resource -notmatch '<SubModule name="u_window"') {
+        if ($P2 -in 'p2','p3','p4','p5' -and $resource -notmatch '<SubModule name="u_window"') {
             throw "$P2 build missing window engine"
         }
-        if ($P2 -eq 'p4' -and $resource -notmatch '<SubModule name="u_dense_rows"') {
-            throw "P4 build missing DENSE3 line buffer"
+        if ($P2 -in 'p4','p5' -and $resource -notmatch '<SubModule name="u_dense_rows"') {
+            throw "$P2 build missing DENSE3 line buffer"
         }
         Write-Host 'Verified BL4 SDRAM, queued DMA and Flash XIP'
     }

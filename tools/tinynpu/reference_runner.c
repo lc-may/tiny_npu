@@ -7,7 +7,9 @@
 #include <string.h>
 
 static uint8_t ram[TN_MODEL_BYTES];
-#ifdef TN_DENSE_ROWS
+#ifdef TN_P5
+static const tn_model model = {ram, sizeof ram, TN_MODEL_P5};
+#elif defined(TN_DENSE_ROWS)
 static const tn_model model = {ram, sizeof ram, TN_MODEL_P4_DENSE};
 #elif defined(TN_STREAM_OPS)
 static const tn_model model = {ram, sizeof ram, TN_MODEL_P3_STREAM};
@@ -104,13 +106,14 @@ int main(int argc, char **argv) {
         count = header.npu_count;
         memcpy(&first, plan + sizeof header, sizeof first);
         if (first.cmd == TN_HYBRID_NPU) memcpy(&first, plan + header.desc_offset, sizeof first);
-        if (first.x != TN_A) return EXIT_FAILURE;
+        if (tn_tensor_base(&first, first.x) != TN_A) return EXIT_FAILURE;
     } else {
         memcpy(&first, plan, sizeof first);
     }
     if (check_params(address, count, bank1, bank2)) return EXIT_FAILURE;
-    size_t input = (size_t)first.hin * first.win * ((first.cin + 3u) & ~3u);
-    if (input > TN_B - TN_A || read_region(argv[4], first.x, input) != input) {
+    size_t pitch = (first.cmd & TN_F_VIEW) ? first.lhs_mul : ((first.cin + 3u) & ~3u);
+    size_t input = (size_t)first.hin * first.win * pitch;
+    if (input > TN_B - TN_A || read_region(argv[4], tn_tensor_base(&first, first.x), input) != input) {
         fprintf(stderr, "invalid input size\n");
         return EXIT_FAILURE;
     }

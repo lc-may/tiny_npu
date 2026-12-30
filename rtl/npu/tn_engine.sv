@@ -51,7 +51,14 @@ module tn_engine (
 `endif
     wire depthwise=op==DW || dw5;
     wire spatial=op==CONV || depthwise;
-    wire vector=(op==ADD || op==RELU);
+`ifdef TN_P5
+    wire binary_op=op==19 || op==22;
+    wire one_scale=op==19 || (op==22 && d[290:288]>=2);
+    // The memory DMA generates the two input address streams for vectors.
+`else
+    wire binary_op=0, one_scale=0;
+`endif
+    wire vector=(op==ADD || op==RELU || binary_op);
     wire [20:0] xb=d[34+:21], rb=d[66+:21], yb=d[98+:21];
     wire [20:0] wb=d[130+:21], qb=d[162+:21];
     wire [15:0] hi=d[192+:16], wi=d[208+:16], ho=d[256+:16], wo=d[272+:16];
@@ -81,7 +88,13 @@ module tn_engine (
     // Keep all patches in X RAM while walking the output groups.
     wire share_patch=d[7:0]==14 && d[224+:16]>140 && d[224+:16]<=452 && d[240+:16]>=8;
     wire [11:0] patch_k={1'b0,d[224+:11]}+{d[224+:9],3'b0};
+`ifdef TN_P5
+    reg [9:0] block_words;
+    always @(posedge clk) if (state==YSIZE)
+        block_words<=share_patch ? patch_k[11:2] : tile_words_calc;
+`else
     wire [9:0] block_words=share_patch ? patch_k[11:2] : tile_words_calc;
+`endif
     reg [11:0] klen;
 `else
     reg [10:0] klen;
@@ -140,9 +153,16 @@ module tn_engine (
 `ifdef TN_STREAM_ROUTE
     wire route=(op>=8 && !dense && !dw5) || op==RELU;
 `else
-    wire route=op>=8 && !dense && !dw5;
+    wire route=op>=8 && !dense && !dw5 && !binary_op;
 `endif
     wire route_req,route_wr,route_done;
+`ifdef TN_P5
+    reg route_finished;
+    always @(posedge clk)
+        route_finished<=state==ROUTE_WAIT && route_done;
+`else
+    wire route_finished=route_done;
+`endif
     wire patch_valid,patch_pad,route_valid,route_pad;
 `ifdef TN_DENSE_ROWS
     reg cached_patch;
@@ -215,6 +235,18 @@ module tn_engine (
     reg [20:0] xp,yp,wp,qp,ybase;
     reg [9:0] og;
     reg [15:0] remaining;
+`ifdef TN_P5
+    // Skip interleaved channels at the end of each PW pixel. DW can use
+    // the existing strided SDRAM reader directly, including long rows.
+    wire [9:0] xstride=d[11] ? {1'b0,d[394:386]} : xi;
+    wire pw_skip=d[11] && op==PW && xstride!=xi;
+    reg [9:0] pw_step;
+    always @(posedge clk) if (state==LAUNCH)
+        pw_step<={1'b0,d[394:386]}-xi_calc+10'd1;
+`else
+    wire [9:0] xstride=xi, pw_step=1;
+    wire pw_skip=0;
+`endif
 `ifdef TN_MEM_DMA
     assign vector_words=vleft;
 `endif
@@ -237,7 +269,7 @@ module tn_engine (
 `endif
     reg [1:0] row, rgb;
 `ifdef TN_MEM_DMA
-    wire merge_x=row==0 && remaining>=4;
+    wire merge_x=row==0 && remaining>=4 && !pw_skip;
     reg merged_x;
     always @(posedge clk) if (state==XREQ && ready) merged_x<=merge_x;
 `endif
@@ -252,7 +284,11 @@ module tn_engine (
     wire tile_full=next_offset+{1'b0,tile_words}>1024;
 `endif
     wire [1:0] last_row=chunk>=4 ? 2'd3 : chunk[1:0]-1'b1;
+`ifdef TN_P5
+    wire [20:0] ystep=d[11] ? {12'b0,d[426:418]} : {11'b0,yo};
+`else
     wire [20:0] ystep={11'b0,yo};
+`endif
     wire [20:0] rptr=rb+(yp-yb);
     wire [20:0] og_ext={11'b0,og};
 
@@ -506,7 +542,7 @@ module tn_engine (
 `else
             VREQ, GREQ: word_addr=xp;
 `endif
-            PATCH: begin read_count=wi[10:0]; read_stride=xi; end
+            PATCH: begin read_count=wi[10:0]; read_stride=xstride; end
 `ifdef TN_MEM_DMA
             ZERO: begin req=next_weights; word_addr=wp; read_count=klen[10:0]; end
 `ifdef TN_DENSE_ROWS
@@ -595,7 +631,7 @@ module tn_engine (
                 end
                 XREQ: if (ready) state<=XWAIT;
                 XWAIT: if (tile_valid) begin
-                    xp<=xp+1'b1;
+                    xp<=xp+((pw_skip && inner+1'b1=={1'b0,tile_words}) ? {11'b0,pw_step} : 21'd1);
                     if (inner+1'b1=={1'b0,tile_words}) begin
 `ifdef TN_MEM_DMA
                         state<=(dense || (merged_x && row!=3)) ? XWAIT : XREQ;
@@ -714,7 +750,7 @@ module tn_engine (
                 end
                 PATCH: if (ready) state<=PATCH_WAIT;
                 PATCH_WAIT: if (ack) begin
-                    xp<=xp+{11'b0,xi}; col<=col+1'b1;
+                    xp<=xp+{11'b0,xstride}; col<=col+1'b1;
                     if (col==last_data_col) state<=PAD;
                 end
                 PATCH_STEP: begin
@@ -777,11 +813,11 @@ module tn_engine (
                 // 逐元素裁剪直接写回；ADD 和融合残差再读右侧输入，先后发射两路缩放。
                 VREQ: if (ready) state<=VWAIT;
                 VWAIT: if (ack) begin
-                    xp<=xp+1'b1; state<=op==ADD ? RREQ : YREQ;
+                    xp<=xp+1'b1; state<=op==RELU ? YREQ : RREQ;
                 end
                 RREQ: if (ready) state<=RWAIT;
                 RWAIT: if (ack) begin
-                    issue_no<=0; state<=JOIN;
+                    issue_no<=one_scale ? 4'd4 : 4'd0; state<=JOIN;
                 end
                 JOIN: begin
                     issue_no<=issue_no+1'b1;
@@ -888,7 +924,7 @@ module tn_engine (
                 ROUTE_START: state<=dense ? TILE : ROUTE_WAIT;
                 ROUTE_WAIT:
 `ifdef TN_WINDOW_FAST
-                    if (window ? win_done : route_done) state<=DONE;
+                    if (window ? win_done : route_finished) state<=DONE;
 `else
                     if (route_done) state<=DONE;
 `endif

@@ -15,7 +15,7 @@ typedef enum {
     TN_MODEL_BASELINE, TN_MODEL_YOLO, TN_MODEL_SILU, TN_MODEL_POOL,
     TN_MODEL_DW5, TN_MODEL_LUT, TN_MODEL_MUL, TN_MODEL_P1_FULL,
     TN_MODEL_P2_DENSE, TN_MODEL_P2_REUSE, TN_MODEL_FULL_PIPE, TN_MODEL_P0_TILE,
-    TN_MODEL_P2_WINDOW, TN_MODEL_P3_STREAM, TN_MODEL_P4_DENSE
+    TN_MODEL_P2_WINDOW, TN_MODEL_P3_STREAM, TN_MODEL_P4_DENSE, TN_MODEL_P5
 } tn_model_profile;
 
 typedef struct {
@@ -34,6 +34,7 @@ enum tn_model_error {
 };
 
 /* Called before the next command reuses a slot. Copy output to retain it.
+ * For TN_F_VIEW this is the entire parent Y including unchanged channels.
  * A nonzero return stops the host run with TN_MODEL_TRACE_ERROR. */
 typedef int (*tn_model_trace)(void *user, uint32_t index, const tn_op_desc *d,
                               const int8_t *output, size_t bytes);
@@ -42,7 +43,8 @@ typedef int (*tn_model_trace)(void *user, uint32_t index, const tn_op_desc *d,
  * checked at execution, including physical padding lanes of the last OC4. */
 int tn_model_check(tn_model_profile profile, const tn_op_desc *d);
 
-/* Required byte spans at the five descriptor addresses, including padding. */
+/* Required byte spans including padding. X and Y spans start at
+ * tn_tensor_base(d, address) and cover the whole parent for TN_F_VIEW. */
 typedef struct {
     uint32_t x, rhs, y, weights, qparams;
 } tn_model_sizes;

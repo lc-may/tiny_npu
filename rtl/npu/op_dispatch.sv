@@ -39,7 +39,11 @@ module op_dispatch (
 `ifdef TN_MUL
 `ifdef TN_P2_SOFTMAX
 `ifdef TN_WINDOW_FAST
+`ifdef TN_P5
+    localparam MAX_OP=22;
+`else
     localparam MAX_OP=21;
+`endif
 `else
     localparam MAX_OP=20;
 `endif
@@ -62,7 +66,11 @@ module op_dispatch (
     localparam MAX_OP=14;
     wire local_pool=0, wide_dw=0;
 `endif
+`ifdef TN_P5
+    wire extra_rhs=opcode==9 || opcode==19 || opcode==22;
+`else
     wire extra_rhs=opcode==9 || opcode==19;
+`endif
     wire extra_step=opcode==12 || opcode==14 || local_pool || wide_dw;
     wire has_weights=opcode<=3 || opcode==7 || opcode==14 || wide_dw || opcode==18 || opcode==20;
 `else
@@ -83,7 +91,14 @@ module op_dispatch (
     // 编译器必须保证分支数据仍然存活，且权重和各张量采用相容的量化参数。
 `ifdef TN_FUSE_SILU
     // SiLU uses signed Q4.4 on both sides of the activation.
+`ifdef TN_P5
+    // Channel views are supported on PW/DW/DW5 and DENSE3 outputs. The residual operand
+    // always uses the tightly packed result layout and cannot use a view.
+    wire bad_flags = (d[0] & 32'h00fc_f000)!=0 ||
+        (d[0][11] && ((opcode!=2 && opcode!=3 && opcode!=14 && !wide_dw) || flags[1])) ||
+`else
     wire bad_flags = (d[0] & 32'h00fc_f800)!=0 ||
+`endif
         (d[0][10] && (flags!=0 || (opcode!=2 && opcode!=3 && opcode!=14 && !wide_dw) ||
                       d[10][15:8]!=0 || d[10][31:24]!=0));
 `else

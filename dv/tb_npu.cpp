@@ -12,7 +12,9 @@ using Vapb_tiny_npu = Vtb_tn_stream;
 #ifdef TN_CHECK_MODEL
 #include <algorithm>
 #include "tn_model.h"
-#ifdef TN_DENSE_ROWS
+#ifdef TN_P5
+static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P5};
+#elif defined(TN_DENSE_ROWS)
 static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P4_DENSE};
 #elif defined(TN_STREAM_OPS)
 static const tn_model model{reinterpret_cast<uint8_t *>(ram), sizeof ram, TN_MODEL_P3_STREAM};
@@ -535,6 +537,35 @@ static void check_model_errors() {
     run(1,true);
     assert(read_reg(40)==10 && read_reg(36)==160+2*(64+12));
 #endif
+#ifdef TN_P5
+    auto invalid_p5=[&](tn_op_desc op, unsigned status=0x404) {
+        memcpy(mem+(LIST-BASE),&op,64);
+        run(1,true,status);
+        assert(read_reg(36)==0 && read_reg(40)==0);
+    };
+    d={};
+    d.cmd=TN_ABI_V1 | (1u<<TN_STEP_SHIFT) | TN_EW;
+    d.hin=d.hout=32; d.win=d.wout=33; d.cin=d.cout=64;
+    d.x=TN_A; d.y=TN_B; d.rhs=TN_C;
+    d.top=5; invalid_p5(d);
+    d.top=64; invalid_p5(d);
+    d.top=TN_EW_MIN; invalid_p5(d); // needs unit multiplier
+    d.lhs_mul=1; d.zr=1; invalid_p5(d);
+    d.top=TN_EW_MUL; d.rhs_mul=1; invalid_p5(d);
+    d.rhs_mul=0; d.top=0; d.rhs=TN_YOLO_SCRATCH; invalid_p5(d);
+    d.top=TN_EW_BCAST_C; d.rhs=TN_B; invalid_p5(d);
+    d.cmd=TN_ABI_V1 | (1u<<TN_STEP_SHIFT) | TN_PW | TN_F_VIEW;
+    d.weights=BASE; d.qparams=BASE+4096; d.top=0;
+    d.x=TN_A+4; d.y=TN_B+4;
+    d.lhs_mul=64; d.lhs_shift=68; invalid_p5(d); // input offset overrun
+    d.lhs_mul=68; d.lhs_shift=64; invalid_p5(d);
+    d.lhs_shift=1280; invalid_p5(d); // parent span exceeds 1.25 MiB
+    d.lhs_shift=72; d.y=TN_A+8; invalid_p5(d); // alias by slot
+    d.y=TN_B; d.rhs_shift=1; invalid_p5(d);
+    d.rhs_shift=0; d.cmd|=TN_F_ADD; invalid_p5(d,0x204);
+    d.cmd=TN_ABI_V1 | (1u<<TN_STEP_SHIFT) | TN_DENSE3 | TN_F_VIEW;
+    d.top=d.bottom=d.left=d.right=1; invalid_p5(d); // DENSE3 cannot gather X
+#endif
     puts("PASS C/RTL errors: status, index, partial writes, DMA word counts");
 }
 #endif
@@ -559,9 +590,14 @@ static void check(const char *path) {
             else bank1=std::max(bank1,size_t(end-BASE));
         }
         if (i==0) {
-            load_exact(prefix+".rgbx",tensor(d.x,sizes.x),sizes.x);
+            load_exact(prefix+".rgbx",tensor(tn_tensor_base(&d,d.x),sizes.x),sizes.x);
             if (sizes.rhs && d.rhs!=d.x)
                 load_exact(prefix+".rhs",tensor(d.rhs,sizes.rhs),sizes.rhs);
+            // Two-input LUT -> ADD subtraction reference. The second
+            // external input is consumed only by the ADD, never by LUT.
+            if ((d.cmd&255)==TN_LUT && count==2 && (ops[1].cmd&255)==TN_ADD &&
+                d.rhs==TN_C && ops[1].x==TN_C)
+                load_exact(prefix+".rhs",tensor(TN_C,sizes.x),sizes.x);
         }
     }
     load_exact(prefix+".params",ram,bank1);
@@ -623,7 +659,7 @@ static void check(const char *path) {
     }
     auto compare=[&](unsigned i) {
         auto &v=gold[i];
-        auto a=mem+(ops[i].y-BASE);
+        auto a=mem+(tn_tensor_base(&ops[i],ops[i].y)-BASE);
         if (trace && fwrite(a,1,v.size(),trace)!=v.size()) abort();
         if (memcmp(a,v.data(),v.size())) for(size_t j=0;j<v.size();j++) {
             if (a[j]==v[j]) continue;
@@ -647,7 +683,14 @@ static void check(const char *path) {
     }
     compare(n);
     if (trace && fclose(trace)) abort();
+#ifdef TN_P5
+    // A view trace includes the untouched channels of its parent.
+    size_t written=0;
+    for (unsigned i=0;i<count;i++) written+=size_t(ops[i].hout)*ops[i].wout*align4(ops[i].cout);
+    assert(read_reg(40)*4==written);
+#else
     assert(read_reg(40)*4==total);
+#endif
 #ifdef TN_CHECK_MODEL
     if (result.read_words!=read_reg(36) || result.write_words!=read_reg(40)) {
         fprintf(stderr,"%s DMA mismatch: C R%u W%u, RTL R%u W%u\n",path,
