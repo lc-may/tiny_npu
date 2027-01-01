@@ -1,0 +1,111 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=B63E1FE66CB7FD58A69D26BC3AC3201C21BCCA795DCBBA2BE86EB10AA8840438 repeat=1
+firmware_sha256=94985e395b41944c0778bb6e6f45e461afade2d85cefdf8bd9b43c95179e833b
+simulation_sha256=D73D33B89340FCD99D221BF2655187FE398B6716559ED9193B9E3238197C4B4D
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W p4_espdet_pico_224_224_cat.params addr=0x30000000 bytes=412176 crc=246DB2B6 PASS
+W p4_espdet_pico_224_224_cat.image addr=0x30390000 bytes=200704 crc=2DC8C52C PASS
+W p4_espdet_pico_224_224_cat.cmd addr=0x30750000 bytes=4112 crc=8F499609 PASS
+p4_espdet_pico_224_224_cat-npu rc=0 status=2 index=133 cycles=7731680 fetch=3539 exec=7728007 reads=1123548 writes=659638 hz=54000000 cpu_ticks=3866048
+head stride=1 bytes=784 crc=1B71A3EB
+head stride=1 bytes=2048 crc=3ED126C9
+head stride=1 bytes=1088 crc=04C7A155
+head stride=1 bytes=2048 crc=C2E3A0D3
+head stride=1 bytes=1088 crc=661A72C5
+head stride=1 bytes=784 crc=52FE754D
+head stride=1 bytes=196 crc=9CA13247
+head stride=1 bytes=196 crc=F628EB9D
+p4_espdet_pico_224_224_cat-npu matched=8232 bytes PASS
+W s3_espdet_pico_224_224_cat.params addr=0x30000000 bytes=411920 crc=A04A2739 PASS
+W s3_espdet_pico_224_224_cat.image addr=0x30390000 bytes=200704 crc=2DC8C52C PASS
+W s3_espdet_pico_224_224_cat.cmd addr=0x30750000 bytes=4072 crc=B982BADF PASS
+s3_espdet_pico_224_224_cat-npu rc=0 status=2 index=132 cycles=7655753 fetch=3509 exec=7652111 reads=1120348 writes=656502 hz=54000000 cpu_ticks=3828082
+head stride=1 bytes=784 crc=7F6A67B6
+head stride=1 bytes=2048 crc=0B6D94E3
+head stride=1 bytes=1088 crc=28232C3E
+head stride=1 bytes=196 crc=01882319
+head stride=1 bytes=784 crc=8477B29B
+head stride=1 bytes=196 crc=649EE8CA
+head stride=1 bytes=2048 crc=2AA6B840
+head stride=1 bytes=1088 crc=F88E7DC8
+s3_espdet_pico_224_224_cat-npu matched=8232 bytes PASS
+W p4_espdet_pico_224_224_dog.params addr=0x30000000 bytes=411408 crc=39B4D0A1 PASS
+W p4_espdet_pico_224_224_dog.image addr=0x30390000 bytes=200704 crc=8245E0E5 PASS
+W p4_espdet_pico_224_224_dog.cmd addr=0x30750000 bytes=3956 crc=A2B8E1F4 PASS
+p4_espdet_pico_224_224_dog-npu rc=0 status=2 index=127 cycles=7733636 fetch=3406 exec=7730102 reads=1121396 writes=657678 hz=54000000 cpu_ticks=3867032
+head stride=1 bytes=196 crc=A143168D
+head stride=1 bytes=784 crc=5BF50743
+head stride=1 bytes=196 crc=0D4DF009
+head stride=1 bytes=784 crc=3FFA3573
+head stride=1 bytes=2048 crc=1BFDF08C
+head stride=1 bytes=1088 crc=14AD2E2A
+head stride=1 bytes=2048 crc=E0BC7990
+head stride=1 bytes=1088 crc=1E0532E2
+p4_espdet_pico_224_224_dog-npu matched=8232 bytes PASS
+W s3_espdet_pico_224_224_dog.params addr=0x30000000 bytes=412432 crc=5805B86B PASS
+W s3_espdet_pico_224_224_dog.image addr=0x30390000 bytes=200704 crc=8245E0E5 PASS
+W s3_espdet_pico_224_224_dog.cmd addr=0x30750000 bytes=4096 crc=927A9AA6 PASS
+s3_espdet_pico_224_224_dog-npu rc=0 status=2 index=131 cycles=7811126 fetch=3520 exec=7807474 reads=1124788 writes=660814 hz=54000000 cpu_ticks=3905777
+head stride=1 bytes=196 crc=A143168D
+head stride=1 bytes=2048 crc=E0BC7990
+head stride=1 bytes=1088 crc=1E0532E2
+head stride=1 bytes=784 crc=FC7F2FCF
+head stride=1 bytes=784 crc=A45E3090
+head stride=1 bytes=2048 crc=FEBADA43
+head stride=1 bytes=1088 crc=1D2A2F33
+head stride=1 bytes=196 crc=4596E746
+s3_espdet_pico_224_224_dog-npu matched=8232 bytes PASS
+W p4_espdet_pico_224_224_hand.params addr=0x30000000 bytes=411408 crc=883DC68B PASS
+W p4_espdet_pico_224_224_hand.image addr=0x30390000 bytes=200704 crc=E5D71F81 PASS
+W p4_espdet_pico_224_224_hand.cmd addr=0x30750000 bytes=3960 crc=16E5D407 PASS
+p4_espdet_pico_224_224_hand-npu rc=0 status=2 index=127 cycles=7517074 fetch=3406 exec=7513540 reads=1112380 writes=648662 hz=54000000 cpu_ticks=3758751
+head stride=1 bytes=784 crc=89035885
+head stride=1 bytes=2048 crc=FAD0C739
+head stride=1 bytes=1088 crc=A920D619
+head stride=1 bytes=784 crc=05A4E21E
+head stride=1 bytes=196 crc=2C47AEBC
+head stride=1 bytes=196 crc=15381CAA
+head stride=1 bytes=2048 crc=0E88EB29
+head stride=1 bytes=1088 crc=11AED5B3
+p4_espdet_pico_224_224_hand-npu matched=8232 bytes PASS
+W s3_espdet_pico_224_224_hand.params addr=0x30000000 bytes=411408 crc=9FE7C249 PASS
+W s3_espdet_pico_224_224_hand.image addr=0x30390000 bytes=200704 crc=E5D71F81 PASS
+W s3_espdet_pico_224_224_hand.cmd addr=0x30750000 bytes=3960 crc=16E5D407 PASS
+s3_espdet_pico_224_224_hand-npu rc=0 status=2 index=127 cycles=7517072 fetch=3406 exec=7513538 reads=1112380 writes=648662 hz=54000000 cpu_ticks=3758751
+head stride=1 bytes=196 crc=FFCD93A1
+head stride=1 bytes=784 crc=E2A00BEF
+head stride=1 bytes=196 crc=920E7A59
+head stride=1 bytes=2048 crc=A1073D5B
+head stride=1 bytes=1088 crc=91C31D0F
+head stride=1 bytes=2048 crc=E344CAEB
+head stride=1 bytes=1088 crc=4E00C873
+head stride=1 bytes=784 crc=3BE965FA
+s3_espdet_pico_224_224_hand-npu matched=8232 bytes PASS
+W p4_espdet_pico_224_224_face.params addr=0x30000000 bytes=390144 crc=23E28A4D PASS
+W p4_espdet_pico_224_224_face.image addr=0x30390000 bytes=200704 crc=0A58E7D7 PASS
+W p4_espdet_pico_224_224_face.cmd addr=0x30750000 bytes=4168 crc=D3CEA719 PASS
+p4_espdet_pico_224_224_face-npu rc=0 status=2 index=136 cycles=8782882 fetch=3591 exec=8779154 reads=1211056 writes=728238 hz=54000000 cpu_ticks=4391668
+head stride=1 bytes=2048 crc=7101F175
+head stride=1 bytes=1088 crc=B6A8610E
+head stride=1 bytes=196 crc=C0E1AE57
+head stride=1 bytes=784 crc=9FFF357C
+head stride=1 bytes=196 crc=A143168D
+head stride=1 bytes=784 crc=99D4F8B2
+head stride=1 bytes=2048 crc=2F54FE28
+head stride=1 bytes=1088 crc=A899596D
+p4_espdet_pico_224_224_face-npu matched=8232 bytes PASS
+W s3_espdet_pico_224_224_face.params addr=0x30000000 bytes=390144 crc=F10F3D0A PASS
+W s3_espdet_pico_224_224_face.image addr=0x30390000 bytes=200704 crc=0A58E7D7 PASS
+W s3_espdet_pico_224_224_face.cmd addr=0x30750000 bytes=4168 crc=D3CEA719 PASS
+s3_espdet_pico_224_224_face-npu rc=0 status=2 index=136 cycles=8782880 fetch=3591 exec=8779152 reads=1211056 writes=728238 hz=54000000 cpu_ticks=4391668
+head stride=1 bytes=196 crc=A143168D
+head stride=1 bytes=196 crc=7D819C1D
+head stride=1 bytes=2048 crc=E0BC7990
+head stride=1 bytes=1088 crc=1E0532E2
+head stride=1 bytes=784 crc=EABAD31E
+head stride=1 bytes=2048 crc=4F267C98
+head stride=1 bytes=1088 crc=EA770EAB
+head stride=1 bytes=784 crc=84235C00
+s3_espdet_pico_224_224_face-npu matched=8232 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

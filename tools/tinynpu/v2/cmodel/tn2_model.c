@@ -119,8 +119,6 @@ static int8_t post(int32_t dot, int64_t mul, const tn_qparam *q, const tn_op_des
     return (int8_t)(code < lo ? lo : code > hi ? hi : code);
 }
 
-/* PReLU is a single 1x1 depthwise sweep. The sign test is on the MAC
- * snapshot before the bias adder. The ordinary DW qparam checks still apply. */
 /* V2 extended GAP. Sum in a signed domain, round once after scaling.
  * Hardware uses a restoring divider and one's complements for negatives. */
 static int reduction(const tn_model *model, const tn_op_desc *d, tn_model_result *r) {
@@ -147,6 +145,8 @@ static int reduction(const tn_model *model, const tn_op_desc *d, tn_model_result
 }
 
 
+/* PReLU is a single 1x1 depthwise sweep. The sign test is on the MAC
+ * snapshot before the bias adder. The ordinary DW qparam checks still apply. */
 static int prelu(const tn_model *model, const tn_op_desc *d, tn_model_result *r) {
     int err = tn_model_check(d);
     if (err) return err;
@@ -180,9 +180,6 @@ static int prelu(const tn_model *model, const tn_op_desc *d, tn_model_result *r)
 /* Functional schedule, independent of DMA latency. Stripe successive pixels
  * over the four X banks. Each tile fetches all its OC4 groups again. */
 static int pointwise(const tn_model *model, const tn_op_desc *d, tn_model_result *r) {
-    int err = tn_model_check(d);
-    if (err) return err;
-
     const uint8_t *x = model->sdram + (d->x - TN_MODEL_BASE);
     const uint8_t *weights = model->sdram + (d->weights - TN_MODEL_BASE);
     const uint8_t *params = model->sdram + (d->qparams - TN_MODEL_BASE);
@@ -233,6 +230,31 @@ static int pointwise(const tn_model *model, const tn_op_desc *d, tn_model_result
     return TN_MODEL_OK;
 }
 
+/* One Q20 exponent table for all contiguous rows. Q0.7 results round
+ * positive half ties up and saturate at 127, including unit probability. */
+static void row_softmax(const tn_model *model, const tn_op_desc *d, tn_model_result *r) {
+    const int8_t *x = (const int8_t *)(model->sdram + (d->x - TN_MODEL_BASE));
+    int8_t *y = (int8_t *)(model->sdram + (d->y - TN_MODEL_BASE));
+    uint32_t lut[256];
+    memcpy(lut, model->sdram + (d->weights - TN_MODEL_BASE), sizeof lut);
+    for (unsigned i = 0; i < 256; ++i)
+        if (lut[i] > (1u << 20)) lut[i] = 1u << 20;
+    unsigned words = d->win * (d->cin / 4);
+    r->read_words += 256 + 3 * words;
+    r->write_words += words;
+    for (unsigned row = 0; row < d->win; ++row, x += d->cin, y += d->cin) {
+        int maximum = -128;
+        uint32_t sum = 0;
+        for (unsigned i = 0; i < d->cin; ++i)
+            if (x[i] > maximum) maximum = x[i];
+        for (unsigned i = 0; i < d->cin; ++i) sum += lut[maximum - x[i]];
+        for (unsigned i = 0; i < d->cin; ++i) {
+            uint32_t code = sum ? (128 * lut[maximum - x[i]] + sum / 2) / sum : 0;
+            y[i] = (int8_t)(code > 127 ? 127 : code);
+        }
+    }
+}
+
 static int execute_descriptor(void *context, uint32_t index, const tn_op_desc *desc) {
     run_context *run = (run_context *)context;
     int err;
@@ -242,8 +264,30 @@ static int execute_descriptor(void *context, uint32_t index, const tn_op_desc *d
 #else
     const int replay_p7 = 0;
 #endif
+    tn_op_desc layout = *desc;
     unsigned op = desc->cmd & 255u;
-    if (!replay_p7 && (op == TN_PW || op == TN_DW) && (desc->cmd & TN_F_SILU) &&
+    int dynamic_pw = !replay_p7 && op == TN_PW && desc->rhs_shift == 0x4d4d;
+    if (dynamic_pw) {
+        /* Check K*N against one scratch slot with the existing validator.
+         * Preserve malformed-address error priority before substituting D4. */
+        if (desc->weights >= TN_MODEL_BASE && desc->weights - TN_MODEL_BASE < TN_MODEL_BYTES &&
+            !(desc->weights & 3u))
+            layout.weights = TN_A - TN_YOLO_SLOT_BYTES;
+        err = tn_model_check(&layout);
+        if (err) return err;
+        if ((desc->cmd & 0xff00u) || desc->weights < TN_YOLO_SCRATCH ||
+            desc->weights % TN_YOLO_SLOT_BYTES || desc->weights == desc->x || desc->weights == desc->y)
+            return TN_MODEL_EXEC;
+        err = pointwise(run->model, desc, run->result);
+    } else if (!replay_p7 && op == TN_SOFTMAX && desc->rhs_shift == 0x534d) {
+        layout.cmd = (desc->cmd & ~255u) | TN_LUT;
+        err = tn_model_check(&layout);
+        if (err) return err;
+        if (desc->hin != 1 || desc->zy || desc->weights > TN_A - 1024u ||
+            desc->lhs_mul || desc->lhs_shift || desc->rhs_mul)
+            return TN_MODEL_EXEC;
+        row_softmax(run->model, desc, run->result);
+    } else if (!replay_p7 && (op == TN_PW || op == TN_DW) && (desc->cmd & TN_F_SILU) &&
         !(desc->cmd & (TN_F_ADD | TN_F_VIEW)) && desc->rhs_shift == 0x004c5554u) {
         /* Quantize and clip first. The lookup uses the literal int8 bit pattern. */
         tn_op_desc plain = *desc;
@@ -273,6 +317,8 @@ static int execute_descriptor(void *context, uint32_t index, const tn_op_desc *d
         desc->rhs_shift == 0x00524544u && (desc->lhs_mul & 0xffffu)) {
         err = reduction(run->model, desc, run->result);
     } else if (!replay_p7 && (desc->cmd & 255u) == TN_PW && !(desc->cmd & (TN_F_ADD | TN_F_VIEW | TN_F_SILU))) {
+        err = tn_model_check(desc);
+        if (err) return err;
         err = pointwise(run->model, desc, run->result);
     } else {
         tn_model_result step;
@@ -285,7 +331,6 @@ static int execute_descriptor(void *context, uint32_t index, const tn_op_desc *d
 
     /* A view's trace spans the entire parent, including untouched channels. */
     tn_model_sizes sizes;
-    tn_op_desc layout = *desc;
     if (!replay_p7) tn_model_add16_layout(&layout);
     err = tn_model_layout(&layout, &sizes);
     if (err) return err;

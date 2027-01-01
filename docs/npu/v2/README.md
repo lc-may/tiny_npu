@@ -1,5 +1,7 @@
 # TinyNPU v2 开发与验证
 
+- ESP-DL 的 [P0 算子融合](espdl_p0_zh.md)、[P1 归约与预取](espdl_p1_zh.md)、[P2 动态矩阵、逐行 Softmax 与 UART 启动](espdl_p2_zh.md)均有独立实板报告。P2 完成 33 份整网三端验证，NPU 存储上限 31,337 B。v2 现为 UART 加载至 SRAM，构建时使用 `-Npu -NpuVersion 2`。
+
 - [ESP-DL 转换、模型验证与公开数据对照](espdl_zh.md)覆盖 55 份模型文件，附[单文件转换命令](../../../tools/tinynpu/v2/espdl/README.md)及[受阻模型分析](espdl_rtl_zh.md)。
 
 `feature/npu-v2` 的[紧凑版计算引擎](compact_zh.md)将 NPU 的物理存储上限降至 **31,326 B**，通过 54 MHz 布局布线和 [506 个 C、BL4 DV、FPGA 用例](../../../evaluation/npu/v2/reports/v2_slim_gate.txt)，含重复测量共 546 次实板执行。[五网和 ped035 的实板周期](../../../evaluation/npu/v2/reports/v2_slim_summary.csv)均低于 Vela 5.3.0 对 U55-32 Deep 和 High End 的整网估算。三端一致性、跨框架数值和整网周期分别验收。

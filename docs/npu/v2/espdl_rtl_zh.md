@@ -1,5 +1,7 @@
 # ESP-DL 24 份受阻模型的 TinyNPU v2 映射分析
 
+> 本文对应 `914cbef`。P2 已完成其中两份 YOLO11n COCO-320 INT8 检测图的适配。其余 22 份的最新编译结果和限制见 [P2 报告](espdl_p2_zh.md)。
+
 以 [ESP-DL 固定提交](https://github.com/espressif/esp-dl/tree/11edaa0007937e5a5173cc5d16f1caf828111c52/models) 的 [55 份二进制清单](../../../evaluation/npu/v2/reports/espdl_inventory.csv) 为准。**31 份进入全图验证范围**，包括首批 9 个视觉组件的 30 份文件和 P4 的 `pp_ocr_v6_rec_s8`。本文逐项分析另外 **24 份受阻模型**，并保留 INT8 OCR 识别的改写方法供对照。[官方模型计时](espdl_public_zh.md)和此处的可行性分析均不能代替 TinyNPU 实测。55 份文件均未内嵌测试向量。
 
 - **1 份 INT8 OCR 检测** 需要分块，尤其要避免在内存中展开插零张量。可以优先尝试图改写。

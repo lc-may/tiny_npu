@@ -24,6 +24,11 @@ module tn_softmax (
     reg [4:0] state;
     wire [20:0] x_base=d[34+:21];
     wire [10:0] channels=d[224+:11];
+    // Geometry admits only D15=0 (legacy) or 0x534d (row Q0.7).
+    // Reuse the table loader counter for rows once the table is resident.
+    wire row_mode=d[480];
+    wire [7:0] limit={~row_mode,7'h7f};
+    reg [20:0] row_base;
     reg [20:0] read_ptr, write_ptr;
     reg [7:0] table_index;
     reg [10:0] remaining;
@@ -59,6 +64,7 @@ module tn_softmax (
         if (!rst_n) state<=IDLE;
         else if (start) begin
             read_ptr<=d[130+:21];
+            row_base<=x_base;
             write_ptr<=d[98+:21];
             table_index<=0;
             maximum<=-8'sd128;
@@ -71,6 +77,7 @@ module tn_softmax (
                 table_index<=table_index+1'b1;
                 read_ptr<=read_ptr+1'b1;
                 if (table_index==255) begin
+                    table_index<=row_mode ? d[208+:8] : 8'd1;
                     read_ptr<=x_base;
                     state<=MAX_REQ;
                 end else state<=TABLE_REQ;
@@ -89,7 +96,7 @@ module tn_softmax (
                 remaining<=remaining-1'b1;
                 lane<=lane+1'b1;
                 if (remaining==1) begin
-                    read_ptr<=x_base;
+                    read_ptr<=row_base;
                     remaining<=channels;
                     state<=SUM_REQ;
                 end else if (lane==3) state<=MAX_REQ;
@@ -108,7 +115,7 @@ module tn_softmax (
                 remaining<=remaining-1'b1;
                 lane<=lane+1'b1;
                 if (remaining==1) begin
-                    read_ptr<=x_base;
+                    read_ptr<=row_base;
                     remaining<=channels;
                     state<=OUT_REQ;
                 end else state<=lane==3 ? SUM_REQ : SUM_LOOKUP;
@@ -125,14 +132,14 @@ module tn_softmax (
             DIV_START: begin
                 remainder<={10'b0,exp_value};
                 quotient<=0;
-                div_bit<=0;
+                div_bit<={2'b0,row_mode};
                 // 合法表的 delta=0 项为 2^20，总和至少为 2^20。
                 // 防护损坏的全零表，避免出现无定义的除零。
                 if (sum==0 || exp_value==0) begin
                     probability<=0;
                     state<=PACK;
                 end else if ({10'b0,exp_value}>=sum) begin
-                    probability<=255;
+                    probability<=limit;
                     state<=PACK;
                 end else state<=DIV_STEP;
             end
@@ -143,11 +150,11 @@ module tn_softmax (
                 if (div_bit==7) state<=DIV_ROUND;
             end
             DIV_ROUND: begin
-                probability<=subtract_ok && quotient!=255 ? quotient+1'b1 : quotient;
+                probability<=subtract_ok && quotient!=limit ? quotient+1'b1 : quotient;
                 state<=PACK;
             end
             PACK: begin
-                output_word[lane*8+:8]<=probability^8'h80;
+                output_word[lane*8+:8]<=probability^{~row_mode,7'b0};
                 input_word<=input_word>>8;
                 remaining<=remaining-1'b1;
                 lane<=lane+1'b1;
@@ -156,7 +163,16 @@ module tn_softmax (
             WRITE_REQ: if (ready) state<=WRITE_WAIT;
             WRITE_WAIT: if (ack) begin
                 write_ptr<=write_ptr+1'b1;
-                state<=remaining==0 ? FINISH : OUT_REQ;
+                if (remaining!=0) state<=OUT_REQ;
+                else if (table_index==1) state<=FINISH;
+                else begin
+                    table_index<=table_index-1'b1;
+                    row_base<=read_ptr;
+                    remaining<=channels;
+                    maximum<=-8'sd128;
+                    sum<=0;
+                    state<=MAX_REQ;
+                end
             end
             default: state<=IDLE;
         endcase

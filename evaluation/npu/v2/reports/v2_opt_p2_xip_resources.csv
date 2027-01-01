@@ -1,0 +1,2 @@
+build,Logic,Register,CLS,BSRAM,SSRAM,DSP,LUT,ALU,npu_fmax_mhz,cpu_fmax_mhz,setup_ns,hold_ns,fs_sha256,npu_bsram_blocks,npu_bsram_bytes,npu_ssram_count,RAM16S1,RAM16S2,RAM16S4,RAM16SDP1,RAM16SDP2,RAM16SDP4,npu_ssram_payload_bytes,npu_ssram_upper_bytes,npu_register_bits,npu_register_upper_bytes,npu_storage_upper_bytes,limit_exclusive_bytes,margin_to_limit_bytes
+npu_v2_slim,19680,6721,10192,30,126,18.75,15231,3693,54.676,32.931,0.229,0.074,d3565583dfbdc1ee7a2c4888ee6844d870c38e7b04d9b0d15c3c1f9373a0ce48,13,29952,102,0,0,8,0,1,93,812,816,4551,569,31337,32000,663

@@ -7,7 +7,8 @@ module ibex_register_file_fpga import ibex_pkg::*; #(
     parameter bit RV32E = 0, DummyInstructions = 0,
     parameter int unsigned DataWidth = 32,
     parameter logic [DataWidth-1:0] WordZeroVal = '0,
-    parameter int unsigned CapWidth = ibex_cheriot_pkg::REGCAP_W
+    parameter int unsigned CapWidth = ibex_cheriot_pkg::REGCAP_W,
+    parameter logic [CapWidth-1:0] CapWordZeroVal = '0
 ) (
     input wire clk_i, rst_ni, test_en_i, dummy_instr_id_i, dummy_instr_wb_i,
     input ibex_mubi_t cheriot_enable_i,
@@ -34,6 +35,6 @@ module ibex_register_file_fpga import ibex_pkg::*; #(
         else if (write) live[waddr_a_i] <= 1;
     assign rdata_a_o = live[raddr_a_i] ? {hi[raddr_a_i],a[raddr_a_i]} : WordZeroVal;
     assign rdata_b_o = live[raddr_b_i] ? {hi[raddr_b_i],b[raddr_b_i]} : WordZeroVal;
-    assign rcap_a_o = '0;
-    assign rcap_b_o = '0;
+    assign rcap_a_o = CapWordZeroVal;
+    assign rcap_b_o = CapWordZeroVal;
 endmodule

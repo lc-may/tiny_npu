@@ -2,6 +2,8 @@
 
 python3 -B -m evaluation.npu.v2.espdl.compare [--suites v2_ed_224 ...]
 Add --check to compare existing CSVs or --require-complete to reject incomplete suites.
+Use --p2 for the six optimized groups and fresh rejection records. Their reports
+use the separate v2_opt_ prefix, leaving the original 31-model results intact.
 """
 
 import argparse
@@ -23,6 +25,44 @@ PACKAGES = ROOT / "work/espdl/packages"
 RESULTS = REPORTS / "espdl_results.csv"
 COMPARISONS = REPORTS / "espdl_compare.csv"
 PROFILE = REPORTS / "espdl_dv_profile.csv"
+GROUPS = ("q224", "qsmall", "qocr", "q416", "qlarge")
+OPTIMIZED = tuple("v2_opt_" + g for g in GROUPS)
+COCO = ("v2_opt_320", "v2_ed_q320")
+P2_REJECTED = "v2_opt_unsupported"
+
+
+def report(kind, p2):
+    return REPORTS / (("v2_opt_" if p2 else "espdl_") + kind + ".csv")
+
+
+def package_dir(group, name):
+    """optimization.prepare stages by group, espdl.prepare uses a shared directory."""
+    if group in OPTIMIZED:
+        return ROOT / "work/opt" / group / suite.checked_name(name)
+    return PACKAGES / suite.checked_name(name)
+
+
+def folders(p2, root=None):
+    """Resolve the measured model set without accidentally including stale packages."""
+    rows = read(report("results", p2))
+    selected = [r for r in rows if r["status"] in ("C_PASS", "DV_PASS", "PASS")]
+    require(len(rows) == 55 and len(selected) == (33 if p2 else 31), "Incomplete package inventory")
+    models = {}
+    for row in selected:
+        name = suite.checked_name(row["name"])
+        require(name not in models, "Duplicate package " + name)
+        models[name] = root / name if root is not None else package_dir(row["suite"], name)
+    return [models[name] for name in sorted(models)]
+
+
+def capture_folder(group):
+    """Bind each group to its own archived UART log, even if run tags differ."""
+    name = suite.checked_name(group)
+    uart = (REPORTS / (name + "_uart.txt")).read_text()
+    for path in sorted((suite.P1 / name).glob("board-npu_v2-*/uart.log")):
+        if path.read_text() == uart:
+            return path.parent
+    raise ValueError(name + ": no local capture matches the archived UART log")
 
 
 def read(path):
@@ -126,7 +166,7 @@ def verify_outputs(source, heads, plan_heads, gold, outputs):
 
 
 def package(source, name, folder, plan, case):
-    base = PACKAGES / name
+    base = package_dir(folder.name, name)
     m = inspect_package(base)
     esp = m["espdl"]
     meta = esp["metadata"]
@@ -252,15 +292,47 @@ def measured(row, runs):
     )
 
 
-def verify_suite(name, jobs, complete):
+def archived_capture(name, jobs, folder):
+    """Check immutable local records against their recorded revision, never claim a new run."""
+    stamp = load(REPORTS / (name + "_simulated.json"))
+    require(stamp == load(folder / "simulated.json"), name + " archived DV signature changed")
+    require(stamp["inputs"] == {k: r["packet_sha256"] for k, r in jobs.items()}, name + " archived packets")
+    profiles = []
+    for key, row in jobs.items():
+        for kind, suffix in (("results", ".dv"), ("profiles", ".profile")):
+            require(
+                sha256((folder / (key + suffix)).read_bytes()).hexdigest() == stamp[kind][key],
+                key + " changed DV " + kind,
+            )
+        case = {"name": key, "count": row["launches"]}
+        profiles.extend(
+            {k: str(v) for k, v in sample.items()}
+            for sample in suite.profile_rows(folder, case, row["dv_cycles"])
+        )
+    require(profiles == read(REPORTS / (name + "_profile.csv")), name + " changed profile report")
+    board = capture_folder(name)
+    rows = read(REPORTS / (name + ".csv"))
+    for trial in rows:
+        key = suite.checked_name(trial["case"])
+        i = int(trial["trial"])
+        stem = key + "-npu" + (f"-r{i}" if i > 1 else "")
+        actual = (board / (stem + ".raw")).read_bytes()
+        require(sha256(actual).hexdigest() == jobs[key]["gold_sha256"], stem + " changed archived readback")
+    return stamp["sources"]
+
+
+def verify_suite(name, jobs, complete, archived=False):
     if not jobs:
         require(not (REPORTS / (name + ".csv")).exists(), name + " stale board report")
         return
     folder = suite.P1 / name
     if (folder / "simulated.json").exists():
-        suite.audit(name)
+        if not archived:
+            suite.audit(name)
         for row in jobs.values():
             simulation(row, folder)
+    elif complete:
+        raise ValueError(name + " missing DV record")
     path = REPORTS / (name + ".csv")
     if not path.exists():
         require(not complete, name + " missing board report")
@@ -273,12 +345,23 @@ def verify_suite(name, jobs, complete):
     (repeats,) = {len(v) for v in grouped.values()}
     if complete or (REPORTS / (name + "_simulated.json")).is_file():
         (fs,) = {r["bitstream_sha256"] for r in rows}
-        gate.verify(name, len(jobs), repeats, {fs}, suite.source_digest(), require_local=True)
+        digest = archived_capture(name, jobs, folder) if archived else suite.source_digest()
+        gate.verify(name, len(jobs), repeats, {fs}, digest, require_local=not archived)
     for key, runs in grouped.items():
         measured(jobs[key], runs)
 
 
-def results(suites=None, complete=False):
+def optimized_records(group, cases, baseline):
+    """The optimization driver records successful cases in the plan, without conversion.json."""
+    original = group.replace("v2_opt_", "v2_ed_", 1)
+    rows = {r["name"]: r for r in baseline.values() if r["suite"] == original}
+    require(rows and rows.keys() == cases.keys(), group + " changed baseline model set")
+    return [dict(path=rows[k]["path"], name=k, suite=group, status="C_PASS", reason="") for k in cases]
+
+
+def results(suites=None, complete=False, *, p2=False, archived=False):
+    if archived:
+        require(complete, "Historical verification requires all recorded groups")
     inventory = read(REPORTS / "espdl_inventory.csv")
     jobs = {}
     for src in inventory:
@@ -300,14 +383,40 @@ def results(suites=None, complete=False):
         )
     require(len(jobs) == 55, "Expected the entire 55-package inventory")
     sources = {src["path"]: src for src in inventory}
-    suites = suites or [p.parent.name for p in sorted(suite.P1.glob("v2_ed_*/conversion.json"))]
+    baseline = {}
+    if p2:
+        baseline = {r["path"]: r for r in read(RESULTS) if r["status"] == "PASS"}
+        require(len(baseline) == 31, "Expected the original 31 passing models")
+        if not suites:
+            if any((suite.P1 / g / "plan.json").exists() for g in OPTIMIZED):
+                coco = COCO[0] if (suite.P1 / COCO[0] / "plan.json").exists() else COCO[1]
+                suites = (*OPTIMIZED, coco, P2_REJECTED)
+            else:
+                suites = (*("v2_ed_" + g for g in GROUPS), COCO[1], "v2_ed_unsupported")
+    elif not suites:
+        suites = [*("v2_ed_" + g for g in GROUPS), "v2_ed_unsupported"]
+    require(len(set(suites)) == len(suites), "Repeated suite")
     for name in suites:
         folder = suite.P1 / suite.checked_name(name)
-        conversion = load(folder / "conversion.json")
-        require(conversion, name + " empty conversion log")
-        plan = load(folder / "plan.json")
+        plan_file = folder / "plan.json"
+        plan = {"cases": []} if name == P2_REJECTED and not plan_file.exists() else load(plan_file)
         cases = {case["name"]: case for case in plan["cases"]}
         require(len(cases) == len(plan["cases"]), name + " duplicate case")
+        if name in OPTIMIZED:
+            conversion = optimized_records(name, cases, baseline)
+        else:
+            conversion = load(folder / "conversion.json")
+        require(conversion, name + " empty conversion log")
+        if name == P2_REJECTED:
+            require(not cases and len(conversion) == 22, "Expected 22 P2 rejection records")
+        c_log = REPORTS / (name + "_c.csv")
+        records = {}
+        if name in OPTIMIZED and c_log.is_file():
+            entries = read(c_log)
+            records = {r["name"]: r for r in entries}
+            require(
+                len(entries) == len(records) and cases.keys() <= records.keys(), name + " missing C result"
+            )
         accepted = {}
         for record in conversion:
             path = record["path"]
@@ -323,12 +432,45 @@ def results(suites=None, complete=False):
                 continue
             require(record["status"] == "C_PASS", key + " unknown conversion status")
             job.update(package(sources[path], key, folder, plan, cases[key]))
+            if path in baseline:
+                require(
+                    all(
+                        job[k] == baseline[path][k]
+                        for k in ("name", "source_sha256", "input_sha256", "gold_sha256")
+                    ),
+                    key + " changed baseline source, input or final outputs",
+                )
+            if records:
+                log = records[key]
+                require(
+                    all(
+                        log[k] == str(job[field])
+                        for k, field in (
+                            ("launches", "launches"),
+                            ("command_bytes", "command_bytes"),
+                            ("reads", "read_words"),
+                            ("writes", "write_words"),
+                            ("compared", "compared_steps"),
+                            ("gold_sha256", "gold_sha256"),
+                        )
+                    )
+                    and log["cmd_sha256"] == sha256(suite.contents(folder, cases[key]["cmd"])).hexdigest(),
+                    key + " stale optimization C result",
+                )
             job["reason"] = "pending DV and board reports"
             accepted[key] = job
         require(accepted.keys() == cases.keys(), name + " inconsistent plan")
-        verify_suite(name, accepted, complete)
+        verify_suite(name, accepted, complete, archived)
     if complete:
         require(all(j["status"] in ("PASS", "unsupported") for j in jobs.values()), "Missing conversions")
+        if p2:
+            expected = baseline.keys() | {
+                p for p, row in jobs.items() if row["model"] == "coco_detect_yolo11n_320_s8_v1"
+            }
+            require(
+                len(expected) == 33 and expected == {p for p, row in jobs.items() if row["status"] == "PASS"},
+                "Expected both COCO-320 targets and the 31 original models",
+            )
     return jobs
 
 
@@ -395,7 +537,7 @@ def profiles(jobs):
         if not row.get("dv_result_sha256"):
             continue
         name = row["name"]
-        steps = load(PACKAGES / name / "manifest.json")["steps"]
+        steps = load(package_dir(row["suite"], name) / "manifest.json")["steps"]
         case = {"name": name, "count": len(steps)}
         for counters in suite.profile_rows(suite.P1 / row["suite"], case, row["dv_cycles"]):
             i = counters["index"]
@@ -428,7 +570,7 @@ def save(path, rows, check):
                 ]
             )
         )
-        if path == RESULTS
+        if path.name in ("espdl_results.csv", "v2_opt_results.csv")
         else list(rows[0])
     )
     data = io.StringIO()
@@ -444,20 +586,38 @@ def save(path, rows, check):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suites", nargs="+", type=suite.checked_name)
+    parser.add_argument("--p2", action="store_true", help="use P2 groups and separate v2_opt_* reports")
+    parser.add_argument(
+        "--audit-only", action="store_true", help="validate inputs without publishing reports"
+    )
     parser.add_argument("--check", action="store_true")
+    parser.add_argument(
+        "--archived",
+        action="store_true",
+        help="read-only check against the recorded DV revision, without a current-source claim",
+    )
     parser.add_argument("--require-complete", action="store_true")
     args = parser.parse_args()
-    jobs = results(args.suites, args.require_complete)
+    p2 = args.p2 or any(g in (*OPTIMIZED, *COCO, P2_REJECTED) for g in args.suites or [])
+    if args.audit_only and (args.check or args.archived):
+        parser.error(
+            "--audit-only skips published summaries and cannot be combined with --check or --archived"
+        )
+    if args.archived:
+        args.require_complete = args.check = True
+        print("Checking archived evidence only. Current RTL and C sources are not revalidated.")
+    jobs = results(args.suites, args.require_complete, p2=p2, archived=args.archived)
     comparisons = compare(jobs)
-    save(RESULTS, list(jobs.values()), args.check)
-    save(COMPARISONS, comparisons, args.check)
-    detail = list(profiles(jobs))
-    if detail:
-        save(PROFILE, detail, args.check)
-    if args.require_complete:
-        from .board import publish
+    if not args.audit_only:
+        detail = list(profiles(jobs))
+        if args.require_complete:
+            from .board import publish
 
-        publish(jobs, comparisons, args.check)
+            publish(jobs, comparisons, args.check, p2=p2)
+        save(report("results", p2), list(jobs.values()), args.check)
+        save(report("compare", p2), comparisons, args.check)
+        if detail:
+            save(report("dv_profile", p2), detail, args.check)
     print("Packages", dict(Counter(r["status"] for r in jobs.values())))
     print("Measured comparisons", sum(r["tiny_over_esp"] != "" for r in comparisons), "/", len(comparisons))
 

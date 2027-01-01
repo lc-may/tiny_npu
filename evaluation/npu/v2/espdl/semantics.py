@@ -19,6 +19,7 @@ from tools.tinynpu.v2.codegen import inspect_package
 from tools.tinynpu.v2.espdl import load, reference
 from tools.tinynpu.v2.espdl.inputs import example
 from tools.tinynpu.v2.espdl.package import unpack_outputs
+from . import compare
 from .public import COMMIT, ROOT, require
 
 REPORTS = ROOT / "evaluation/npu/v2/reports"
@@ -129,7 +130,13 @@ def _peak(g, values, key, kind):
             distances = _softmax(raw.reshape(4, 8)) @ np.arange(8)
         else:
             probability = 1 / (1 + math.exp(-peak))
-            distances = raw
+            if kind == "yolo11":
+                # dl_detect_yolo11_postprocessor.cpp uses 16 DFL bins per side.
+                # Keep the continuous input-pixel convention used by the other peak reports.
+                require(raw.size == 64 and score.shape[-1] == 80, "Expected COCO YOLO11 heads")
+                distances = _softmax(raw.reshape(4, 16)) @ np.arange(16)
+            else:
+                distances = raw
         center = np.array([x, y, x, y]) + 0.5
         box = stride * (center + distances * [-1, -1, 1, 1])
     _, height, width, _ = g.shapes[g.inputs[0]]
@@ -145,6 +152,10 @@ def _peak(g, values, key, kind):
 
 def _detection(g, esp, tiny, model):
     kind = next((k for k in ("msr", "mnp") if f"_{k}_" in model), None)
+    if model == "coco_detect_yolo11n_320_s8_v1":
+        kind = "yolo11"
+        expected = {prefix + str(i) for i in range(3) for prefix in ("score", "box")}
+        require(set(g.outputs) == expected, "Expected 3 score and 3 DFL heads")
     kind = kind or ("pico" if model.startswith("pedestrian_") else "espdet")
     names = sorted(k for k in g.outputs if k.startswith("score"))
     require(names, f"{model} has no score heads")
@@ -247,32 +258,60 @@ def _sample(folder, upstream, row, capture=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--packages", type=Path, default=ROOT / "work/espdl/packages")
+    parser.add_argument("--packages", type=Path, help="override model directories with one package root")
     parser.add_argument("--upstream", type=Path, default=ROOT / "work/espdl/upstream")
-    parser.add_argument("--output", type=Path, default=REPORTS / "espdl_semantics.csv")
-    parser.add_argument("--board-tag", help="decode the audited board readbacks for this run tag")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--p2", action="store_true", help="use all 33 P2 packages and v2_opt_semantics.csv")
+    parser.add_argument(
+        "--archived",
+        action="store_true",
+        help="check sample outputs against the recorded DV revision, without writing",
+    )
+    board = parser.add_mutually_exclusive_group()
+    board.add_argument("--board-tag", help="decode the audited board readbacks for this run tag")
+    board.add_argument("--board", action="store_true", help="match each group to its own archived UART log")
     parser.add_argument("--check", action="store_true", help="verify an existing CSV without writing")
     args = parser.parse_args()
+    if args.archived:
+        args.check = True
+        args.board = True
+        print("Checking recorded board readbacks. Current RTL and C sources are not revalidated.")
+        compare.results(complete=True, p2=args.p2, archived=True)
+    args.output = args.output or compare.report("semantics", args.p2)
+    if args.p2 and args.output.resolve() == compare.report("semantics", False).resolve():
+        parser.error("P2 cannot overwrite the original semantics report")
     with (REPORTS / "espdl_inventory.csv").open(encoding="utf-8", newline="") as file:
         inventory = {row["target"] + "_" + row["model"]: row for row in csv.DictReader(file)}
     stream = io.StringIO()
     writer = csv.DictWriter(stream, fieldnames=FIELDS, lineterminator="\n")
     writer.writeheader()
-    folders = sorted(p.parent for p in args.packages.glob("*/manifest.json"))
+    if args.packages and not args.p2:
+        folders = sorted(p.parent for p in args.packages.glob("*/manifest.json"))
+    else:
+        folders = compare.folders(args.p2, args.packages)
     require(folders, f"No packages in {args.packages}")
     captures = {}
-    if args.board_tag:
+    if args.board_tag or args.board:
         from dv.npu.v2 import suite
 
-        tag = suite.checked_name(args.board_tag)
-        with (REPORTS / "espdl_results.csv").open(encoding="utf-8", newline="") as file:
+        with compare.report("results", args.p2).open(encoding="utf-8", newline="") as file:
             results = [r for r in csv.DictReader(file) if r["status"] == "PASS"]
         require({r["name"] for r in results} == {f.name for f in folders}, "incomplete board run")
+        dirs = {}
         for group in sorted({r["suite"] for r in results}):
-            suite.audit(suite.checked_name(group), tag=tag, verify_only=True)
+            if args.board_tag:
+                tag = suite.checked_name(args.board_tag)
+                dirs[group] = suite.P1 / suite.checked_name(group) / ("board-npu_v2-" + tag)
+            else:
+                dirs[group] = compare.capture_folder(group)
+                tag = dirs[group].name.removeprefix("board-npu_v2-")
+            if args.archived:
+                require(dirs[group] == compare.capture_folder(group), group + " archived capture mismatch")
+            else:
+                suite.audit(suite.checked_name(group), tag=tag, verify_only=True)
         for item in results:
             name = suite.checked_name(item["name"])
-            p = suite.P1 / item["suite"] / ("board-npu_v2-" + tag) / (name + "-npu.raw")
+            p = dirs[item["suite"]] / (name + "-npu.raw")
             require(sha256(p.read_bytes()).hexdigest() == item["gold_sha256"], name + " board digest")
             captures[name] = p
     for folder in folders:

@@ -15,13 +15,14 @@ out:
 
 # Each ROM configuration has its own ELF, binary and readmemh image.
 SIM_ROMS := firmware_sim firmware_trap firmware_rom_fault firmware_spi_demo firmware_unmapped firmware_apb_fault
-ROM_ELFS := $(addprefix out/,$(addsuffix .elf,boot firmware $(SIM_ROMS)))
+ROM_ELFS := $(addprefix out/,$(addsuffix .elf,boot boot_uart firmware $(SIM_ROMS)))
 boot: out/boot.hex
 firmware: out/firmware.hex
 spi_demo: out/firmware_spi_demo.hex
 sim-images: $(addprefix out/,$(addsuffix .hex,$(SIM_ROMS))) out/sram.hex out/sram.bin
 
 out/boot.elf: ROM_DEFS := -DSDK_BOOT
+out/boot_uart.elf: ROM_DEFS := -DSDK_UART_ONLY
 out/firmware_sim.elf: ROM_DEFS := -DHEARTBEAT_BIT=12 -DSPI_LOOPBACK
 out/firmware_trap.elf: ROM_DEFS := -DFORCE_MISALIGNED_STORE
 out/firmware_rom_fault.elf: ROM_DEFS := -DFORCE_ROM_STORE

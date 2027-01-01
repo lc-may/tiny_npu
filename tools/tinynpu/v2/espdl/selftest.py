@@ -1,16 +1,19 @@
 """Exercise ESP-DL packing, split output reconstruction and optional real-model CLI runs."""
 
 import argparse
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 
 import numpy as np
 
 from ..codegen import inspect_package
-from . import package, weights
+from ...v1 import abi
+from . import compiler, package, weights
 from .reader import Graph, Node, load
 
 
@@ -20,6 +23,60 @@ def _reject(fn, *args):
     except ValueError:
         return
     raise AssertionError(f"{fn.__name__} accepted invalid data")
+
+
+def _dynamic_matrix():
+    from .attention import DYNAMIC, RuntimePW
+
+    shape = (1, 100, 32)
+    addr = {"input": abi.A, "out": abi.B, "weights": abi.SCRATCH}
+    step = RuntimePW(
+        abi.PW, "input", "out", (1, 100, 100), rhs="weights", q=abi.BASE, scales=(0, 0, 0, DYNAMIC)
+    )
+    shapes = {"input": shape}
+    fields = abi.DESC_FIELDS.unpack(step.pack(addr, shapes))
+    assert fields[4] == abi.SCRATCH and fields[5] == abi.BASE
+    for changes in (
+        dict(q=0),
+        dict(q=abi.BASE + 1),
+        dict(q=abi.A),
+        dict(flags=abi.F_RELU),
+        dict(shape=(1, 100, 7)),
+        dict(stride=2),
+    ):
+        _reject(replace(step, **changes).pack, addr, shapes)
+    for invalid in (abi.A, abi.SCRATCH + 4, abi.BASE + abi.SDRAM_SIZE):
+        _reject(step.pack, dict(addr, weights=invalid), shapes)
+    _reject(step.pack, dict(addr, input=abi.SCRATCH), shapes)
+    for k in (31, 1024):
+        _reject(step.pack, addr, {"input": (1, 100, k)})
+
+
+def _residual_bank():
+    # A 64x64x36 skip in C extends 16 KiB into the bank-2 address range.
+    # Moving the otherwise ideal 1152-byte PW to bank 2 would fail geometry.
+    c = compiler.Compiler(SimpleNamespace(inputs=["x"], outputs=[], shapes={"x": (1, 64, 64, 20)}), "p4")
+    c.shapes.update(y=(64, 64, 36), skip=(64, 64, 36), z=(1, 1, 64))
+    addr = dict(x=abi.A, y=abi.B, skip=abi.C, z=abi.A)
+    c.params = bytearray(abi.A - abi.BASE + 1152)
+    pw = compiler.Step(
+        abi.PW,
+        "x",
+        "y",
+        c.shapes["y"],
+        rhs="skip",
+        flags=abi.F_ADD,
+        w=abi.BASE,
+        q=abi.BASE + 720,
+        scales=(1, 0, 1, 0),
+    )
+    spare = compiler.Step(abi.PW, "y", "z", c.shapes["z"], w=abi.BASE + 1152, q=abi.BASE + 3456)
+    tail = compiler.Step(abi.PW, "y", "z", c.shapes["z"], w=abi.BASE + 4224, q=abi.BASE + 6528)
+    c.steps = [pw, spare, tail]
+    primary, secondary = c.banks(addr)
+    assert pw.w == abi.BASE and spare.w == abi.C + 64 * 64 * 36
+    assert spare.q == spare.w + 2304 and len(primary) <= abi.A - abi.BASE
+    assert len(secondary) == 16384 + 3072
 
 
 def _filters():
@@ -158,6 +215,8 @@ def main():
     )
     args = parser.parse_args()
     _filters()
+    _residual_bank()
+    _dynamic_matrix()
     _split()
     if args.upstream:
         with tempfile.TemporaryDirectory(prefix="tn2-espdl-test-") as tmp:

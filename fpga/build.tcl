@@ -9,14 +9,13 @@ add_file ../../rtl/fpga/synthesis_defines.sv
 if {![info exists npu]} {set npu 0}
 if {$npu} {
     set sdram 1
-    set xip 1
     add_file ../../rtl/fpga/npu_config.sv
     add_file ../../rtl/npu/v1/tn_pool_mean.sv
     add_file ../../rtl/npu/v1/tn_window.sv
     add_file ../../rtl/npu/v1/tn_bridge.sv
     if {![info exists npu_version]} {set npu_version 1}
+    set xip [expr {$npu_version == 1}]
     if {$npu_version==2} {
-        add_file ../../rtl/fpga/ibex_register_file_fpga.sv
         add_file ../../rtl/npu/v2/compute/tn_dense_rows.sv
         add_file ../../rtl/npu/v2/compute/tn_mem_dma.sv
         add_file ../../rtl/npu/v2/compute/tn_softmax.sv
@@ -70,6 +69,8 @@ if {$xip} {
     add_file ../../rtl/fpga/xip_config.sv
     add_file ../../rtl/memory/ahb_flash_xip.sv
     set_option -use_mspi_as_gpio 1
+} elseif {$npu && $npu_version==2} {
+    if {![file exists ../../sdk/out/boot_uart.hex]} {error "Build sdk/out/boot_uart.hex first"}
 } elseif {$spi_demo} {
     if {![file exists ../../sdk/out/firmware_spi_demo.hex]} {error "Run make -C sdk spi_demo from the repository root first"}
 } elseif {![file exists ../../sdk/out/firmware.hex]} {
@@ -78,6 +79,9 @@ if {$xip} {
 
 add_file $ibex/rtl/ibex_pkg.sv
 add_file $ibex/rtl/ibex_cheriot_pkg.sv
+if {$npu && $npu_version==2} {
+    add_file ../../rtl/fpga/ibex_register_file_fpga.sv
+}
 add_file $ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_util_pkg.sv
 add_file $ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_secded_pkg.sv
 add_file $ibex/vendor/lowrisc_ip/ip/prim/rtl/prim_mubi_pkg.sv

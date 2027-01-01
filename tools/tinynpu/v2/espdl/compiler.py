@@ -757,7 +757,10 @@ class Compiler:
         for i, (s, block) in enumerate(zip(weighted, blocks)):
             if s.op not in abi.WEIGHTED:
                 continue
-            if any(addresses[t] == abi.C and prod(self.shapes[t]) > abi.PARAM2 - abi.C for t in (s.x, s.y)):
+            # Hardware checks all three operands when the weights occupy
+            # bank 2. A fused skip can also extend C beyond the 128 KiB prefix.
+            tensors = (s.x, s.y, s.rhs) if s.flags & abi.F_ADD else (s.x, s.y)
+            if any(addresses[t] == abi.C and prod(self.shapes[t]) > abi.PARAM2 - abi.C for t in tensors):
                 continue
             if len(block) <= limit:
                 choices.append((len(block), i))
@@ -829,4 +832,8 @@ class Compiler:
 
 
 def lower(g: Graph, target: str = "p4") -> Program:
+    if any(n.op == "MatMul" and n.inputs[1] not in g.constants for n in g.nodes):
+        from .attention import Detector
+
+        return Detector(g, target).compile()
     return Compiler(g, target).compile()

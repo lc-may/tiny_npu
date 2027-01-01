@@ -215,6 +215,54 @@ def _evaluate(g, node, values, target):
     raise ValueError(f"Unsupported ESP-DL operator {op}")
 
 
+def _packed_attention(g, node, values, target, rounding):
+    """Follow the original PPQ graph, including the split 96+4 RHS layout."""
+    x = values[node.inputs[0]]
+    if node.op == "Slice":
+        starts, ends, axes, steps = (values[k].ravel() for k in node.inputs[1:])
+        if tuple(axes) != (0, 1, 2, 3) or tuple(steps) != (1, 1, 1, 1):
+            raise ValueError("Expected PPQ attention split")
+        return x[tuple(slice(a, b) for a, b in zip(starts, ends, strict=True))]
+    if node.op == "MatMul":
+        # The reader retains the packed bytes of the ESP-DL Conv filter.
+        # The first 96 output channels are in groups of 16. The final
+        # four channels each retain a contiguous input-channel vector.
+        a, b = node.inputs
+        rhs = values[b]
+        if x.ndim != 4 or rhs.shape != (*x.shape[:2], x.shape[-1], 100):
+            raise ValueError("Expected batched MatMul with 100 output positions")
+        packed = rhs.reshape(*x.shape[:2], 100, x.shape[-1])
+        front = packed[:, :, :96].reshape(*x.shape[:2], 6, x.shape[-1], 16)
+        front = front.swapaxes(-1, -2).reshape(*x.shape[:2], 96, x.shape[-1])
+        w = np.concatenate((front, packed[:, :, 96:]), axis=2)
+        exponent = _exp(g, a) + _exp(g, b) - _exp(g, node.outputs[0])
+        return _scale(x.astype(np.int64) @ w.swapaxes(-1, -2), exponent, rounding)
+    if node.op == "Mul":
+        return _evaluate(g, node, values, target.removeprefix("tiny_"))
+    if node.op == "Softmax":
+        delta = x.astype(np.int16) - x.max(axis=-1, keepdims=True)
+        log_probs = delta * (2.0 ** _exp(g, node.inputs[0]))
+        if target.startswith("tiny"):
+            # This is the exact Q20 entry value, before integer normalization.
+            numer = np.rint(np.exp(log_probs) * (1 << 20)).astype(np.int64)
+            denom = numer.sum(axis=-1, keepdims=True)
+            code = ((128 * numer + denom // 2) // denom).clip(0, 127)
+            return code.astype(np.float32) / np.float32(128)
+        exp = np.exp(log_probs.astype(np.float32))
+        return exp / exp.sum(axis=-1, keepdims=True)
+    if node.op == "QuantizeLinear":
+        scale, zero = (values[k].item() for k in node.inputs[1:])
+        codes = x / scale + zero
+        rounded = np.floor(codes + 0.5) if target == "s3" else np.rint(codes)
+        return rounded.clip(-128, 127).astype(np.int8)
+    if node.op == "Add":
+        # PPQ declares NHWC-like dimensions on a physical NCHW transpose.
+        # Restore the byte view consumed by the equal-exponent residual.
+        k = node.inputs[1]
+        return _evaluate(g, node, {**values, k: values[k].reshape(x.shape)}, rounding)
+    return _evaluate(g, node, values, rounding)
+
+
 def run(graph: Graph, feed: dict[str, np.ndarray], target: str = "tiny") -> dict[str, np.ndarray]:
     """Return inputs, constants and every node result keyed by original tensor name."""
     if target not in ("tiny", "p4", "s3", "tiny_p4", "tiny_s3"):
@@ -223,13 +271,29 @@ def run(graph: Graph, feed: dict[str, np.ndarray], target: str = "tiny") -> dict
         raise ValueError(f"Expected graph inputs {graph.inputs}")
     values = {**graph.constants, **feed}
 
+    attention = (
+        len(graph.nodes) == 252
+        and len(graph.inputs) == 1
+        and graph.shapes[graph.inputs[0]] == (1, 320, 320, 3)
+        and graph.nodes[111].op == "MatMul"
+        and graph.nodes[122].op == "MatMul"
+    )
+
     def check(name, array):
+        if (
+            attention
+            and name == graph.nodes[113].outputs[0]
+            and graph.dtypes[name] == "float32"
+            and array.dtype == np.float32
+            and array.shape == graph.shapes[name]
+        ):
+            return
         if graph.dtypes[name] != "int8" or array.dtype != np.int8 or array.shape != graph.shapes[name]:
             raise ValueError(f"{name}: expected INT8 {graph.shapes[name]}, got {array.dtype} {array.shape}")
 
     for name in graph.inputs:
         check(name, values[name])
-    for node in graph.nodes:
+    for i, node in enumerate(graph.nodes):
         rounding = target
         if target.startswith("tiny_"):
             rounding = "tiny"
@@ -245,7 +309,10 @@ def run(graph: Graph, feed: dict[str, np.ndarray], target: str = "tiny") -> dict
                 "ReduceSum",
             ):
                 rounding = "s3"
-        result = _evaluate(graph, node, values, rounding)
+        if attention and 95 <= i <= 126:
+            result = _packed_attention(graph, node, values, target, rounding)
+        else:
+            result = _evaluate(graph, node, values, rounding)
         outputs = result if node.op == "Split" else [result]
         for name, array in zip(node.outputs, outputs, strict=True):
             check(name, array)

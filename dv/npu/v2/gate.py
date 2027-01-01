@@ -21,7 +21,7 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def verify(suite, samples, repeats, builds, digest, require_local=False):
+def verify(suite, samples, repeats, builds, digest, require_local=False, *, errors=None):
     rows = read(REPORTS / (suite + ".csv"))
     stamp_file = REPORTS / (suite + "_simulated.json")
     stamp = json.loads(stamp_file.read_text())
@@ -92,7 +92,14 @@ def verify(suite, samples, repeats, builds, digest, require_local=False):
         )
         check("firmware_sha256=" + r["firmware_sha256"] in uart, f"{name}: firmware identity mismatch")
         check(r["result"] == "PASS" and r["hz"] == "54000000", f"{name}: failed run or wrong clock")
-        if suite not in ("v2_pipe_full", "v2_slim_full", "v2_q31"):
+        if errors is not None and name in errors:
+            check(
+                (int(r["status"]), int(r["index"])) == errors[name]
+                and int(r["launches"]) == 0
+                and int(r["read_words"]) == int(r["write_words"]) == 0,
+                f"{name}: wrong rejection or unexpected tensor access",
+            )
+        elif suite not in ("v2_pipe_full", "v2_slim_full", "v2_q31"):
             check(r["status"] == "2", f"{name}: unexpected failure")
         if r["status"] == "2":
             for device in ("dv", "board"):
@@ -102,6 +109,8 @@ def verify(suite, samples, repeats, builds, digest, require_local=False):
                     f"{name}: invalid counters",
                 )
     check(not trials, f"{suite}: missing trials")
+    if errors is not None:
+        check(set(errors) <= stamp["inputs"].keys(), f"{suite}: missing negative cases")
     print(suite, len(rows), "trials", sum(int(r["board_bytes"]) for r in rows), "output bytes")
     return rows
 

@@ -1,6 +1,8 @@
 # 在 TinyNPU v2 上使用 ESP-DL 模型
 
-[全库复现与验证](../../../../docs/npu/v2/espdl_zh.md) · [受阻模型](../../../../docs/npu/v2/espdl_rtl_zh.md) · [逐模型对照](../../../../evaluation/npu/v2/reports/espdl_compare.csv)
+当前版本增加 [P0 激活与视图](../../../../docs/npu/v2/espdl_p0_zh.md)、[P1 归约与残差](../../../../docs/npu/v2/espdl_p1_zh.md) 和 [P2 双头注意力](../../../../docs/npu/v2/espdl_p2_zh.md)。P2 支持 P4、S3 两份 `coco_detect_yolo11n_320_s8_v1.espdl`，识别特定 100 位置的 PPQ 图布局。需要配套 RTL、C 模型和 UART 启动 ROM。早期位流不能直接运行新描述符。
+
+[全库复现与验证](../../../../docs/npu/v2/espdl_p2_zh.md) · [受阻模型](../../../../docs/npu/v2/espdl_rtl_zh.md) · [逐模型对照](../../../../evaluation/npu/v2/reports/v2_opt_compare.csv)
 
 这条路径直接读取 ESP32-P4 和 ESP32-S3 已量化的单个 `.espdl` 文件。编译器保留模型的指数和整数参数，重新排列权重，生成纯 NPU v2.0 指令，并用主机 C 模型验证一个样本。生成包时不会连接 FPGA。
 
@@ -69,7 +71,7 @@ v2 C 输出必须与采用对应 TinyNPU 策略的 NumPy 图结果一致。独�
 
 | 算子 | 编译目标 P4 | 编译目标 S3 |
 | --- | --- | --- |
-| Conv、Gemm、MatMul、PRelu、GlobalAveragePool、ReduceMean | 远离零 | 向正无穷 |
+| Conv、Gemm、MatMul、PRelu、GlobalAveragePool、ReduceMean、ReduceSum | 远离零 | 向正无穷 |
 | 独立 RequantizeLinear | 查表取偶数 | 查表向正无穷 |
 | 二元 Add、Mul 和局部 AveragePool | 远离零 | 远离零 |
 
@@ -78,6 +80,8 @@ v2 C 输出必须与采用对应 TinyNPU 策略的 NumPy 图结果一致。独�
 - v2 的 A 槽为 `[0x30390000,0x304D0000)`，上限为 1,310,720 字节。单条常规计算的物理空间尺寸至多 224×224，通道至多 1280。首层折叠和末层分片只适用于编译器已验证的形状。模型还须满足指令数、窗口、指数、参数区和活跃张量的分配约束。遇到不支持的图，编译器返回错误。
 
 ## 自测
+
+独立 W8A16 点积可调用 [compile_w8a16](../graph/w8a16.py)，输入为按像素补到偶数通道的小端 INT16。该函数生成有界投影子图，完整 S16/W8A16 模型仍需逐层适配。
 
 ```sh
 python -B -m tools.tinynpu.v2.espdl.selftest

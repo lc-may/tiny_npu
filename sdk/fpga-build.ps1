@@ -15,7 +15,8 @@ if (!$CheckOnly) {
             if ($LASTEXITCODE) { throw 'Cannot stage the Sipeed RTL' }
         } finally { Pop-Location }
     }
-    & "$PSScriptRoot\build.cmd" boot
+    $romTarget=if ($NpuVersion -eq 2) {'out/boot_uart.hex'} else {'boot'}
+    & "$PSScriptRoot\build.cmd" $romTarget
     if ($LASTEXITCODE) { throw 'Boot ROM build failed' }
     New-Item -ItemType Directory -Force $dir | Out-Null
     Push-Location $dir
@@ -44,8 +45,10 @@ if ($NpuVersion -eq 2) {
     if (!$inputs.Count -or $inputs -notcontains "$root\rtl\npu\v2\frontend\op_dispatch.sv") {
         throw 'Missing v2 frontend in the synthesis project'
     }
-    $inputs+=@("$root\sdk\out\boot.hex", "$root\fpga\build.tcl", "$root\fpga\build_$variant.tcl",
-              "$root\fpga\flash.cst", "$root\fpga\tangnano20k.cst", "$root\fpga\tangnano20k.sdc")
+    $inputs+=@("$root\sdk\out\boot_uart.hex", "$root\sdk\Makefile", "$root\sdk\include\soc_map.h",
+              "$root\sdk\boot\crt0.S", "$root\sdk\boot\main.c", "$root\sdk\boot\link.ld",
+              "$root\fpga\build.tcl", "$root\fpga\build_$variant.tcl",
+              "$root\fpga\build_npu.tcl", "$root\fpga\tangnano20k.cst", "$root\fpga\tangnano20k.sdc")
     $inputs+=@(Get-ChildItem -LiteralPath "$root\third_party\ibex" -File -Recurse -Filter '*.svh' |
                  ForEach-Object { $_.FullName })
     foreach ($file in $inputs) {
@@ -81,15 +84,23 @@ if ($Npu) {
         throw "Expected $lanes PADD9 instances in the NPU array. Check input selection."
     }
     Write-Host "Verified $lanes PADD9 and $lanes MULT9X9 instances in u_mac"
-    foreach ($unit in 'u_bl4','u_dma','u_xip','u_window','u_dense_rows') {
+    $units=@('u_bl4','u_dma','u_window','u_dense_rows')
+    if ($NpuVersion -eq 1) { $units+='u_xip' }
+    elseif ($resource -match '<SubModule name="u_xip"' -or $pins -match '(?m)^flash_') {
+        throw 'Unexpected Flash XIP in the v2 UART-only target'
+    }
+    foreach ($unit in $units) {
         if ($resource -notmatch ('<SubModule name="{0}"' -f $unit)) {
             throw "Missing $unit in synthesis report"
         }
     }
-    Write-Host 'Verified BL4 SDRAM, queued DMA, Flash XIP, windows and dense rows'
+    Write-Host 'Verified BL4 SDRAM, queued DMA, windows and dense rows'
 }
 $n=0
-foreach ($path in 'tangnano20k.cst','flash.cst') {
+$constraints=@('tangnano20k.cst')
+$expectedPins=15
+if ($NpuVersion -ne 2) { $constraints+='flash.cst'; $expectedPins=21 }
+foreach ($path in $constraints) {
     foreach ($line in (Get-Content "$root\fpga\$path")) {
         if ($line -match '^IO_LOC\s+"([^"]+)"\s+(\d+);') {
             $name=$Matches[1]
@@ -100,7 +111,7 @@ foreach ($path in 'tangnano20k.cst','flash.cst') {
         }
     }
 }
-if ($n -ne 21) {throw "Expected 21 pin assignments, got $n"}
+if ($n -ne $expectedPins) {throw "Expected $expectedPins pin assignments, got $n"}
 if ($Sdram) {
     $internal=[regex]::Matches($pins,'(?m)^(O|IO)_sdram_\S+\s+\|\s+-\s+\|\s+p\d+/').Count
     if ($internal -ne 55) { throw "Expected 55 package SDRAM signals, got $internal" }

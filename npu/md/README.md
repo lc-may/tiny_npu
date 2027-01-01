@@ -1,6 +1,6 @@
 # TinyNPU v2 开发计划与 Arm Ethos-U55-32 ISA 对照
 
-> **ESP-DL 优化**　[P0 的 PReLU、张量视图与 LUT 融合](../../docs/npu/v2/espdl_p0_zh.md) · [P1 的归约、残差与数据预取](../../docs/npu/v2/espdl_p1_zh.md)。各阶段使用独立的编译包和测试记录。
+> **ESP-DL 优化**　[P0 的 PReLU、张量视图与 LUT 融合](../../docs/npu/v2/espdl_p0_zh.md) · [P1 的归约、残差与数据预取](../../docs/npu/v2/espdl_p1_zh.md) · [P2 的 YOLO11n、W8A16 与 UART 启动](../../docs/npu/v2/espdl_p2_zh.md)。P2 新增两份 COCO-320，合计 33 份整网完成三端验证。v2 已移除 Flash XIP，NPU 存储上限为 31,337 B。以下为各阶段历史数据。
 
 > **ESP-DL 移植**　[31 份通过 C、DV 和 FPGA 三端验证](../../docs/npu/v2/espdl_board_zh.md)，与 49 条官方计时关联。[55 份模型的转换与验证](../../docs/npu/v2/espdl_zh.md)包含 [DL 转 TinyNPU v2 工具](../../tools/tinynpu/v2/espdl/README.md)、[逐模型对照](../../evaluation/npu/v2/reports/espdl_compare.csv)及[受阻模型与 RTL 分析](../../docs/npu/v2/espdl_rtl_zh.md)。
 

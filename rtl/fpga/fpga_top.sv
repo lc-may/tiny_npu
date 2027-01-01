@@ -13,6 +13,8 @@ module fpga_top #(
     // only a warning (EX3988) and leaves the ROM empty, so check the build log.
 `ifdef TANG_XIP
     parameter BOOT_HEX_FILE = "../../sdk/out/boot.hex",
+`elsif TANG_NPU
+    parameter BOOT_HEX_FILE = "../../sdk/out/boot_uart.hex",
 `else
     parameter BOOT_HEX_FILE = "../../sdk/out/firmware.hex",
 `endif

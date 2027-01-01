@@ -1,5 +1,7 @@
 # ESP-DL 模型移植到 TinyNPU v2
 
+> 本页保留 `914cbef` 的 31 份模型基线。后续优化、COCO-320 新增支持和无 XIP 板测见 [P0](espdl_p0_zh.md)、[P1](espdl_p1_zh.md)、[P2](espdl_p2_zh.md)。
+
 以 [Espressif ESP-DL 的固定提交](https://github.com/espressif/esp-dl/tree/11edaa0007937e5a5173cc5d16f1caf828111c52/models) 为基准。扫描 20 个组件，17 个含有模型文件，合计 55 份、120,969,232 字节。按具体文件计数，同一个网络的 P4 和 S3 导出分别验证。
 
 **31 份完整转换并通过 C Model、BL4 RTL DV 和 FPGA 实板三端验证，24 份未能完整转换。** [实板记录与逐模型性能](espdl_board_zh.md)包含周期、输出校验和计时基准。 实板使用 Tang Nano 20K，Gowin Programmer 只配置 SRAM，再由 COM27 加载固件、指令和权重。结果表中具有 UART 原始记录和回读哈希的 `PASS` 表示完成三端验收。
@@ -62,6 +64,8 @@
 - OCR 的两个常数 MatMul 按输出列分块执行 PW，保留先饱和再广播加偏置的次序。末层分成 5×1,280 和 506，末片物理补到 508。恢复输出时逐时间步合并，不能直接拼接整片字节。
 
 ## 复现
+
+以下命令用于基线提交 `914cbef`。当前分支请采用 [P2 复现步骤](espdl_p2_zh.md)，分别保留早期和当前的编译包及实板记录。
 
 [单文件用法和输出包结构](../../../tools/tinynpu/v2/espdl/README.md)适用于自己的模型。完整批次在仓库根目录用 Linux 或 WSL 执行，使用 Python 3.10 以上、NumPy、Pillow、C11 编译器、Git 和 Verilator。已有本轮工作目录时跳过下载与生成，运行 `--all --check` 在临时目录重编译并核对全部包。
 

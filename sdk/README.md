@@ -7,7 +7,8 @@
 | Windows 命令 | 生成文件 | 用途 |
 | --- | --- | --- |
 | `.\build.cmd` | `out/boot.hex`、`out/sram.frame`、`out/xip.img` | FreeRTOS 应用、UART 下载和 Flash XIP |
-| `.\build.cmd boot` | `out/boot.hex` | XIP、SDRAM、NPU 工程的 Boot ROM，启用 `SDK_BOOT` |
+| `.\build.cmd boot` | `out/boot.hex` | XIP、SDRAM、NPU v1 工程的 Boot ROM，启用 `SDK_BOOT` |
+| `.\build.cmd out/boot_uart.hex` | `out/boot_uart.hex` | NPU v2 专用 Boot ROM，启用 `SDK_UART_ONLY` |
 | `.\build.cmd firmware` | `out/firmware.hex` | 默认 [FPGA 工程](../fpga/build.tcl) 的 Ibex 自测固件 |
 | `.\build.cmd spi_demo` | `out/firmware_spi_demo.hex` | [FPGA SPI 主机测试](../fpga/build_spi_demo.tcl) |
 | `.\build.cmd sim-images` | `out/firmware_*.hex`、`out/sram.hex`、`out/sram.bin` | [Ibex 仿真脚本](../dv/run_ibex_sim.sh) 自动构建，UART 启动测试加载 FreeRTOS 应用 |
@@ -17,7 +18,9 @@
 
 ## 可选的 TinyNPU
 
-NPU 工程固定使用 **32 MAC、22 个操作码、54 MHz NPU/SDRAM、27 MHz Ibex**，同时启用 XIP 和 8 MiB SDRAM。硬件包含 P6 窗口、融合、逐元素广播和通道视图。编译器和 C 模型共用 TinyNPU v1 ISA，所有模型共用同一位流。以下 PowerShell 命令在 `sdk/` 中执行，用实际串口替换 `COM27`。
+**NPU v2** 在 `sdk/` 中运行 `.\fpga-build.ps1 -Npu -NpuVersion 2`，自动构建 UART ROM。该配置保留 8 MiB SDRAM，移除 Flash XIP。无论 S2 状态如何，上电后均需经 UART 将程序下载到 SRAM。旧 XIP 窗口的访问返回总线错误。参见 [P2 实板验证](../docs/npu/v2/espdl_p2_zh.md)。
+
+**NPU v1** 固定使用 **32 MAC、22 个操作码、54 MHz NPU/SDRAM、27 MHz Ibex**，同时启用 XIP 和 8 MiB SDRAM。硬件包含 P6 窗口、融合、逐元素广播和通道视图。编译器和 C 模型共用 TinyNPU v1 ISA，所有模型共用同一位流。以下 PowerShell 命令在 `sdk/` 中执行，用实际串口替换 `COM27`。
 
 ```powershell
 .\fpga-build.ps1 -Npu
@@ -95,7 +98,7 @@ Windows 通过 WSL 的 Ubuntu2204 调用 GCC 10.2.0 和 binutils 2.35.1。它们
 
 从 SoC 仓库根目录在 WSL 运行 `bash dv/run_xip.sh`。脚本用 Verilator 模拟真实 Ibex、SPI 引脚模型和串口。它验证损坏镜像回退到 BOOT、有效镜像的 XIP 取指、FreeRTOS 启动和 LED 任务被定时器唤醒。仿真默认匹配本例的版本字符串和灯序。
 
-## Flash 与地址安排
+## 启用 XIP 的工程与 Flash 地址安排
 
 Ibex RV32IMC 通过 OBI 转 AHB-Lite 访问片内 ROM、XIP 和 SRAM。UART 等低速外设通过 AHB-Lite 转 APB4 访问。UART 基址为 0x40000000。片上 SRAM 范围为 0x20000000 到 0x20007FFF，前 28 KiB 用于应用，最后 4 KiB 留给 Boot ROM。
 

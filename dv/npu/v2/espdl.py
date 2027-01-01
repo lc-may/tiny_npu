@@ -19,6 +19,7 @@ GROUPS = {
     "qsmall": ["hand_gesture_recognition", "human_face_detect", "pedestrian_detect", "person_reid"],
     "qocr": ["pp_ocr_v6"],
     "q416": ["416"],
+    "q320": ["coco320"],
     "qlarge": ["human_face_recognition", "imagenet_cls"],
     "unsupported": [
         "coco_detect",
@@ -26,6 +27,7 @@ GROUPS = {
         "coco_seg",
         "doanet",
         "ltdetrv2",
+        "ocr_other",
         "speaker_verification",
         "yolo26",
     ],
@@ -33,6 +35,10 @@ GROUPS = {
 
 
 def group(path):
+    if path.stem == "coco_detect_yolo11n_320_s8_v1":
+        return "coco320"
+    if path.parts[-4] == "pp_ocr_v6" and path.stem != "pp_ocr_v6_rec_s8":
+        return "ocr_other"
     if "224_224" in path.stem:
         return "224"
     if "416_416" in path.stem:
@@ -109,7 +115,7 @@ def build(root, output, match, suite_name, scratch):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suite", nargs="?")
-    parser.add_argument("--all", action="store_true", help="prepare the pinned corpus in six fresh suites")
+    parser.add_argument("--all", action="store_true", help="prepare the pinned corpus in fresh suites")
     parser.add_argument(
         "--check",
         action="store_true",

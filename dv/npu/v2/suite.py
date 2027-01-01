@@ -4,6 +4,8 @@ Run from the repository root. All generated inputs live in work/p1 for
 compatibility with the SRAM-only UART loader. No historical capture fallback.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import os
 import csv
 import hashlib
 import json
@@ -317,7 +319,16 @@ def audit(suite, sim=None, tag=None, *, verify_only=False):
         for name in names:
             (folder/(name+".dv")).unlink(missing_ok=True)
             (folder/(name+".profile")).unlink(missing_ok=True)
-        subprocess.run([str(sim.resolve()), *names], cwd=folder, check=True)
+        # Independent cases each initialize their own SDRAM from the packet.
+        # Keep report order stable even when large models run concurrently.
+        jobs = min(len(names), int(os.environ.get("TN_CASE_JOBS", 1)))
+        if jobs < 1:
+            raise ValueError("TN_CASE_JOBS must be positive")
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            results = [pool.submit(subprocess.run, [str(sim.resolve()), *names[j::jobs]],
+                                   cwd=folder, check=True) for j in range(jobs)]
+            for future in results:
+                future.result()
         record = simulation_record(folder, signatures)
         if record["sources"] != sources:
             raise ValueError("C or RTL sources changed during simulation")

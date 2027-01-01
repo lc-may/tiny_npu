@@ -99,7 +99,23 @@ module tn_engine (
     // D15[5] selects Q16 accumulation on ADD only. Keep every other
     // reserved bit visible to the shared descriptor validator.
     wire add_mode=residual || op==ADD || (op==22 && d[290:288]==0);
-    wire [511:0] geometry_d={d[511:486],d[485] && !add_mode,d[484:0]};
+    // Dynamic PW consumes an OC4 matrix produced by an earlier launch.
+    // Present a 64 KiB window at the end of constant bank 0 to the existing
+    // bounds multiplier. DMA always uses the real SCRATCH pointer in D4.
+    wire dynamic_pw=op==PW && d[511:480]==32'h4d4d;
+    wire row_softmax=op==20 && d[511:480]==32'h534d;
+    wire [20:0] checked_wb=dynamic_pw ? 21'he0000 : wb;
+    // The LUT validator already checks the row tensor spans, channels,
+    // alignment and table pointers. Row Softmax has a larger 1 KiB table.
+    wire [7:0] checked_op=row_softmax ? 8'd18 : op;
+    wire [511:0] geometry_d={d[511:486],d[485] && !add_mode,d[484:151],checked_wb,d[129:8],checked_op};
+    reg extension_error;
+    always @(posedge clk) begin
+        extension_error<=
+            (dynamic_pw && (|d[12:8] || wb<21'h1d8000 || |wb[13:0] ||
+                            wb[20:14]==xb[20:14] || wb[20:14]==yb[20:14])) ||
+            (row_softmax && (hi!=1 || zy!=0 || wb>21'he3f00 || |d[479:384]));
+    end
     tn_geometry u_geometry(
         .calc_kernel(state==KAREA), .calc_dot(state==KDOT), .calc_init(state==INIT),
         .clk(clk), .d(geometry_d), .calc_pitch(state==PITCH), .calc_xsize(state==XSIZE),
@@ -541,7 +557,7 @@ module tn_engine (
                     state<=CHECK_SIZE;
                 end
                 CHECK_SIZE: begin
-                    if (rejected || (fused_lut && (d[95:87]!=9'h060 || d[95:64]>32'h3038ff00 || |d[65:64]))) state<=ERROR;
+                    if (rejected || extension_error || (fused_lut && (d[95:87]!=9'h060 || d[95:64]>32'h3038ff00 || |d[65:64]))) state<=ERROR;
                     else if (route || fused_lut || (dense && !wide_dense)) state<=ROUTE_START;
                     else if (vector) state<=VREQ;
                     else if (op==GAP) state<=GINIT;

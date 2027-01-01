@@ -1,0 +1,15 @@
+{
+  "sources": "07355e2b36f1646d536838e114de7b35a2bff021d36e670116b97c7cc3536a10",
+  "inputs": {
+    "p4_coco_detect_yolo11n_320_s8_v1": "83911d9a9d4740f05c162e5c6b78ec60bcaac4a5be1213de5acfcab9e1d5a965",
+    "s3_coco_detect_yolo11n_320_s8_v1": "42e9ac566eec1dd66ea1c6b4ecdc5a143ead0258f6f481a3c9b5c3c47327b098"
+  },
+  "results": {
+    "p4_coco_detect_yolo11n_320_s8_v1": "db34b3345711cdfdb3068ef234c9c1cc460341c4a7c4446ffde0385452e996af",
+    "s3_coco_detect_yolo11n_320_s8_v1": "d008a0496680ea7fc3acbfb2326b706619951b713f9eb5db2d435c2a77b089ba"
+  },
+  "profiles": {
+    "p4_coco_detect_yolo11n_320_s8_v1": "b255f45ac7ee45997bf4cad697ad9418994de32b7f60a6fe4fb4370decce0da0",
+    "s3_coco_detect_yolo11n_320_s8_v1": "6b171f273ce8a902247004af4e4f4e8765e2deca6ef03fc17a56a0c1d4fea334"
+  }
+}

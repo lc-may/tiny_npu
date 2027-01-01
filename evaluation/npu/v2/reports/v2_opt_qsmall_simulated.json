@@ -1,0 +1,39 @@
+{
+  "sources": "07355e2b36f1646d536838e114de7b35a2bff021d36e670116b97c7cc3536a10",
+  "inputs": {
+    "p4_mobilenetv2_0_5_128_128_gesture": "df5f243f4357f9464e43cc858dd03ab5d5bf6d32316633a2336104123dc1cc3f",
+    "s3_mobilenetv2_0_5_128_128_gesture": "3c484a72adab5f53711e55459e868440b3f1c6dd9d8ad3db16a28484fb29191f",
+    "p4_human_face_detect_mnp_s8_v1": "956d9e25b76241bb6f1b6a3f8ecefdbb3ba47f3dc7a834090cc5834b30f1a7a7",
+    "p4_human_face_detect_msr_s8_v1": "62da5b43c74d3aad534dcb373e0f4a9968658448a84b9ddb980090931d63ccef",
+    "s3_human_face_detect_mnp_s8_v1": "14020a1f17fbe4aec36f646d40e5534faf3a429b155c4f805823fb66937dccad",
+    "s3_human_face_detect_msr_s8_v1": "d848667e84012dc597a03c49902667bda9fbd9f97958dc24a24a1af2133c6895",
+    "p4_pedestrian_detect_pico_s8_v1": "97a29f798cc3a17dc8ffd432a619f68718f6540f517d4876f752610f91bfb735",
+    "s3_pedestrian_detect_pico_s8_v1": "357674e4526d3bc29f1a375df00c19641b0f4a58ea263e33ccac429f2be1d9a2",
+    "p4_person_reid_feat_osn_s8_v1": "c006e1b050eab8a73710638c41a3800308744ced2f05aaed30730ff286472df4",
+    "s3_person_reid_feat_osn_s8_v1": "c86d53fe34bdc0b91e385bf159e6df7ba4a57258748a3638f840b1f6e4b6c13b"
+  },
+  "results": {
+    "p4_mobilenetv2_0_5_128_128_gesture": "35f7fb3be5e12c7729d35cb2039aae8d3e78d5c69a4dcb0d9e207f429e98fa06",
+    "s3_mobilenetv2_0_5_128_128_gesture": "0eb37dda59b95be34e31bc28524b66ab17ffc00d13d33aa52f6c0aa8f5f485c6",
+    "p4_human_face_detect_mnp_s8_v1": "870b20055e39ce7405ee8f0d43fcb5cd42ce6a8e6d7bdcae45be960111dd02e8",
+    "p4_human_face_detect_msr_s8_v1": "daad7af8eff28bc0ee480eda1bc80a5f590ac7df5bd78fce93a32244d7156ca8",
+    "s3_human_face_detect_mnp_s8_v1": "491254e8902f5d5e3d6f85d572267515e639a2351abd3ce89d1dcb2d7fc56d63",
+    "s3_human_face_detect_msr_s8_v1": "179b32ae163c278949b9bb798d35c01c9a0fd929e3c7bbc1414a61769ba5fa04",
+    "p4_pedestrian_detect_pico_s8_v1": "33a00c8ba61b464eac5a6d5f252b64b61a4819ea046a4b398a730486529f85ed",
+    "s3_pedestrian_detect_pico_s8_v1": "88e1c001a99c81c1cd5748d8ab816f16a1eeb91c7f07c28f9427ffe8c7c4a03e",
+    "p4_person_reid_feat_osn_s8_v1": "737527d4899c4489df8b46add6d25ca0f221cfde7831e9d1405a3fec0814cf4e",
+    "s3_person_reid_feat_osn_s8_v1": "edf47a7a56a281b182b52cdf621757c2dcea1d7f8eaeaa0c41b5e6f4ebe18ae6"
+  },
+  "profiles": {
+    "p4_mobilenetv2_0_5_128_128_gesture": "3676e94eac42193264bd2893596b86e2db8b87d875deec4517f3db7db27ed431",
+    "s3_mobilenetv2_0_5_128_128_gesture": "094726b17422bd61e8b1dcf5f18eb10cf46c13775feef638146d45e5016ff4e9",
+    "p4_human_face_detect_mnp_s8_v1": "0ba8aa793284e9f50b528ed1a8696efa3b8ea27552e8bc8e7fd0060ae7d2b850",
+    "p4_human_face_detect_msr_s8_v1": "3c61f995d68615432378aed9f93e5acbc6e38136a66e65494b5d04aa17c14276",
+    "s3_human_face_detect_mnp_s8_v1": "ff66eac7fdd968f86589d3f1c17ef5361b036407b4a39ffd4674fbef7a19fd18",
+    "s3_human_face_detect_msr_s8_v1": "b5ab70e4ab10681e5af563843bd3d5b465d376782b8914317cfcf1dddc2d0fbd",
+    "p4_pedestrian_detect_pico_s8_v1": "62eca7bbda2a6ad89fe02690443ba8700390214396cd75eedf6e759280f47cf8",
+    "s3_pedestrian_detect_pico_s8_v1": "629035890400333371ada91c99c037cd5936f4a5247049a4ab50c876ae562813",
+    "p4_person_reid_feat_osn_s8_v1": "e8965460869c28100495ee7a7ce3b7d0ed05fe2cca7064bb233050d24e6d9622",
+    "s3_person_reid_feat_osn_s8_v1": "b8c122fb275c869ae5ebdb9873b76337f7ccc5cd4ca9f933d248ef1a5e7fc93f"
+  }
+}

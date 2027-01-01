@@ -411,6 +411,10 @@ static void __attribute__((noreturn)) boot_loader(void) {
 }
 
 int main(void) {
+#ifdef SDK_UART_ONLY
+    /* The v2 board has no Flash controller or mapped XIP window. */
+    boot_loader();
+#endif
     /* S2 held while reset is released: wait for an application over the UART. */
     if (GPIO_IN & GPIO_IN_S2) {
         boot_loader();

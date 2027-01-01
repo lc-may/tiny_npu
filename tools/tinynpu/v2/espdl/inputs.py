@@ -14,6 +14,7 @@ from PIL import Image, __version__ as pillow_version
 
 
 SAMPLES = {
+    "coco_detect": "yolo11_detect/main/bus.jpg",
     "cat_detect": "cat_detect/main/cat.jpg",
     "dog_detect": "dog_detect/main/dog.jpg",
     "hand_detect": "hand_detect/main/hand.jpg",
@@ -115,7 +116,7 @@ def example(path: Path, g, root: Path) -> tuple[np.ndarray, dict]:
             border_tblr=[0, 0, 0, w - rw],
         )
     mean, std = [0.0] * 3, [1.0] * 3
-    letterbox = path.stem.startswith("espdet_pico_")
+    letterbox = component == "coco_detect" or path.stem.startswith("espdet_pico_")
     bgr = False
     crop_for = None
     if letterbox:

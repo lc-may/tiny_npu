@@ -1,3 +1,3 @@
-# Built from fpga/npu. The NPU variant includes XIP and SDRAM.
+# Built from fpga/npu. Both variants use SDRAM. Only v1 uses XIP.
 set npu 1
 source ../build.tcl
