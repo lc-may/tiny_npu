@@ -13,9 +13,12 @@ def optimize(compiler):
     if len(compiler.params) > abi.A - abi.BASE:
         return
     uses = Counter(t for s in compiler.steps for t in (s.x, s.rhs))
+    # Gate branches for EW Mul are often scheduled between producer
+    # and lookup. Match the tensor edge instead of instruction adjacency.
+    producers = {s.y: s for s in compiler.steps}
     result = []
     for s in compiler.steps:
-        p = result[-1] if result else None
+        p = producers.get(s.x)
         if (
             s.op == abi.LUT
             and p is not None

@@ -7,7 +7,7 @@ import numpy as np
 
 from ...v1 import abi
 from ..isa import encode
-from . import activation, prelu, views, weights
+from . import activation, prelu, reduction, residual, views, weights
 from .reader import Graph
 
 
@@ -351,11 +351,10 @@ class Compiler:
         self.mac(grid, y, identity, 0, 0, dw=True)
 
     def mean(self, x, y, d):
+        if reduction.lower(self, x, y, d):
+            return
         h, w, c = self.shapes[x]
         count = h * w
-        if d == 0 and self.target != "s3":
-            self.emit(abi.GAP, x, y)
-            return
         # For half-up, use (2*sum + 1)/(2*denom) when the reduced
         # denominator is even. The extra half input unit moves exact ties
         # to the higher code. Prove the integer multiplier over every sum.
@@ -546,13 +545,16 @@ class Compiler:
             self.matmul(n, x, y, d)
         elif op in ("Sigmoid", "HardSwish", "HardSigmoid", "Gelu", "Swish"):
             self.lut(x, y, np.roll(g.constants[a["lut"]].reshape(256), 128))
-        elif op in ("GlobalAveragePool", "ReduceMean"):
+        elif op in ("GlobalAveragePool", "ReduceMean", "ReduceSum"):
             require(
                 op == "GlobalAveragePool"
                 or (list(g.constants[n.inputs[1]].ravel()) == [1, 2] and a.get("keepdims", 1) == 1),
                 "expected spatial reduction",
             )
-            self.mean(x, y, d)
+            if op == "ReduceSum":
+                require(reduction.lower(self, x, y, d, mean=False), "sum scale out of range")
+            else:
+                self.mean(x, y, d)
         elif op in ("Add", "Mul"):
             r = n.inputs[1]
             rhs = self.alias.get(r, r)
@@ -807,6 +809,7 @@ class Compiler:
         require(self.target in ("s3", "p4"), "expected ESP32-S3 or ESP32-P4")
         views.optimize(self)
         activation.optimize(self)
+        residual.optimize(self)
         addresses = self.allocate()
         params, params2 = self.banks(addresses)
         heads = [

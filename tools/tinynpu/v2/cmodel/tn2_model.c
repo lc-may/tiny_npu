@@ -121,6 +121,32 @@ static int8_t post(int32_t dot, int64_t mul, const tn_qparam *q, const tn_op_des
 
 /* PReLU is a single 1x1 depthwise sweep. The sign test is on the MAC
  * snapshot before the bias adder. The ordinary DW qparam checks still apply. */
+/* V2 extended GAP. Sum in a signed domain, round once after scaling.
+ * Hardware uses a restoring divider and one's complements for negatives. */
+static int reduction(const tn_model *model, const tn_op_desc *d, tn_model_result *r) {
+    int err = tn_model_check(d);
+    if (err) return err;
+    const int8_t *x = (const int8_t *)(model->sdram + (d->x - TN_MODEL_BASE));
+    int8_t *y = (int8_t *)(model->sdram + (d->y - TN_MODEL_BASE));
+    const int n = d->hin * d->win;
+    const int divisor = d->lhs_mul & 0xffff;
+    const int numerator = 1 << ((d->lhs_mul >> 16) & 7);
+    const int half_up = (d->lhs_mul >> 19) & 1;
+    for (int c = 0; c < d->cin; ++c) {
+        int sum = 0;
+        for (int i = 0; i < n; ++i) sum += x[i * d->cin + c];
+        const int scaled = sum * numerator;  /* abs <= 224*224*128*128 */
+        int q = scaled / divisor, rem = scaled % divisor;
+        if (rem < 0) { --q; rem += divisor; }
+        if (2 * rem > divisor || (2 * rem == divisor && (half_up || q >= d->zx))) ++q;
+        y[c] = q < -128 ? -128 : q > 127 ? 127 : (int8_t)q;
+    }
+    r->read_words += (unsigned)n * (d->cin / 4);
+    r->write_words += d->cout / 4;
+    return TN_MODEL_OK;
+}
+
+
 static int prelu(const tn_model *model, const tn_op_desc *d, tn_model_result *r) {
     int err = tn_model_check(d);
     if (err) return err;
@@ -243,6 +269,9 @@ static int execute_descriptor(void *context, uint32_t index, const tn_op_desc *d
     } else if (!replay_p7 && desc->cmd == (TN_ABI_V1 | (1u << TN_STEP_SHIFT) | TN_F_WINDOW | TN_DW) &&
         desc->reserved == 0 && desc->rhs_shift == 0x0050524cu) {
         err = prelu(run->model, desc, run->result);
+    } else if (!replay_p7 && (desc->cmd & 255u) == TN_GAP &&
+        desc->rhs_shift == 0x00524544u && (desc->lhs_mul & 0xffffu)) {
+        err = reduction(run->model, desc, run->result);
     } else if (!replay_p7 && (desc->cmd & 255u) == TN_PW && !(desc->cmd & (TN_F_ADD | TN_F_VIEW | TN_F_SILU))) {
         err = pointwise(run->model, desc, run->result);
     } else {

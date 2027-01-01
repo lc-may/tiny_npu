@@ -1,0 +1,67 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=0CB10AF82964FB5F26B6B1E82D7F93CED80370F14BD07277E3A2646258FC9E4D repeat=1
+firmware_sha256=94985e395b41944c0778bb6e6f45e461afade2d85cefdf8bd9b43c95179e833b
+simulation_sha256=79FDB4970240D0C1E8793812777B6C3ECDD2F65CCCA4FDB05160DC9BB0B8FAA1
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W sum_sat.rgbx addr=0x30390000 bytes=1024 crc=A8C284F0 PASS
+W sum_sat.cmd addr=0x30750000 bytes=44 crc=4B97A985 PASS
+sum_sat-npu rc=0 status=2 index=0 cycles=8009 fetch=40 exec=7968 reads=256 writes=128 hz=54000000 cpu_ticks=4217
+head stride=0 bytes=512 crc=94C08264
+sum_sat-npu matched=512 bytes PASS
+W sum_max_shift.rgbx addr=0x30390000 bytes=1024 crc=A8C284F0 PASS
+W sum_max_shift.cmd addr=0x30750000 bytes=44 crc=1D031D73 PASS
+sum_max_shift-npu rc=0 status=2 index=0 cycles=11573 fetch=40 exec=11532 reads=256 writes=128 hz=54000000 cpu_ticks=5980
+head stride=0 bytes=512 crc=2120B574
+sum_max_shift-npu matched=512 bytes PASS
+W sum_ties_p4.rgbx addr=0x30390000 bytes=1024 crc=A8C284F0 PASS
+W sum_ties_p4.cmd addr=0x30750000 bytes=44 crc=625F1D77 PASS
+sum_ties_p4-npu rc=0 status=2 index=0 cycles=8005 fetch=40 exec=7964 reads=256 writes=128 hz=54000000 cpu_ticks=4217
+head stride=0 bytes=512 crc=0558174C
+sum_ties_p4-npu matched=512 bytes PASS
+W mean_ties_p4.rgbx addr=0x30390000 bytes=1024 crc=A8C284F0 PASS
+W mean_ties_p4.cmd addr=0x30750000 bytes=36 crc=A1AD0E71 PASS
+mean_ties_p4-npu rc=0 status=2 index=0 cycles=7999 fetch=34 exec=7964 reads=256 writes=128 hz=54000000 cpu_ticks=4217
+head stride=0 bytes=512 crc=0558174C
+mean_ties_p4-npu matched=512 bytes PASS
+W mean_7x7_p4.rgbx addr=0x30390000 bytes=784 crc=9A5A0E2D PASS
+W mean_7x7_p4.cmd addr=0x30750000 bytes=40 crc=CF7714B4 PASS
+mean_7x7_p4-npu rc=0 status=2 index=0 cycles=528 fetch=37 exec=490 reads=196 writes=4 hz=54000000 cpu_ticks=486
+head stride=0 bytes=16 crc=6827801A
+mean_7x7_p4-npu matched=16 bytes PASS
+W mean_48x24_p4.rgbx addr=0x30390000 bytes=18432 crc=CAAE9990 PASS
+W mean_48x24_p4.cmd addr=0x30750000 bytes=40 crc=20646F1D PASS
+mean_48x24_p4-npu rc=0 status=2 index=0 cycles=5769 fetch=37 exec=5731 reads=4608 writes=4 hz=54000000 cpu_ticks=3110
+head stride=0 bytes=16 crc=C86F9596
+mean_48x24_p4-npu matched=16 bytes PASS
+W mean_12x6_p4.rgbx addr=0x30390000 bytes=9216 crc=84FCA4AD PASS
+W mean_12x6_p4.cmd addr=0x30750000 bytes=40 crc=1E40F80F PASS
+mean_12x6_p4-npu rc=0 status=2 index=0 cycles=7838 fetch=37 exec=7800 reads=2304 writes=32 hz=54000000 cpu_ticks=4135
+head stride=0 bytes=128 crc=450ED5D1
+mean_12x6_p4-npu matched=128 bytes PASS
+W sum_ties_s3.rgbx addr=0x30390000 bytes=1024 crc=A8C284F0 PASS
+W sum_ties_s3.cmd addr=0x30750000 bytes=44 crc=51060341 PASS
+sum_ties_s3-npu rc=0 status=2 index=0 cycles=8006 fetch=40 exec=7965 reads=256 writes=128 hz=54000000 cpu_ticks=4217
+head stride=0 bytes=512 crc=C1E79690
+sum_ties_s3-npu matched=512 bytes PASS
+W mean_ties_s3.rgbx addr=0x30390000 bytes=1024 crc=A8C284F0 PASS
+W mean_ties_s3.cmd addr=0x30750000 bytes=44 crc=51060341 PASS
+mean_ties_s3-npu rc=0 status=2 index=0 cycles=8005 fetch=40 exec=7964 reads=256 writes=128 hz=54000000 cpu_ticks=4217
+head stride=0 bytes=512 crc=C1E79690
+mean_ties_s3-npu matched=512 bytes PASS
+W mean_7x7_s3.rgbx addr=0x30390000 bytes=784 crc=9A5A0E2D PASS
+W mean_7x7_s3.cmd addr=0x30750000 bytes=40 crc=FC2E0A82 PASS
+mean_7x7_s3-npu rc=0 status=2 index=0 cycles=528 fetch=37 exec=490 reads=196 writes=4 hz=54000000 cpu_ticks=486
+head stride=0 bytes=16 crc=6827801A
+mean_7x7_s3-npu matched=16 bytes PASS
+W mean_48x24_s3.rgbx addr=0x30390000 bytes=18432 crc=CAAE9990 PASS
+W mean_48x24_s3.cmd addr=0x30750000 bytes=40 crc=133D712B PASS
+mean_48x24_s3-npu rc=0 status=2 index=0 cycles=5769 fetch=37 exec=5731 reads=4608 writes=4 hz=54000000 cpu_ticks=3110
+head stride=0 bytes=16 crc=C86F9596
+mean_48x24_s3-npu matched=16 bytes PASS
+W mean_12x6_s3.rgbx addr=0x30390000 bytes=9216 crc=84FCA4AD PASS
+W mean_12x6_s3.cmd addr=0x30750000 bytes=40 crc=2D19E639 PASS
+mean_12x6_s3-npu rc=0 status=2 index=0 cycles=7841 fetch=40 exec=7800 reads=2304 writes=32 hz=54000000 cpu_ticks=4135
+head stride=0 bytes=128 crc=450ED5D1
+mean_12x6_s3-npu matched=128 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

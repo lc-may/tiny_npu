@@ -1,0 +1,27 @@
+{
+  "sources": "564ea126ac8ec5c136f31d7290586aeabfccd7652080a69e8c9fce26ae057eed",
+  "inputs": {
+    "p4_human_face_detect_mnp_s8_v1": "956d9e25b76241bb6f1b6a3f8ecefdbb3ba47f3dc7a834090cc5834b30f1a7a7",
+    "p4_mobilenetv2_0_5_128_128_gesture": "df5f243f4357f9464e43cc858dd03ab5d5bf6d32316633a2336104123dc1cc3f",
+    "p4_person_reid_feat_osn_s8_v1": "c006e1b050eab8a73710638c41a3800308744ced2f05aaed30730ff286472df4",
+    "p4_pedestrian_detect_pico_s8_v1": "97a29f798cc3a17dc8ffd432a619f68718f6540f517d4876f752610f91bfb735",
+    "p4_espdet_pico_224_224_cat": "49f2d2a09bf31d7d554f4b63fc8a97526924f7756e904e6980096d59090f8d54",
+    "p4_pp_ocr_v6_rec_s8": "18bf43bb4f5e3ed5ad297e50098379b012f6c0b5c50cab8a3c7985e148e4943e"
+  },
+  "results": {
+    "p4_human_face_detect_mnp_s8_v1": "870b20055e39ce7405ee8f0d43fcb5cd42ce6a8e6d7bdcae45be960111dd02e8",
+    "p4_mobilenetv2_0_5_128_128_gesture": "ed17b0495ce08edbe3ead2853818aeb1af0a227412ee087fcbd887f0b4b4bef4",
+    "p4_person_reid_feat_osn_s8_v1": "82a1d7f217cbceadfb0d6c18a8fce6deeb8085e07ba2c5c01ec184b1e5c37ec8",
+    "p4_pedestrian_detect_pico_s8_v1": "930645186d1bef85acf7f35990feeeaa5ad54a23882200e35b16b374f793a140",
+    "p4_espdet_pico_224_224_cat": "6e85aa023abd181ac2ee34c9a848f14acfb510101ab9e6a15c36391c2c87f262",
+    "p4_pp_ocr_v6_rec_s8": "5b61508f81bd84580e4ba24a3a280821e9e99f5689f38385afe85ff1252419a5"
+  },
+  "profiles": {
+    "p4_human_face_detect_mnp_s8_v1": "0ba8aa793284e9f50b528ed1a8696efa3b8ea27552e8bc8e7fd0060ae7d2b850",
+    "p4_mobilenetv2_0_5_128_128_gesture": "2f7decb772ceaeb9ace8edab131901b8cff451e475b0bce36fe163667b49a6b9",
+    "p4_person_reid_feat_osn_s8_v1": "26272db6788783815183d03eb92887a2666fa8a4aeb15289b0859159fcc7df97",
+    "p4_pedestrian_detect_pico_s8_v1": "61fee1a8bf692b61d1302ef4508c5048be8016a705def129118edb8b71af45d9",
+    "p4_espdet_pico_224_224_cat": "c2ab789eed66c6965e9ef9edec65c3dc9d80b2433bda9a95d86508d8b4d347e5",
+    "p4_pp_ocr_v6_rec_s8": "ad163f6cdd8d0045ea609219950a399592e925d68baa2a646e7d9ef57e4350ae"
+  }
+}

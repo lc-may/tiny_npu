@@ -160,12 +160,12 @@ def _evaluate(g, node, values, target):
         # The powers of two in these graphs can be represented exactly
         # as Q16 terms. Align at the smaller exponent and round once.
         return _scale((left << (ex - common)) + (rhs << (er - common)), common - ey, target)
-    if op in ("GlobalAveragePool", "ReduceMean"):
+    if op in ("GlobalAveragePool", "ReduceMean", "ReduceSum"):
         axes = (1, 2) if op == "GlobalAveragePool" else tuple(values[node.inputs[1]].ravel())
         if axes != (1, 2) or attrs.get("keepdims", 1) != 1:
-            raise ValueError("Expected a spatial mean keeping both axes")
+            raise ValueError("Expected a spatial reduction keeping both axes")
         total = x.sum(axes, keepdims=True, dtype=np.int64)
-        count = x.shape[1] * x.shape[2]
+        count = 1 if op == "ReduceSum" else x.shape[1] * x.shape[2]
         return _scale(total, ex - ey, target, count)
     if op in ("MaxPool", "AveragePool"):
         kh, kw = attrs["kernel_shape"]
@@ -242,6 +242,7 @@ def run(graph: Graph, feed: dict[str, np.ndarray], target: str = "tiny") -> dict
                 "MatMul",
                 "GlobalAveragePool",
                 "ReduceMean",
+                "ReduceSum",
             ):
                 rounding = "s3"
         result = _evaluate(graph, node, values, rounding)

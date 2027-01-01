@@ -194,8 +194,15 @@ module tn_engine (
     wire [10:0] gap_len=|remaining[15:11] ? 11'd1024 : remaining[10:0];
     reg [1:0] row, rgb;
     wire merge_x=row==0 && remaining>=4 && !pw_skip;
-    reg merged_x;
-    always @(posedge clk) if (state==XREQ && ready) merged_x<=merge_x;
+    // Eight four-pixel stripes fit in the second half of each X bank
+    // for fewer than 256 channels. Never cross a PW view gap or a tile boundary.
+    wire burst32=merge_x && op==PW && remaining>=32 && xi<64 && offset<512;
+    reg [4:0] merged_left;
+    always @(posedge clk) begin
+        if (state==XREQ && ready) merged_left<=burst32 ? 31 : merge_x ? 3 : 0;
+        else if (state==XWAIT && ack && inner+1'b1=={1'b0,tile_words})
+            merged_left<=merged_left-1'b1;
+    end
     reg [3:0] qi, issue_no;
     reg bad_q;
     wire q_error = ((qi==1 || qi==4 || qi==7 || qi==10) && rdata[31]) ||
@@ -274,7 +281,9 @@ module tn_engine (
     localparam [5:0] REDUCE=47, CAPTURE=59;
     reg stream_row, row_sent, row_pending;
     always @(posedge clk) if (state==LAUNCH)
-        stream_row<=(op==DW || op==CONV) && !flex && !residual;
+        // A unit-stride, unpadded 1x1 DW uses the same one-row DMA.
+        stream_row<=(op==DW || op==CONV) && !residual &&
+                    (!flex || (d[383:368]==0 && d[319:288]==0));
     // PATCH_STEP precedes DOT. Register the source row predicate off
     // the DMA critical path. Keep chunk live as YREQ can enter CAPTURE
     // while advancing to the final stripe.
@@ -404,6 +413,8 @@ module tn_engine (
     wire [7:0] gap_byte;
     wire div_last;
     tn_gap u_gap(
+        .reduction(d[403:384]),
+        .extended(d[511:480]==32'h00524544 && |d[399:384]),
         .last_group(packed_gap ? yo[3:0]-1'b1 : 4'd0),
         .read_group(packed_gap ? og[3:0] : 4'd0),
         .clk(clk), .clear(state==GINIT), .accumulate(state==GWAIT && ack),
@@ -453,7 +464,7 @@ module tn_engine (
         case (state)
             // Four consecutive pixels fill one location across all banks.
             // A tile can only end at row 3 or at the last pixel.
-            XREQ: read_count=merge_x ? {xi[8:0],2'b0} : {1'b0,xi};
+            XREQ: read_count=burst32 ? {xi[5:0],5'b0} : merge_x ? {xi[8:0],2'b0} : {1'b0,xi};
             WIDE_XREQ: read_count={1'b0,xi};
             GREQ: begin read_count=gap_len; read_stride=packed_gap ? 10'd1 : yo; end
             VREQ: word_addr=xp;
@@ -530,7 +541,7 @@ module tn_engine (
                     state<=CHECK_SIZE;
                 end
                 CHECK_SIZE: begin
-                    if (rejected || (fused_lut && (d[95:64]>32'h3038ff00 || |d[65:64]))) state<=ERROR;
+                    if (rejected || (fused_lut && (d[95:87]!=9'h060 || d[95:64]>32'h3038ff00 || |d[65:64]))) state<=ERROR;
                     else if (route || fused_lut || (dense && !wide_dense)) state<=ROUTE_START;
                     else if (vector) state<=VREQ;
                     else if (op==GAP) state<=GINIT;
@@ -545,7 +556,7 @@ module tn_engine (
                 XWAIT: if (tile_valid) begin
                     xp<=xp+((pw_skip && inner+1'b1=={1'b0,tile_words}) ? {11'b0,pw_step} : 21'd1);
                     if (inner+1'b1=={1'b0,tile_words}) begin
-                        state<=(dense || (merged_x && row!=3)) ? XWAIT : XREQ;
+                        state<=(dense || merged_left!=0) ? XWAIT : XREQ;
                         inner<=0; loaded<=loaded+1'b1;
                         remaining<=remaining-1'b1; row<=row+1'b1;
                         if (row==3) offset<=next_offset;

@@ -41,7 +41,9 @@ if {$npu} {
         add_file ../../rtl/npu/v1/tn_operand_cache.sv
     }
     add_file ../../rtl/npu/v1/tn_geometry.sv
-    add_file ../../rtl/npu/v1/tn_gap.sv
+    if {$npu_version==2} {
+        add_file ../../rtl/npu/v2/compute/tn_gap.sv
+    } else {add_file ../../rtl/npu/v1/tn_gap.sv}
     if {$npu_version==2} {
         add_file ../../rtl/npu/v2/compute/tn_post.sv
     } else {add_file ../../rtl/npu/v1/tn_post.sv}
