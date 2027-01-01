@@ -1,308 +1,286 @@
-# Tang Nano 20K RISC-V SoC with Ibex and TinyNPU
+# TinyNPU v2 on Tang Nano 20K
 
-[![Regression](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml/badge.svg)](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml)
+[![Base SoC regression](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml/badge.svg?branch=feature%2Fnpu-v2)](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml?query=branch%3Afeature%2Fnpu-v2)
 
-A SystemVerilog system-on-chip for the **Sipeed Tang Nano 20K**. It combines a lowRISC Ibex RV32IMC CPU, a 32-bit AHB-Lite interconnect, APB4 peripherals, and an optional INT8 neural network accelerator. The repository includes the RTL, boot firmware, FreeRTOS SDK, model compiler, simulation testbenches, and FPGA build scripts.
+This branch pairs a **27 MHz Ibex RV32IMC** CPU with a **54 MHz, 32-lane INT8 accelerator** on the Sipeed Tang Nano 20K. The compiler, C11 model, SystemVerilog RTL and board firmware all use the TinyNPU v2.0 command stream. The [P2 FPGA build](fpga/build_npu_v2.tcl) boots from UART into SRAM with Flash XIP disabled. The CPU and NPU share 8 MiB of SDRAM.
 
-[U55-32 comparison](#tinynpu-vs-arm-ethos-u55-32) · [Quick start](#quick-start) · [Architecture](#architecture) · [Memory map](#memory-map) · [Firmware](#firmware-and-boot) · [TinyNPU](#tinynpu) · [FPGA](#fpga-implementation) · [Verification](#verification) · [Repository layout](#repository-layout) · [Documentation](#documentation)
+**33 of 55 ESP-DL files** ran as complete graphs on the C model, BL4 RTL simulation and FPGA. The NPU's on-chip storage is bounded at **31,337 bytes**, including registers. Compared with the [original 31-file baseline](docs/npu/v2/espdl_board_zh.md), the same inputs now take **22.93% fewer FPGA cycles** in total, with identical outputs.
 
-## TinyNPU vs. Arm Ethos-U55-32
+[Architecture](#architecture) · [ESP-DL comparison](#esp-dl-comparison) · [Quick start](#quick-start) · [FPGA implementation](#fpga-implementation) · [Memory map](#memory-map) · [U55-32 estimates](#tinynpu-vs-arm-ethos-u55-32) · [Verification](#verification) · [Documentation](#documentation)
 
-TinyNPU v2 can also import quantized ESP-DL files directly. See the [converter](tools/tinynpu/v2/espdl/README.md), [model coverage and verification](docs/npu/v2/espdl_zh.md), and [comparison with published ESP-DL results](evaluation/npu/v2/reports/espdl_compare.csv).
-
-The TinyNPU v1 build uses **32 INT8 MACs, 22 opcodes and 64-byte descriptors**. The ONNX compiler targets the same TinyNPU v1 ISA as the C model and the FPGA. Build with `sdk/fpga-build.ps1 -Npu`. The results below cover v1. See the [v2 development status](docs/npu/v2/README.md) for the new ISA and validation plan.
-
-**TinyNPU v2.0** pairs a stateful command stream with a pipelined [v2 compute engine](rtl/npu/v2/compute/). The [compact design](docs/npu/v2/compact_zh.md) uses at most 31,326 bytes of NPU storage including all registers. See the [quantization checks](docs/npu/v2/quant_exact_zh.md), [earlier FPGA cycle measurements](docs/npu/v2/overlap_zh.md) and [operator coverage](docs/npu/v2/coverage_zh.md). Build it with `sdk/fpga-build.ps1 -Npu -NpuVersion 2`.
-
-The [paired FPGA runs](evaluation/npu/reports/npu_p7_board.csv) measured five models at 54 MHz. Arm Vela 5.3.0 estimated U55-32 cycles for the same source models with High End Embedded and Shared SRAM at 500 MHz. A ratio of 1.25 means TinyNPU used 25% more cycles than Vela estimated. The memory systems and clock rates differ.
-
-| Model | TinyNPU cycles | TinyNPU time | Change vs. baseline | U55-32 estimated cycles | Cycle ratio |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Visual Wake Words | 945,732 | 17.514 ms | unchanged | 683,885 | 1.38× |
-| ResNet8 | 883,310 | 16.358 ms | −2.98% | 705,230 | 1.25× |
-| MobileNetV2 | 29,970,216 | 555.004 ms | −0.74% | 22,962,140 | 1.31× |
-| EfficientNet-Lite0 | 33,899,647 | 627.771 ms | −0.25% | 28,644,550 | 1.18× |
-| Keyword spotting | 332,787 | 6.163 ms | −16.67% | 250,306 | 1.33× |
-
-Each vision result averages two runs per image on three images. Keyword spotting averages three runs per sample on five MFCC inputs. The baseline runs the original vision packages or the P6 all-NPU speech package on the same FPGA. Times cover NPU execution through Softmax and exclude host transfers, feature extraction and CPU input packing.
-
-[FPGA results](evaluation/npu/reports/npu_p7_summary.csv) · [Comparison methodology](docs/npu/v1/npu_vs_u55_32_zh.md) · [ISA and U55 mapping](docs/npu/v1/npu_isa_zh.md#7-arm-ethos-u55-指令对照) · [P0–P7 history](docs/npu/v1/npu_history_zh.md)
-
-## Quick start
-
-You can start with a bare-metal ROM self-test, load a FreeRTOS application over UART, or run inference on TinyNPU. For accelerator development, the same 64-byte command descriptors drive the P7 C11 reference model, the RTL simulator, and the FPGA. This lets you check a new operator on a host before synthesizing hardware.
-
-**Manuals** · [SoC and NPU architecture](docs/architecture_zh.md) · [SoC and NPU manual (PDF)](docs/architecture_zh.pdf) · [TinyNPU v1 index](docs/npu/v1/npu_index_zh.md) · [P7 C11 reference model](docs/npu/v1/npu_c_model_zh.md) · [All documents](docs/)
-
-Run the examples from the repository root. Bash commands target Linux or WSL. Board automation uses Windows PowerShell. The repository includes the [Ibex sources](third_party/ibex/VENDORED.md) and [FreeRTOS kernel](third_party/FreeRTOS-Kernel/).
-
-```bash
-git clone https://github.com/lc-may/tiny_npu.git
-cd tiny_npu
-```
-
-### Run TinyNPU on your computer
-
-Start here to explore the accelerator without an FPGA. You need a C11 compiler available as `cc` and Python 3 with its standard library. The repository includes the weights and commands for the [ped035 detector](evaluation/npu/yolo/ped035/).
-
-```bash
-bash dv/run_tn_model.sh
-```
-
-The P7 suite checks 104 command lists, 22 opcodes and 236 output tensors. Examples include a 128-command detection graph and an EW subtraction that broadcasts the right operand across height and channels. See the [C model guide](docs/npu/v1/npu_c_model_zh.md) for inputs, trace formats and error codes.
-
-### Simulate the SoC
-
-For the full base SoC regression, install Icarus Verilog (`iverilog` and `vvp`), Verilator 5, GCC/G++, GNU Make, Python 3, and the `riscv64-unknown-elf-` GCC and binutils toolchain with RV32IMC support.
-
-```bash
-bash dv/run_regression.sh
-```
-
-The script checks the memory map, memories, peripherals, bus protocols, and firmware running on Ibex. Look for `21 passed, 0 failed, 0 skipped`. Missing tools can produce `SKIP` locally. The [CI workflow](.github/workflows/regression.yml) rejects skipped tests. XIP, SDRAM, and TinyNPU have [separate test suites](#verification).
+中文资料 · [v2 架构与验证](docs/npu/v2/README.md) · [指令集](docs/npu/v2/isa_zh.md) · [ESP-DL 转换工具](tools/tinynpu/v2/espdl/README.md) · [逐模型实板对照](docs/npu/v2/espdl_p2_board_zh.md) · [优化与未支持模型](docs/npu/v2/espdl_p2_zh.md)
 
 ## Architecture
 
 ```mermaid
-flowchart TD
-    CPU["Ibex RV32IMC"] -->|Instruction and data ports| OBI["OBI to AHB-Lite adapter"]
-    OBI --> AHB["32-bit AHB-Lite interconnect"]
-    AHB --> ROM["32 KiB ROM"]
-    AHB --> SRAM["32 KiB CPU SRAM"]
-    AHB -.-> XIP["4 MiB Flash XIP window"]
-    AHB --> APB["AHB-Lite to APB4 bridge"]
-    APB --> IO["UART · SPI master · GPIO · Timer"]
-    APB -.->|Control and status| NPU["TinyNPU · 32 MAC<br/>Local SRAM<br/>54.66 KiB"]
-    AHB -.->|CPU access| MEM["Shared SDRAM<br/>8 MiB"]
-    NPU -.->|DMA| MEM
+flowchart TB
+    subgraph CPU_DOMAIN["CPU and peripherals · 27 MHz"]
+        CPU["Ibex RV32IMC"] --> OBI["OBI to AHB-Lite"]
+        OBI --> AHB["32-bit AHB-Lite"]
+        AHB --> ROM["32 KiB boot ROM"]
+        AHB --> RAM["32 KiB CPU SRAM"]
+        AHB --> APB["AHB-Lite to APB4"]
+        APB --> IO["UART · SPI · GPIO · Timer"]
+    end
+    AHB -->|CPU memory access| CDC["Shared clock-domain bridge"]
+    APB -->|NPU registers| CDC
+    subgraph NPU_DOMAIN["TinyNPU v2 and memory controller · 54 MHz"]
+        CSR["Control and counters"] --> DIS["Command fetch and dispatch"]
+        DIS -->|LAUNCH| ENG["Compute engine · 32 INT8 MAC lanes"]
+        ENG <--> BUF["Banked operands and row buffers"]
+        DIS -->|Command reads| DMA["Shared NPU DMA"]
+        ENG <-->|Tensor and parameter traffic| DMA
+        DMA <--> ARB["CPU and DMA arbiter"]
+        ARB <--> CTRL["BL4 SDRAM controller"]
+    end
+    CDC -->|Control and status| CSR
+    CDC <-->|CPU reads and writes| ARB
+    CTRL <--> MEM["8 MiB shared SDRAM"]
 ```
 
-Dashed connections depend on the selected FPGA build. The [board wrapper](rtl/fpga/fpga_top.sv) handles clocks, reset, and pins. The [SoC top level](rtl/soc_top.sv) connects the following blocks.
+The [board wrapper](rtl/fpga/fpga_top.sv) generates the two clocks. In [soc_top](rtl/soc_top.sv), CPU accesses to SDRAM and the NPU registers cross the same [clock-domain bridge](rtl/npu/v1/tn_bridge.sv). [The arbiter](rtl/memory/ahb_sdram.sv) schedules CPU requests and DMA against one [burst-length-four controller](rtl/memory/tn_sdram_bl4.sv).
 
-- **CPU and buses.** The [Ibex wrapper](rtl/core/ibex_ahb_cpu.sv) merges instruction and data requests onto a single AHB-Lite master through the [OBI adapter](rtl/interconnect/obi_to_ahb_adapter.sv). The [APB bridge](rtl/interconnect/ahb_to_apb_bridge.sv) handles byte strobes, wait states, and peripheral errors.
-- **Peripherals.** The [APB devices](rtl/peripherals/) provide a serial console, a configurable SPI master, GPIO for LEDs and buttons, and a 64-bit machine timer. The timer and UART drive level interrupts on `irq_timer_i` and `irq_fast_i[0]`.
-- **Memory.** The CPU boots from on-chip ROM. SRAM holds writable data and can also run downloaded code. Optional execute-in-place (XIP) hardware fetches code from the U2 SPI Flash. The header SPI master is independent of the Flash interface.
-- **Acceleration.** In NPU builds, the CPU runs at 27 MHz and TinyNPU and its SDRAM controller run at 54 MHz. A [clock-domain bridge](rtl/npu/v1/tn_bridge.sv) carries CPU requests across the two domains. TinyNPU reads commands, weights, and activations directly from shared SDRAM.
-- **TinyNPU local SRAM.** The accelerator has **54.66 KiB** of private SRAM for [activations (32 KiB) and weights (16 KiB)](rtl/npu/v1/tn_operand_cache.sv), [lookup tables (4 KiB)](rtl/npu/v1/tn_route.sv), [3×3 convolution rows (2 KiB)](rtl/npu/v1/tn_dense_rows.sv) and the [Softmax table (672 B)](rtl/npu/v1/tn_softmax.sv). These buffers sit outside the CPU address map. The total excludes DMA buffers, queues and global average pooling accumulators.
+The CPU loads a package, submits the stream and polls for completion. All 33 verified ESP-DL graphs execute on the NPU without CPU fallback. For YOLO11n 320, the [compiler](tools/tinynpu/v2/espdl/attention.py) lowers each attention head to two dynamic matrix multiplies, row-wise Softmax and layout operations.
+
+### TinyNPU
+
+1. **Submit.** [`tn2_submit(list, words)`](sdk/npu/v2/tn2_submit.c) writes a 64-byte-aligned SDRAM address and a **32-bit word count** to APB. The count includes the final `END`. The stream holds up to 16,384 words and 1,024 launches.
+2. **Decode.** [`op_dispatch`](rtl/npu/v2/frontend/op_dispatch.sv) fetches up to 16 words at a time. `SET24` and `SET32` update fields D1–D15, which persist between launches within one submission. `LAUNCH` supplies D0 and starts one of 22 operations. The next launch waits for execution and writeback to finish.
+3. **Execute.** The [compute engine](rtl/npu/v2/compute/tn_engine.sv) overlaps eligible operand prefetch and writeback with computation. The [MAC array](rtl/npu/v2/compute/tn_mac.sv) pairs 32 multipliers with 16 accumulators covering four pixels by four output channels. It sign-extends each 30-bit sum to INT32 before adding bias. Tensors normally use NHWC with channels padded to multiples of four. Weights are packed in groups of four output channels. [Requantization](rtl/npu/v2/compute/tn_quant.sv) supports per-channel scaling, including Q31 high multiplication, and Q16 residual addition.
+4. **Measure.** [The NPU top level](rtl/npu/v2/top/apb_tiny_npu.sv) shares one DMA channel between command fetch and execution. Total cycles equal fetch/decode cycles plus execution cycles plus one validation cycle per successful launch. Execution includes data stalls. DMA word counters exclude command fetches.
+
+| Operation family | Base operations | v2 examples |
+| --- | --- | --- |
+| Convolution and projection | `CONV3`, `PW`, `DW`, `DW5`, `DENSE3`, `FC` | RGB first layer, depthwise row prefetch, runtime PW weights |
+| Arithmetic and activation | `ADD`, `MUL`, `RELU6` (clip), `SILU`, `LUT`, `EW` | Fused residuals and byte lookups, per-channel PReLU via 1×1 DW |
+| Pooling and reduction | `GAP`, `MAX5`, `MAXPOOL`, `AVGPOOL`, `SOFTMAX` | Scaled spatial sum and mean, row-wise Softmax |
+| Layout and resize | `UP2`, `CONCAT`, `SLICE`, `IM2COL3`, `BILINEAR2` | Channel views, packed matrix rearrangement, 2× resize |
+
+The [v2 ISA](docs/npu/v2/isa_zh.md) uses operation-specific fields for these extensions. Use the compiler, firmware and RTL from the same revision. Earlier bitstreams also report ABI `0x544e0200` but lack the P0–P2 extensions. [Bounded W8A16 projections](tools/tinynpu/v2/graph/w8a16.py) use ten INT8 operations. Native INT16 MACs and general INT16 graph execution are unsupported.
+
+### On-chip memory
+
+The [operand cache](rtl/npu/v2/compute/tn_operand_cache.sv) holds **16 KiB of activations and 8 KiB of weights**. A [2 KiB row buffer](rtl/npu/v2/compute/tn_dense_rows.sv) supports dense convolution. Standalone lookup and Softmax operations reuse a weight bank. Fused lookups reuse the row buffer.
+
+The **26 KiB** above describes the three main buffers. The [routed P2 storage bound](evaluation/npu/v2/reports/v2_opt_p2_resources.csv) counts whole memory primitives and all NPU registers, including control and pipeline state.
+
+| NPU resources | Accounting | Upper bound |
+| --- | ---: | ---: |
+| Block RAM | 13 × 2,304 B | 29,952 B |
+| Distributed RAM | 102 × 8 B | 816 B |
+| Registers | 4,551 bits, rounded up | 569 B |
+| **Total** | **663 B below 32,000 B** | **31,337 B** |
+
+The CPU ROM, CPU SRAM, Ibex register file and shared SDRAM are outside this NPU budget.
+
+## ESP-DL comparison
+
+The [converter](tools/tinynpu/v2/espdl/README.md) reads quantized `.espdl` and `.dl` files directly. Of the 55 files in the [pinned ESP-DL source tree](https://github.com/espressif/esp-dl/tree/11edaa0007937e5a5173cc5d16f1caf828111c52/models), **17 P4 and 16 S3 exports** passed all three stages. Each file ran once with one sample. All 1,215,560 output bytes read back from the FPGA matched the C model. The largest difference between RTL and FPGA cycle counts for any one file was **0.01167%**.
+
+### Latency by model
+
+**All times are in milliseconds.** The two TinyNPU columns use the actual P4 and S3 export files on the same 54 MHz FPGA. Each ESP column shows Espressif's published `model(ms)` followed by **TinyNPU time ÷ ESP time**. A ratio below 1 means TinyNPU took less time and is shown in bold. S31 uses the P4 file. ImageNet lists multi-core first and single-core second. A dash means no matching measurement.
+
+| Model | TinyNPU on P4 file | ESP32-P4 (ratio) | ESP32-S31 (ratio) | TinyNPU on S3 file | ESP32-S3 (ratio) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MobileNetV2 0.5 · gesture | 56.056 | 23.8 (2.355×) | 43 (1.304×) | 55.586 | **69.2 (0.803×)** |
+| MobileNetV2 · ImageNet | 387.124 | 125.1 (3.095×)<br>164.6 (2.352×) | 302.1 (1.281×)<br>292.2 (1.325×) | 389.320 | **389.7 (0.999×)**<br>**437.9 (0.889×)** |
+| YOLO11n 320 · COCO | 1343.668 | 312.5 (4.300×) | 529.9 (2.536×) | 1343.669 | 961.5 (1.397×) |
+| Pico · pedestrian | 122.155 | 45.9 (2.661×) | 75.8 (1.612×) | 122.155 | 113.3 (1.078×) |
+| OSNet · person ReID | 169.607 | 36.9 (4.596×) | 63.6 (2.667×) | 169.607 | 102.5 (1.655×) |
+| PP-OCRv6 · recognition | 234.872 | 77.6 (3.027×) | — | — | — |
+| MSR · face proposals | 27.765 | 12.4 (2.239×) | 19 (1.461×) | 27.765 | **32.5 (0.854×)** |
+| MNP · face refinement | 6.900 | 2.3 (3.000×) | 3.5 (1.971×) | 6.904 | 5.9 (1.170×) |
+| MBF · face features | 573.674 | 146.2 (3.924×) | 277.1 (2.070×) | 573.667 | 464.7 (1.234×) |
+| MFN · face features | 341.917 | 81.5 (4.195×) | 155 (2.206×) | 341.893 | 252.1 (1.356×) |
+| ESPDet 224 · cat | 143.179 | 45.4 (3.154×) | 79.4 (1.803×) | 141.773 | 120.3 (1.178×) |
+| ESPDet 416 · cat | 559.388 | 174.1 (3.213×) | 277 (2.019×) | 553.407 | 418.4 (1.323×) |
+| ESPDet 224 · dog | 143.215 | 45.4 (3.155×) | 79.8 (1.795×) | 144.650 | 121 (1.195×) |
+| ESPDet 416 · dog | 559.387 | 177.2 (3.157×) | 280.7 (1.993×) | 601.764 | 422.7 (1.424×) |
+| ESPDet 224 · face | 162.646 | 47.2 (3.446×) | 85 (1.913×) | 162.646 | 129.4 (1.257×) |
+| ESPDet 416 · face | 596.337 | 176.9 (3.371×) | 281.2 (2.121×) | 598.747 | 422.1 (1.418×) |
+| ESPDet 224 · hand | 139.205 | 45.3 (3.073×) | 79.2 (1.758×) | 139.205 | 120.1 (1.159×) |
+
+TinyNPU time is the FPGA cycle counter divided by 54,000 cycles/ms. It covers command fetch and execution. It excludes host preprocessing, UART transfer, readback, box decoding and NMS. MSR generates face proposals and MNP runs once per candidate. The OCR measurement covers one cropped text line.
+
+### What the measurements show
+
+The 33 FPGA runs match **52 of 85 published settings**. TinyNPU took less time in four settings, all on S3. Each setting has equal weight in its platform median. S31 and the two ImageNet modes reuse existing FPGA measurements.
+
+| ESP target | ESP CPU | Matched settings | Median TinyNPU / ESP | TinyNPU faster |
+| --- | ---: | ---: | ---: | ---: |
+| ESP32-P4 | 400 MHz | 18 | 3.154× | 0 |
+| ESP32-S31 | 320 MHz | 17 | 1.913× | 0 |
+| ESP32-S3 | 240 MHz | 17 | 1.195× | 4 |
+
+- **MobileNetV2.** The S3 gesture model took 55.586 ms on TinyNPU and 69.2 ms on ESP32-S3. ImageNet was within 0.1% of the S3 multi-core time. A single run cannot establish a repeatable lead at that margin.
+- **YOLO11n 320.** In the P4 [RTL instruction profile](evaluation/npu/v2/reports/v2_opt_dv_profile.csv), dense 3×3 convolutions account for 40.33% of cycles, concatenation and slicing for 19.24%, and standalone LUTs for 17.39%. The four dynamic PW launches and two row-wise Softmax launches together account for 0.72%. Matrix rearrangement is counted under the operations that perform it.
+- **Progress on the same inputs.** Across the 31 files supported before [P0](docs/npu/v2/espdl_p0_zh.md), [P1](docs/npu/v2/espdl_p1_zh.md) and [P2](docs/npu/v2/espdl_p2_zh.md), total FPGA cycles fell from 578,215,835 to 445,635,954 (**22.93%**). Output hashes stayed identical. The two new YOLO11n exports are excluded from this comparison.
+
+**Numerical scope.** The C model, RTL and FPGA implement TinyNPU rounding. Against a separate NumPy model of ESP rounding, all 16 S3 samples matched exactly. All 17 P4 samples had some differing codes. P4 rounds ties to even where some TinyNPU operations round them away from zero. For example, P4 YOLO11n 320 differed at 163,430 of 302,400 codes, with a highest-score box IoU of 0.922436. Both ImageNet samples preserved the top class and OCR preserved the decoded text. These sample checks do not establish accuracy or mAP on a dataset. The ESP times come from published results on different hardware and memory systems.
+
+**Coverage limits.** The [22 rejected exports](docs/npu/v2/espdl_p2_zh.md#还未转换的-22-份文件) include eight larger YOLO11 graphs, four YOLO26 graphs, three OCR graphs, two TDNNs, three DOAnet graphs and two LT-DETRv2 graphs. Major gaps include spatial tiling, wider activations, recurrent state and dynamic sampling. Unsupported graphs fail conversion explicitly.
+
+[FPGA cycles and logs](docs/npu/v2/espdl_p2_board_zh.md) · [55 conversion results](evaluation/npu/v2/reports/v2_opt_results.csv) · [52 matched settings and original sources](evaluation/npu/v2/reports/v2_opt_compare.csv) · [Sample outputs](evaluation/npu/v2/reports/v2_opt_semantics.csv) · [Published metrics and methodology](docs/npu/v2/espdl_public_zh.md)
+
+## Quick start
+
+Use the repository root in Linux or WSL. A checkout includes [Ibex](third_party/ibex/VENDORED.md), [FreeRTOS](third_party/FreeRTOS-Kernel/) and the archived measurements. Generated packages, downloaded models and local captures go under `work/`.
+
+```bash
+git clone --branch feature/npu-v2 https://github.com/lc-may/tiny_npu.git
+cd tiny_npu
+```
+
+### Check the C model and simulate the RTL
+
+Use Python 3.10 or later, a C11 compiler named `cc`, G++, GNU Make and Verilator 5. These checks run without an FPGA or external models.
+
+```bash
+python3 -B -m tools.tinynpu.v2.isa.selftest
+python3 -B -m dv.npu.v2.suite prepare boundary v2_quickstart
+bash dv/npu/v2/run.sh v2_quickstart
+```
+
+Expect eight ISA tests and 15 C/RTL cases, including malformed streams and recovery. The preparation step creates `work/p1/v2_quickstart/` once. To repeat the simulation, rerun only the last command. The [C model](tools/tinynpu/v2/cmodel/tn2_model.h) computes the expected results and DMA counts. Cycle measurements come from simulation or the board.
+
+### Convert one ESP-DL model
+
+This example obtains the P4 MNP face refinement model and an example image from the same revision used above. If you already have that checkout, set `UP` to its root and skip the three Git commands. Use a fresh output directory.
+
+```bash
+python3 -m venv work/venv
+source work/venv/bin/activate
+python -m pip install -r tools/tinynpu/v2/espdl/requirements.txt
+export OPENBLAS_NUM_THREADS=1
+UP=work/espdl/upstream
+git clone --filter=blob:none --no-checkout https://github.com/espressif/esp-dl.git "$UP"
+git -C "$UP" sparse-checkout set models examples esp-dl/vision esp-dl/fbs_loader
+git -C "$UP" checkout --detach 11edaa0007937e5a5173cc5d16f1caf828111c52
+
+MODEL="$UP/models/human_face_detect/models/p4/human_face_detect_mnp_s8_v1.espdl"
+python -B -m tools.tinynpu.v2 espdl "$MODEL" --example-root "$UP" --out work/p1/v2_demo_mnp
+python -B -m tools.tinynpu.v2 inspect work/p1/v2_demo_mnp
+bash dv/npu/v2/run.sh v2_demo_mnp
+```
+
+The [converter](tools/tinynpu/v2/espdl/README.md) preserves quantized weights and exponents, repacks tensors, emits the stream and checks a sample with the C model. The package includes `model.cmd`, parameters, `manifest.json`, a board `plan.json` and reference outputs. This example produces **23 launches in 185 words**. The simulation checks 120,596 tensor bytes in 372,602 cycles. The separate ESP rounding check reports 15 differing codes out of 16 for this P4 sample.
+
+For your own unencrypted EDL1/EDL2 file, use `--input sample.npy --target p4` or `--target s3` with a quantized INT8 sample in the model's logical layout. The [v2 command-line tool](tools/tinynpu/v2/__main__.py) also supports `compile` for static FP32 ONNX with calibration and `convert` for pure-NPU v1 packages. See [v2 code generation](docs/npu/v2/codegen_zh.md) and the [full ESP-DL reproduction steps](docs/npu/v2/espdl_p2_zh.md#复现与审计).
+
+## FPGA implementation
+
+The target device is the **Gowin GW2AR-LV18QN88C8/I7**. Select the FPGA build explicitly. The `-Npu` switch alone selects v1.
+
+| Build from the repository root | Configuration | ROM under `sdk/out/` |
+| --- | --- | --- |
+| [`sdk/fpga-build.ps1 -Npu -NpuVersion 2`](fpga/build_npu_v2.tcl) | **TinyNPU v2**, 8 MiB SDRAM, UART boot | `boot_uart.hex` |
+| [`sdk/fpga-build.ps1 -Npu`](fpga/build_npu.tcl) | TinyNPU v1, 8 MiB SDRAM, Flash XIP and UART | `boot.hex` |
+| [`sdk/fpga-build.ps1 -Sdram`](fpga/build_sdram.tcl) | SDRAM, Flash XIP and UART | `boot.hex` |
+| [`sdk/fpga-build.ps1`](fpga/build_xip.tcl) | Flash XIP and UART | `boot.hex` |
+| [`fpga/build.tcl`](fpga/build.tcl) | Base SoC with ROM self-test | `firmware.hex` |
+
+### Run the TinyNPU board suite
+
+The Windows scripts expect WSL `Ubuntu2204`, the `riscv64-unknown-elf-` toolchain with RV32IMC support, and Gowin IDE and Programmer under `../Gowin_V1.9.11.03_Education_x64`. [SDRAM preparation](fpga/prepare_sdram.py) checks `SIPEED_EXAMPLES` or `../examples` and can fetch pinned sources. See the [SDK setup](sdk/README.md) for paths.
+
+After simulating the MNP example, close other serial and JTAG clients, replace `COM27` with the board port and run in PowerShell. Use `v2_quickstart` in place of `v2_demo_mnp` for the boundary suite.
+
+```powershell
+.\sdk\fpga-build.ps1 -Npu -NpuVersion 2
+.\sdk\fpga-build.ps1 -Npu -NpuVersion 2 -CheckOnly
+.\dv\npu\v2\regression.ps1 -Suite v2_demo_mnp -Port COM27 -ResumeAfterDV
+```
+
+[The board script](dv/npu/v2/regression.ps1) verifies the simulation signature, loads `fpga/npu_v2/impl/pnr/tangnano20k_npu_v2.fs` into volatile FPGA SRAM over JTAG, transfers the `tn2test` firmware over UART and runs the same package. It replaces the running FPGA configuration and test buffers, leaving Flash unchanged. Omitting `-ResumeAfterDV` runs C/RTL simulation first. Use a new suite name for experiments because a successful run writes [reports](evaluation/npu/v2/reports/) under that name.
+
+### Routed P2 resources
+
+| Whole SoC | Logic | Registers | CLS | BSRAM | RAM16 | DSP | Setup | Hold |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [P2 UART](evaluation/npu/v2/reports/v2_opt_p2_resources.csv) | 19,767 | 6,678 | 10,204 / 10,368 | 30 / 46 | 126 / 128 | 18.75 / 24 | +0.030 ns | +0.256 ns |
+| [P2 XIP experiment](evaluation/npu/v2/reports/v2_opt_p2_xip_resources.csv) | 19,680 | 6,721 | 10,192 / 10,368 | 30 / 46 | 126 / 128 | 18.75 / 24 | +0.229 ns | +0.074 ns |
+
+Removing Flash XIP freed six pins and 43 registers. The new placement used 12 more CLS, leaving 164 free. Both clocks met their constraints. Setup margin is small and Gowin warns about general routing for `clk_27m_d` (PR1014). Rerun [timing and resource checks](sdk/fpga-build.ps1) after design changes. These checks cover internal clocks only.
+
+## Firmware and boot
+
+The [v2 boot ROM](sdk/boot/main.c) uses `SDK_UART_ONLY`. On reset it enters the serial loader regardless of S2 and prints `BOOT` at 115200 baud, 8N1. The loader checks the destination, entry point and CRC-32. The application occupies the lower 28 KiB of CPU SRAM, with the upper 4 KiB reserved for the loader. The board test switches to 500000 baud for bulk transfers. After power loss, reload the volatile configuration and application.
+
+The [SDK](sdk/README.md) also supports the base ROM self-test, a FreeRTOS SRAM application and XIP-capable builds. See [the original setup instructions](https://github.com/lc-may/tiny_npu/blob/914cbeff72c391d6d04dfd51f2ce4428d55fee01/README.md#fpga-implementation) for those configurations and the v1 board suite. On XIP builds, S2 forces UART loading at reset. The external SPI master is independent of the Flash controller and remains available in v2.
 
 ## Memory map
 
 | CPU address range, inclusive | Size | Interface | Function |
 | --- | ---: | --- | --- |
 | `0x0000_0000–0x0000_7FFF` | 32 KiB | AHB-Lite | Boot ROM, reset entry at `0x0000_0080` |
-| `0x1000_0000–0x103F_FFFF` | 4 MiB | AHB-Lite | Read-only Flash window in XIP builds |
+| `0x1000_0000–0x103F_FFFF` | 4 MiB | AHB-Lite | **Unmapped in v2**. Read-only Flash window in XIP builds |
 | `0x2000_0000–0x2000_7FFF` | 32 KiB | AHB-Lite | On-chip SRAM |
-| `0x3000_0000–0x307F_FFFF` | 8 MiB | AHB-Lite | Shared memory in SDRAM and NPU builds |
+| `0x3000_0000–0x307F_FFFF` | 8 MiB | AHB-Lite | SDRAM shared by the CPU and NPU |
 | `0x4000_0000–0x4000_0FFF` | 4 KiB | APB4 | UART |
 | `0x4000_1000–0x4000_1FFF` | 4 KiB | APB4 | SPI master |
 | `0x4000_2000–0x4000_2FFF` | 4 KiB | APB4 | GPIO |
 | `0x4000_3000–0x4000_3FFF` | 4 KiB | APB4 | Timer, `mtime` and `mtimecmp` |
 | `0x4000_4000–0x4000_4FFF` | 4 KiB | APB4 | Reserved for SYSCTRL |
-| `0x4000_5000–0x4000_5FFF` | 4 KiB | APB4 | TinyNPU command and status registers in NPU builds |
+| `0x4000_5000–0x4000_5FFF` | 4 KiB | APB4 | TinyNPU control, status and counters |
 
-See the [register map](docs/memory_map.md), [RTL address definitions](rtl/soc_pkg.sv), [firmware addresses](sdk/include/soc_map.h), and [TinyNPU memory layout](docs/npu/v1/npu_config_zh.md). Writes to ROM and accesses to unmapped regions produce a two-cycle AHB-Lite error response.
+The [SDRAM layout](tools/tinynpu/v1/abi.py) reserves three 1,310,720-byte tensor slots, a command region at `0x3075_0000–0x3075_FFFF` and ten 64 KiB scratch slots. The optional second parameter bank overlaps the tail of slot C. Use the addresses in `plan.json`. Reads, writes and instruction fetches in the old Flash window receive a two-cycle AHB error on v2.
 
-## Firmware and boot
+[RTL address decoder](rtl/soc_pkg.sv) · [Firmware addresses](sdk/include/soc_map.h) · [v2 APB register map](docs/npu/v2/isa_zh.md#2-提交与计数) · [UART protocol](docs/boot_protocol.md)
 
-The [SDK Makefile](sdk/Makefile) builds two ROM images from [the same boot source](sdk/boot/main.c). Choose the image that matches the FPGA build.
+## TinyNPU vs. Arm Ethos-U55-32
 
-```bash
-make -C sdk all firmware
-```
+These are **earlier v2 compact-build results** from a separate benchmark. They compare mean FPGA cycles at 54 MHz with Arm Vela 5.3.0 estimates for the same source models. The ESP-DL P2 measurements above use different packages and a newer bitstream. The U55 columns come exclusively from the Vela cost model.
 
-| Output under `sdk/out/` | Purpose |
-| --- | --- |
-| `firmware.hex` | Default `fpga/build.tcl` image. Runs the Ibex self-test, UART echo, and timer-driven LED heartbeat. |
-| `boot.hex` | Boot ROM for XIP, SDRAM, and NPU builds. Checks the Flash image and falls back to the UART loader. |
-| `sram.bin` and `sram.frame` | Raw FreeRTOS application and its framed UART download image. |
-| `xip.img` | FreeRTOS Flash application with a 256-byte header. The entry point is `0x1000_0100`. |
+| Model | Runs | TinyNPU mean cycles | U55-32 Deep | U55-32 High End |
+| --- | ---: | ---: | ---: | ---: |
+| DS-CNN keyword spotting | 15 | 249,457 | 251,647 | 250,306 |
+| EfficientNet-Lite0 | 9 | 25,863,642 | 30,327,896 | 28,644,550 |
+| MobileNetV2 | 9 | 20,687,734 | 24,603,652 | 22,962,140 |
+| ResNet8 | 9 | 703,575 | 706,123 | 705,230 |
+| Visual Wake Words | 9 | 661,543 | 688,201 | 683,885 |
+| ped035 detector | 34 | 6,821,993 | 8,827,575 | 8,790,603 |
 
-To change the compiler prefix, use `make -C sdk all firmware CROSS=riscv32-unknown-elf-`. The [FreeRTOS V11.3.3 application](sdk/app/main.c) uses two statically allocated tasks for LED updates, serial echo, and a periodic `tick` message.
+All six whole-graph means fell below both estimates. In [layer-level BL4 simulation](evaluation/npu/v2/reports/v2_slim_dv_groups.csv), 100 of 175 classification groups still exceeded the Deep estimates. The whole-graph results cannot establish full U55 operator coverage or latency parity.
 
-### Load an application over UART
-
-Hold **S2**, press and release **S1**, then release **S2**. Both ROMs enter the loader and print `BOOT` at **115200 baud, 8N1**. Close the serial terminal before sending the image. With `pyserial` installed, run the following on the host that owns the serial port.
-
-```bash
-python3 sdk/tools/boot_send.py /dev/ttyUSB1 sdk/out/sram.bin
-```
-
-Replace `/dev/ttyUSB1` with your port. The loader checks the address range, entry point, and CRC-32. The lower 28 KiB of SRAM are available to the application. The upper 4 KiB hold ROM firmware data and stack. Application changes only require a rebuild and another UART transfer while the FPGA configuration stays loaded.
-
-For XIP, the CPU window starts at U2 Flash offset `0x400000`. The board shares this chip with FPGA configuration data. Check the existing contents and follow the [SDK Flash layout and deployment notes](sdk/README.md) before writing an image. The SRAM examples below leave Flash unchanged.
-
-## TinyNPU
-
-TinyNPU is a descriptor-driven INT8 accelerator. Ibex writes a command list into SDRAM, submits the base address and count over APB, and polls for completion. The accelerator fetches each descriptor, validates its fields, performs DMA and computation, and records the last command index, cycle counts, and DMA word counts.
-
-The [accelerator](docs/npu/v1/npu_design_zh.md) uses 32 multiply-accumulate lanes. Tensors use NHWC layout with channels padded to groups of four. Weights are packed by groups of four output channels. Per-channel bias, multiplier, and shift records control integer requantization.
-
-| Operator family | Operations |
-| --- | --- |
-| Convolution and projection | `CONV3`, `PW`, `DW`, `DW5`, `DENSE3`, `FC` |
-| Arithmetic and activation | `ADD`, `MUL`, `RELU6`, `SILU`, `LUT`, `EW` |
-| Pooling and reduction | `GAP`, `MAX5`, `MAXPOOL`, `AVGPOOL`, `SOFTMAX` |
-| Tensor layout | `UP2`, `CONCAT`, `SLICE`, `IM2COL3` |
-| Bilinear resize | `BILINEAR2` for asymmetric 2× interpolation |
-
-The [ISA guide](docs/npu/v1/npu_isa_zh.md) maps all 22 opcodes to C implementations and describes channel views, broadcast masks and rectangular windows. Eligible convolutions can add a residual, clip and apply SiLU in that order. The [compiler](docs/npu/v1/npu_toolchain_zh.md) can split a residual when preserving prefetch saves cycles. It also removes eligible tensor copies and packs single-channel inputs.
-
-### Develop and verify an operator
-
-The [P7 C API](tools/tinynpu/v1/tn_model.h) uses one execution model. Initialize it with `tn_model model = {ram, sizeof ram};` for an 8 MiB byte array. Check a descriptor with `tn_model_check(&d)` or obtain its buffer sizes with `tn_model_layout(&d, &sizes)`. Both calls use the current hardware rules without a profile argument.
-
-1. Define the operation in the [shared ABI header](sdk/include/tiny_npu_ops.h). Implement validation, buffer sizes, and arithmetic in the [C11 model](tools/tinynpu/v1/tn_model.c). Use `tn_model_step` for a single operation or `tn_model_run` to capture a sequence of intermediate tensors.
-2. Add known answers to the [C tests](dv/tb_tn_model.c) and packed inputs to the [vector generator](dv/tn_model_vectors.py). Run `bash dv/run_tn_model.sh`.
-3. Implement the corresponding [accelerator RTL](rtl/npu/v1/). Run the command below to compare each tensor, status, index, and DMA word count against the C model.
-4. Run the [FPGA test](#run-the-tinynpu-board-suite) with the same inputs and read back the outputs. Use RTL or board counters for performance measurements. The C model is functional and does not predict clock cycles.
-
-```bash
-bash dv/run_tn_model.sh --rtl
-```
-
-The RTL test needs Icarus Verilog, Verilator 5, a host C/C++ toolchain, Make, and Python 3. It uses the [BL4 controller](rtl/memory/tn_sdram_bl4.sv) by default. Set `TN_STREAM=0` to exercise the DMA interface with variable response latency.
-
-FPGA builds with SDRAM and the CPU-only SDRAM test use [prepare_sdram.py](fpga/prepare_sdram.py) to stage the Sipeed NESTang controller and PLL sources. The script looks in `../examples` or the directory named by `SIPEED_EXAMPLES`. If the files are absent, it downloads a pinned revision and checks the source hashes.
-
-### Compile and run a network
-
-The [ONNX compiler](tools/tinynpu/v1/pipeline.py) takes a static batch-one FP32 graph and representative inputs. It calibrates activations, quantizes weights and plans SDRAM use. The package contains `model.cmd` for the NPU or `model.hybrid` for a CPU/NPU plan, plus the parameter files and input layout. The [SDK](sdk/Makefile) builds the Ibex firmware that runs the package. The [compiler module guide](docs/npu/v1/npu_toolchain_zh.md#2-全流程与各层接口) maps each step to its source.
-
-To try the compiler with a small residual classifier, use a Python 3.12 environment and a fresh output directory.
-
-```bash
-python3.12 -m venv ~/venvs/tinynpu
-source ~/venvs/tinynpu/bin/activate
-python -m pip install -r tools/tinynpu/v1/requirements.txt
-python -m tools.tinynpu.selftest --out work/classifier --rtl
-```
-
-The [usage guide](tools/tinynpu/v1/README.md) includes a runnable example, [all command-line options](tools/tinynpu/v1/README.md#命令行参数), and the [Python API](tools/tinynpu/v1/README.md#python-接口). The [compiler design guide](docs/npu/v1/npu_toolchain_zh.md#22-从-10-个-onnx-节点到-6-条指令) traces this classifier from 10 ONNX nodes to six TinyNPU instructions. The [public model application](sdk/app/u55_models/README.md) provides a separate path for Visual Wake Words, ResNet8, MobileNetV2, EfficientNet-Lite0, and keyword spotting. It uses Vela to check Ethos-U55 compatibility and converts the original quantized TFLite models to TinyNPU's own command format.
-
-## FPGA implementation
-
-The target device is the **Gowin GW2AR-LV18QN88C8/I7**. Select a hardware configuration before building firmware or choosing a board test.
-
-| Build entry | Hardware and intended use |
-| --- | --- |
-| [`fpga/build.tcl`](fpga/build.tcl) | Base SoC with the bare-metal ROM self-test |
-| `sdk/fpga-build.ps1` | SDK boot ROM with UART loading and Flash XIP |
-| `sdk/fpga-build.ps1 -Sdram` | XIP plus 8 MiB of SDRAM |
-| [`sdk/fpga-build.ps1 -Npu`](sdk/fpga-build.ps1) | XIP, 8 MiB SDRAM, 32 MAC lanes and all 22 opcodes. Uses [build_npu.tcl](fpga/build_npu.tcl) |
-
-The [configuration guide](docs/npu/v1/npu_config_zh.md) describes the hardware and memory layout. The compiler emits a pure NPU program by default. Add `--hybrid` for supported CPU fallback operators. Both use `fpga/npu/impl/pnr/tangnano20k_npu.fs`.
-
-The SDK PowerShell scripts expect a WSL distribution named `Ubuntu2204` and the Gowin installation in `../Gowin_V1.9.11.03_Education_x64`. If your setup differs, check the paths in [build.cmd](sdk/build.cmd), [fpga-build.ps1](sdk/fpga-build.ps1), [download.ps1](sdk/download.ps1), and [yolo-board.ps1](sdk/yolo-board.ps1).
-
-### Build the base ROM self-test
-
-With the RISC-V toolchain and Gowin `gw_sh` on your path, run the following in Bash.
-
-```bash
-make -C sdk firmware
-(cd fpga/build && gw_sh ../build.tcl)
-```
-
-Check the synthesis log for `EX3988`, which indicates a missing ROM initialization file. Use Gowin Programmer to load `fpga/build/impl/pnr/tangnano20k_soc.fs` into the FPGA's configuration SRAM. Open the serial console at 115200 baud and press S1 with S2 released. Expect `IBEX PASS`, a blinking LED0, and UART echo. `IBEX FAIL xx` identifies a failing test in [the firmware](sdk/boot/main.c).
-
-### Run FreeRTOS from SRAM
-
-Connect the target board, close other serial and JTAG clients, and replace `COM27` with your board's serial port. The PowerShell commands configure the FPGA over JTAG, then transfer the application over UART. If a valid XIP image already occupies Flash, hold S2 during configuration to force the UART loader.
-
-```powershell
-.\sdk\fpga-build.ps1
-.\sdk\download.ps1 -LoadFpga -Port COM27 -Test
-```
-
-The test checks the FreeRTOS banner, serial echo, and heartbeat. After editing [the application](sdk/app/main.c), enter the loader with S2 and S1 and run `.\sdk\download.ps1 -Port COM27 -Test` again. Rebuild the bitstream whenever you change RTL, constraints, or ROM contents.
-
-### Run the TinyNPU board suite
-
-First run `bash dv/run_tn_model.sh --rtl` in WSL to create the test plan and reference tensors. Then run the following in PowerShell. This temporarily replaces the running FPGA configuration and overwrites the SDRAM test buffers.
-
-```powershell
-.\sdk\fpga-build.ps1 -Npu
-.\sdk\fpga-build.ps1 -Npu -CheckOnly
-.\sdk\yolo-board.ps1 -Npu -Suite tn_model_p7 -Port COM27
-wsl.exe -d Ubuntu2204 -- python3 -B -m dv.tn_model_vectors --board
-```
-
-The final command compares saved board data with the reference and writes `work/p1/tn_model_p7/results.csv`. The [board test guide](docs/npu/v1/npu_usage_zh.md) explains firmware loading and the [verification guide](docs/npu/v1/npu_verification_zh.md) covers the full model and window suites.
+[Compact build](docs/npu/v2/compact_zh.md) · [Cycle data](evaluation/npu/v2/reports/v2_slim_summary.csv) · [Operator coverage](docs/npu/v2/coverage_zh.md) · [ISA comparison and design goals](npu/md/README.md) · [Historical v1 measurements](evaluation/npu/reports/npu_p7_summary.csv)
 
 ## Verification
 
+To audit the **checked-in records** without a board or `work/`, run the command below. It checks 5 P0, 18 P1 and 70 P2 captures, including 13 expected error responses. P2 covers 33 full graphs and 37 targeted cases. The audit checks saved UART counters, simulation signatures, output hashes and instruction profiles. For a fresh hardware run, follow [the FPGA steps](#run-the-tinynpu-board-suite).
+
+```bash
+python3 -B -m dv.npu.v2.optimization_gate
+```
+
 | Command | What it checks |
 | --- | --- |
-| [`bash dv/run_regression.sh`](dv/run_regression.sh) | Base SoC regression, including randomized bus traffic, protocol assertions, Ibex firmware, and ROM image consistency |
-| [`bash dv/run_ibex_sim.sh`](dv/run_ibex_sim.sh) | Seven Ibex runs covering interrupts, traps, SPI, bad boot frames, and UART loading of FreeRTOS |
-| [`bash dv/run_sva_mutants.sh`](dv/run_sva_mutants.sh) | Whether the bus assertions catch deliberately injected RTL faults |
-| [`bash dv/run_xip.sh`](dv/run_xip.sh) | Flash image rejection, XIP instruction fetch, and FreeRTOS startup |
-| [`bash dv/run_sdram.sh`](dv/run_sdram.sh) | Memory arbitration, masks, refresh, and strided DMA |
-| [`bash dv/run_tn_mac.sh`](dv/run_tn_mac.sh) | 32-lane MAC array, including Gowin primitives when `GOWIN_PRIM` points to `prim_sim.v` |
-| [`bash dv/run_hybrid_runtime.sh`](dv/run_hybrid_runtime.sh) | Host-side CPU kernels, plan validation, timeouts, and NPU error propagation |
-| [`bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) | Compare every tensor and DMA word count against the standalone C11 reference |
-| [`bash dv/run_p6.sh`](dv/run_p6.sh) | Windows, fusion, channel views, broadcasts and ONNX cases on the current RTL |
-| [`bash dv/run_p7.sh`](dv/run_p7.sh) | Compiler rewrites, packing and scheduling on the same core. Add `--models` after [preparing model inputs](docs/npu/v1/npu_verification_zh.md) |
+| [`bash dv/npu/v2/run.sh v2_quickstart`](dv/npu/v2/run.sh) | Prepared v2 command streams against the C model and BL4 SDRAM simulation |
+| [`bash dv/npu/v2/uart/uart_boot.sh`](dv/npu/v2/uart/uart_boot.sh) | Ibex, UART boot, bad frames, SRAM execution and unmapped XIP accesses. Also requires Tcl and the RISC-V toolchain |
+| [`bash dv/npu/v2/ibex_rf.sh`](dv/npu/v2/ibex_rf.sh) | FPGA register file, read ports, writes and asynchronous reset |
+| [`bash dv/run_regression.sh`](dv/run_regression.sh) | [CI](.github/workflows/regression.yml) base SoC tests for bus protocols, peripherals, memory and firmware |
+| [`bash dv/run_xip.sh`](dv/run_xip.sh) · [`bash dv/run_sdram.sh`](dv/run_sdram.sh) | Separate Flash-capable and SDRAM configurations |
+| [`bash dv/run_tn_model.sh --rtl`](dv/run_tn_model.sh) · [`bash dv/run_p7.sh`](dv/run_p7.sh) | v1 fixed-descriptor C/RTL regression and compiler tests |
 
-### Recorded FPGA and simulation results
-
-The complete SoC uses **19,064 logic units, 6,817 registers, 46/46 BSRAMs and 18.75 DSPs**. Gowin reports 0.105 ns minimum setup slack at the required clocks. See [routed resources](evaluation/npu/reports/npu_p6_resources.csv), [window and fusion measurements](evaluation/npu/reports/npu_p6_board.csv), and the [241-run software evaluation](evaluation/npu/reports/npu_p7_board.csv). Earlier revisions and comparisons are indexed in the [history](docs/npu/v1/npu_history_zh.md).
-
-### Design limits
-
-- UART and SPI have single-byte transmit registers. A write while busy returns a bus error. Only SPI chip select 0 reaches a board pin.
-- The Ibex debug module is disconnected. TinyNPU completion uses polling. A software timeout does not cancel an active DMA transfer.
-- The clock checks do not establish external I/O timing margins. Gowin can report `PR1014` for generic clock routing on `clk_27m_d`.
+The Ibex debug module is disconnected. A software timeout leaves active DMA running. Wait for idle before reusing shared buffers.
 
 ## Repository layout
 
 | Directory | Contents |
 | --- | --- |
-| [`rtl/`](rtl/) | SystemVerilog CPU wrapper, interconnect, memories, peripherals, TinyNPU, and board logic |
-| [`dv/`](dv/) | SystemVerilog, C, and C++ testbenches, assertions, vector generators, and regression scripts |
-| [`fpga/`](fpga/) | Gowin Tcl entry points, pin and timing constraints, and SDRAM source preparation |
-| [`sdk/`](sdk/) | Boot firmware, FreeRTOS applications, board support, drivers, and UART/JTAG tools |
-| [`tools/tinynpu/v1/`](tools/tinynpu/v1/) | C11 reference model, ONNX compiler, quantization, and package verification |
-| [`evaluation/npu/`](evaluation/npu/) | Model fixtures, operator studies, FPGA measurements, and archived reports |
-| [`third_party/`](third_party/) | Vendored Ibex and FreeRTOS sources with their licenses |
-| [`docs/`](docs/) | Hardware and software manuals, diagrams, and verification guides |
-
-A fresh checkout can start without `work/`. Scripts create it for generated vectors, simulation logs, downloaded datasets, and board captures. Git ignores it along with `sdk/out/` and generated FPGA build products. Back up original models, training checkpoints, and board captures before cleaning local files. Published results live in [`evaluation/npu/reports/`](evaluation/npu/reports/README.md).
+| [`rtl/`](rtl/) · [`rtl/npu/v2/`](rtl/npu/v2/) | SoC, board wrapper, memory controller, v2 frontend, compute engine and APB top |
+| [`tools/tinynpu/v2/`](tools/tinynpu/v2/) | ESP-DL frontend, quantization helpers, command codec, code generation and C11 model |
+| [`sdk/`](sdk/) · [`sdk/npu/v2/`](sdk/npu/v2/) | Boot firmware, FreeRTOS, board utilities and v2 submission driver |
+| [`dv/npu/v2/`](dv/npu/v2/) · [`evaluation/npu/v2/`](evaluation/npu/v2/) | Simulation, board regression, comparisons and archived evidence |
+| [`fpga/`](fpga/) | Gowin build scripts, pin and timing constraints, SDRAM source preparation |
+| [`rtl/npu/v1/`](rtl/npu/v1/) · [`tools/tinynpu/v1/`](tools/tinynpu/v1/) | v1 hardware and compiler, including shared geometry, ABI and ONNX code used by v2 |
+| [`third_party/`](third_party/) | Vendored Ibex and FreeRTOS sources and licenses |
 
 ## Documentation
 
-Browse the [documentation directory](docs/) and [architecture diagrams](docs/figures/). The language column identifies the original language of each guide.
-
-### SoC and firmware
-
-| Guide | Language | Topics |
-| --- | --- | --- |
-| [SoC and NPU architecture](docs/architecture_zh.md) · [PDF](docs/architecture_zh.pdf) · [Offline HTML](docs/architecture_zh.html) | Chinese | Board connections, RTL, boot sequence, FreeRTOS, Flash XIP, and build flow |
-| [Memory map and registers](docs/memory_map.md) | Indonesian | Address decoding, register fields, interrupts, and bus errors |
-| [UART boot protocol](docs/boot_protocol.md) | Indonesian | Frame layout, CRC, loader responses, and SRAM limits |
-| [AHB-Lite to APB4 simulation](docs/ahb_bridge_simulation.md) | Indonesian | Icarus testbench, bridge timing, failure cases, and waveforms |
-| [SDK guide](sdk/README.md) | Chinese | Toolchain setup, firmware targets, serial downloads, and Flash layout |
-
-### TinyNPU and model deployment
-
-| Guide | Language | Topics |
-| --- | --- | --- |
-| [TinyNPU v2 development status](docs/npu/v2/README.md) · [Design plan](npu/md/README.md) | Chinese | ISA comparison, performance targets and validation requirements |
-| [TinyNPU v1 documentation index](docs/npu/v1/npu_index_zh.md) | Chinese | Reading order and source entry points |
-| [Hardware design](docs/npu/v1/npu_design_zh.md) | Chinese | Clock domains, dispatch, DMA, MAC array, caches, and postprocessing |
-| [Configuration and ABI](docs/npu/v1/npu_config_zh.md) | Chinese | Build variants, registers, descriptors, tensor layout, and quantization |
-| [TinyNPU v1 instruction set](docs/npu/v1/npu_isa_zh.md) | Chinese | Opcode encodings, operands, integer arithmetic, and a worked C model example |
-| [TinyNPU vs. Arm Ethos-U55 ISA comparison](docs/npu/v1/npu_isa_zh.md#7-arm-ethos-u55-指令对照) | Chinese | TinyNPU opcodes and their closest U55 operations, with [Vela command counts](evaluation/npu/reports/npu_isa_u55_32.csv) |
-| [P7 C11 reference model](docs/npu/v1/npu_c_model_zh.md) | Chinese | Single operators, command lists, traces, and hardware comparisons |
-| [Usage guide](docs/npu/v1/npu_usage_zh.md) | Chinese | SDK calls, tiling, model preparation, simulation, and board tests |
-| [Verification guide](docs/npu/v1/npu_verification_zh.md) | Chinese | Directed tests, full-pipeline regression, timing, and board evidence |
-| [P0–P7 history](docs/npu/v1/npu_history_zh.md) | Chinese | Hardware changes, paired software results and archived board logs |
-| [ONNX compiler usage](tools/tinynpu/v1/README.md) | Chinese | Quick start, CLI parameters, Python API, reports, and troubleshooting |
-| [Compiler design and deployment](docs/npu/v1/npu_toolchain_zh.md) | Chinese | Graph lowering, quantization, instruction encoding, memory allocation, and firmware integration |
-| [Hybrid CPU/NPU runtime](docs/npu/v1/npu_hybrid_zh.md) | Chinese | Graph partitioning, CPU kernels, shared buffers, and TNHY plans |
-| [Public model porting](docs/npu/v1/npu_u55_models_zh.md) · [SDK application](sdk/app/u55_models/README.md) | Chinese | Quantized TFLite models, Vela checks, conversion, and FPGA inference |
-| [TinyNPU vs. Arm Ethos-U55-32](docs/npu/v1/npu_vs_u55_32_zh.md) | Chinese | Five models on the current hardware, operator coverage and U55-32 Vela estimates |
-| [Evaluation archive](evaluation/npu/reports/README.md) | Chinese | CSV results, raw UART records, and experiment reports |
+- **TinyNPU v2** · [Index](docs/npu/v2/README.md) · [Command stream and extensions](docs/npu/v2/isa_zh.md) · [Quantization](docs/npu/v2/quant_exact_zh.md) · [Compiler](docs/npu/v2/codegen_zh.md) · [ESP-DL guide](tools/tinynpu/v2/espdl/README.md)
+- **SoC and SDK** · [SDK guide](sdk/README.md) · [Memory map](docs/memory_map.md) · [Bridge simulation](docs/ahb_bridge_simulation.md) · [Earlier SoC and XIP manual](docs/architecture_zh.md) · [PDF](docs/architecture_zh.pdf) · [Offline HTML](docs/architecture_zh.html)
+- **TinyNPU v1** · [Index](docs/npu/v1/npu_index_zh.md) · [64-byte descriptors](docs/npu/v1/npu_isa_zh.md) · [C model](docs/npu/v1/npu_c_model_zh.md) · [ONNX compiler](tools/tinynpu/v1/README.md) · [Hybrid CPU/NPU runtime](docs/npu/v1/npu_hybrid_zh.md) · [P0–P7 history](docs/npu/v1/npu_history_zh.md)
 
 ## License
 
