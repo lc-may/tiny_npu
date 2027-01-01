@@ -7,3 +7,6 @@ sdk/Makefile text eol=lf
 
 # FPGA UART logs bind the exact SHA-256 of each simulation record.
 evaluation/npu/v2/reports/*_simulated.json text eol=lf
+
+# Reproducible 64-MAC experiment patches, SHA-256 manifests and CSVs.
+evaluation/npu/v2/mac64/** text eol=lf

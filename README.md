@@ -123,6 +123,12 @@ The 33 FPGA runs match **52 of 85 published settings**. TinyNPU took less time i
 
 [FPGA cycles and logs](docs/npu/v2/espdl_p2_board_zh.md) · [55 conversion results](evaluation/npu/v2/reports/v2_opt_results.csv) · [52 matched settings and original sources](evaluation/npu/v2/reports/v2_opt_compare.csv) · [Sample outputs](evaluation/npu/v2/reports/v2_opt_semantics.csv) · [Published metrics and methodology](docs/npu/v2/espdl_public_zh.md)
 
+### 32 and 64 MAC at the same clock
+
+The [64 MAC experiment](evaluation/npu/v2/mac64/README.md) replays the 17 P4 exports with two isolated RTL variants. Expanding the array and doubling activation SRAM from 16 to 32 KiB reduced total simulated cycles from 300.62 M to 256.72 M, or **17.1% higher throughput** at equal frequency. The FPGA build still uses 32 MAC. Both variants passed C and RTL checks. FPGA validation and ASIC timing remain open.
+
+Download and open the standalone HTML files locally to explore [clock scaling from board cycles](evaluation/npu/v2/tinynpu-v2-frequency.html) or [MAC and SRAM scaling from RTL cycles](evaluation/npu/v2/mac64/index.html). The 320 MHz setting is a projection.
+
 ## Quick start
 
 Use the repository root in Linux or WSL. A checkout includes [Ibex](third_party/ibex/VENDORED.md), [FreeRTOS](third_party/FreeRTOS-Kernel/) and the archived measurements. Generated packages, downloaded models and local captures go under `work/`.

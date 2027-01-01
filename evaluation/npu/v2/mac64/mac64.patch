@@ -1,0 +1,110 @@
+--- a/rtl/npu/v2/compute/tn_engine.sv
++++ b/rtl/npu/v2/compute/tn_engine.sv
+@@ -327,10 +327,10 @@
+     // 4. BSRAM 同步读一拍。空间卷积每次取 1 个 tap，PW/FC/DENSE3
+     // 在 32 MAC 配置下每次取相邻两项，使用成对累加和额外 REDUCE 拍。
+     wire [127:0] pixels;
+-    wire [31:0] w_odd;
++    wire [31:0] w_odd, w2, w3;
+     // Keep 27 packed OC4 words in SDRAM. Insert a hole after B locally
+     // so R/G share the two weight ports and B issues with its mate masked.
+-    wire [10:0] kstep=depthwise || (op==CONV && rgb[1]) ? 11'd1 : 11'd2;
++    wire [10:0] kstep=depthwise || (op==CONV && rgb[1]) ? 11'd1 : spatial ? 11'd2 : 11'd4;
+     reg ahead;
+     reg [5:0] rgb_slot;
+     always @(posedge clk) begin
+@@ -394,7 +394,7 @@
+         .cx(cx), .col(col), .line_bank(line_no[2:0]), .tx(tx), .ty(ty), .row(row),
+         .offset(offset), .inner(inner), .k(k), .pixels(pixels), .wreg(wreg)
+         , .weight_k(read_index), .write_k(write_index)
+-        , .w_odd(w_odd)
++        , .w_odd(w_odd), .w2(w2), .w3(w3)
+     );
+     reg [1:0] channel;
+     reg mac_valid;
+@@ -420,7 +420,7 @@
+     tn_mac u_mac(.clk(clk), .clear(state==ZERO || wide_first_pixel || state==CAPTURE),
+         .capture(state==CAPTURE), .valid(mac_valid),
+         .weights_odd(depthwise || (op==CONV && channel[1]) ? 32'd0 : w_odd),
+-        .dw(depthwise), .channel(channel), .zx(zx), .pixels(pixels), .weights(wreg),
++        .w2(spatial ? 32'd0 : w2), .w3(spatial ? 32'd0 : w3), .dw(depthwise), .channel(channel), .zx(zx), .pixels(pixels), .weights(wreg),
+         .sel(issue_no), .result(acc));
+
+
+--- a/rtl/npu/v2/compute/tn_mac.sv
++++ b/rtl/npu/v2/compute/tn_mac.sv
+@@ -11,7 +11,7 @@
+     input wire [127:0] pixels,
+     input wire [31:0] weights,
+     // High half of a channel pair. The engine sends zero for spatial ops.
+-    input wire [31:0] weights_odd,
++    input wire [31:0] weights_odd, w2, w3,
+     input wire [3:0] sel,
+     output wire signed [31:0] result
+ );
+@@ -64,9 +64,17 @@
+ `endif
+             // 独立归约拍缩短反馈路径。主状态机对应多等待一个 REDUCE。
+             // |product| <= 255*128 = 32640 and |pair| <= 65280.
+-            reg signed [16:0] pair;
+-            always @(posedge clk) pair<=$signed(product[15:0])+$signed(product_odd[15:0]);
+-            wire signed [ACC_BITS-1:0] term={{(ACC_BITS-17){pair[16]}},pair};
++            wire signed [8:0] c2=$signed(x[23:16])-$signed(zx);
++            wire signed [8:0] c3=$signed(x[31:24])-$signed(zx);
++            wire signed [8:0] b2={w2[j*8+7],w2[j*8+:8]};
++            wire signed [8:0] b3={w3[j*8+7],w3[j*8+:8]};
++            reg signed [17:0] p2, p3, pair;
++            always @(posedge clk) begin
++                p2<=c2*b2;
++                p3<=c3*b3;
++                pair<=product+product_odd+p2+p3;
++            end
++            wire signed [ACC_BITS-1:0] term={{(ACC_BITS-18){pair[17]}},pair};
+             wire add_valid=pair_valid;
+             reg signed [ACC_BITS-1:0] sum;
+             always @(posedge clk) begin
+--- a/rtl/npu/v2/compute/tn_operand_cache.sv
++++ b/rtl/npu/v2/compute/tn_operand_cache.sv
+@@ -16,7 +16,7 @@
+     input wire [10:0] offset, inner,
+     input wire [11:0] k, weight_k, write_k,
+     output wire [127:0] pixels,
+-    output wire [31:0] wreg, w_odd
++    output wire [31:0] wreg, w_odd, w2, w3
+ );
+     // Keep the lowest six column bits and two row bits fixed. The
+     // remaining two select 4x256, 8x128 or 16x64 according to the pitch.
+@@ -55,18 +55,20 @@
+         assign raw[bank*32+:32]=out;
+     end endgenerate
+
+-    // Adjacent K values are read in one cycle. For K<=1024 the upper
+-    // address bit separates two OC4 groups during background prefetch.
+-    reg [31:0] weights_even[0:1023], weights_odd[0:1023];
+-    reg [31:0] w_even, odd_data;
+-    reg select_odd;
+-    always @(posedge clk) begin
+-        if (wfill && !write_k[0]) weights_even[write_k[10:1]]<=weight_word;
+-        if (wfill && write_k[0]) weights_odd[write_k[10:1]]<=weight_word;
+-        w_even<=weights_even[weight_k[10:1]];
+-        odd_data<=weights_odd[weight_k[10:1]];
+-        select_odd<=weight_k[0];
++    // Four single-read banks. The spatial and LUT paths select the addressed word.
++    wire [31:0] lanes[0:3];
++    for (bank=0;bank<4;bank=bank+1) begin: weights
++        reg [31:0] w[0:511], value;
++        always @(posedge clk) begin
++            if (wfill && write_k[1:0]==bank) w[write_k[10:2]]<=weight_word;
++            value<=w[weight_k[10:2]];
++        end
++        assign lanes[bank]=value;
+     end
+-    assign wreg=select_odd ? odd_data : w_even;
+-    assign w_odd=odd_data;
++    reg [1:0] select;
++    always @(posedge clk) select<=weight_k[1:0];
++    assign wreg=lanes[select];
++    assign w_odd=lanes[{select[1],1'b1}];
++    assign w2=lanes[2];
++    assign w3=lanes[3];
+ endmodule

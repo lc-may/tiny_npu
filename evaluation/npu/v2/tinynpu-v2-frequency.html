@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TinyNPU v2 与 ESP-DL 模型耗时估算</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:32px 4%;max-width:1270px;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:#162e41;background:#f4f7f8;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(23px,4vw,34px);margin:0 0 8px;letter-spacing:-.03em}p{margin:6px 0 14px;color:#435b69}.tag{color:#026f69;font-size:13px;font-weight:750;letter-spacing:.1em}section,.card,.wrap{border:1px solid #d7e2e7;border-radius:12px;background:white}
+section{padding:12px 17px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input[type=range]{flex:1;min-width:170px;accent-color:#007a75}input[type=number]{width:85px;font-weight:bold}
+input,button{font:inherit;padding:5px 8px;border-radius:6px;border:1px solid #bfd0d6;background:white;color:inherit}
+button{cursor:pointer}button:hover{background:#e8f6f4}button:last-child{background:#13394d;color:white}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:14px 0}.card{padding:13px 18px;font-size:14px}.card b{display:block;font-size:26px;color:#006a64}.card small{font-size:13px;color:#456172}.wrap{overflow:auto;max-height:72vh}
+table{border-spacing:0;min-width:960px;width:100%;font-size:14px;white-space:nowrap}
+td,th{padding:9px 11px;text-align:right;border-bottom:1px solid #e4ebef}
+th{color:white;background:#15374a;position:sticky;top:0;z-index:2}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0}th:first-child{z-index:3}td:first-child{background:white;z-index:1}
+td:nth-child(4){background:#e2f5f1;font-weight:700}tr:hover td{background:#edf3fa}.fast{color:#007165;font-weight:bold}.slow{color:#a8491e}footer{margin-top:17px;font-size:13px}a{color:#036458}small{color:#496272}
+</style>
+<div class="tag">TINYNPU V2 · P2　/　固定周期估算</div>
+<h1>TinyNPU 与 ESP-DL 的模型耗时</h1>
+<p>基于 Tang Nano 20K 在 54 MHz 下的实板周期。只改变时钟频率，保留原有等待周期，不增加高频下的带宽惩罚。频率可调范围不代表硬件能达到的频率。</p>
+<section><label>频率 <input type="number" id="freq" min="1" max="1000" value="320"> MHz</label>
+<input type="range" aria-label="时钟频率" id="slider" min="1" max="1000" value="320">
+<button data-mhz="54">54 MHz</button><button data-mhz="160">160 MHz</button><button data-mhz="320">320 MHz</button><button data-mhz="400">400 MHz</button><button id="csv">下载 CSV</button></section>
+<div class="cards" id="summary"></div>
+<p>耗时单位为 ms。加速比 = ESP 公开模型耗时 ÷ TinyNPU 估算耗时，<strong class="fast">大于 1 表示 TinyNPU 更快</strong>。持平频率单位为 MHz。</p>
+<div class="wrap"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<footer>
+<p>估算耗时 = FPGA 周期 ÷（频率 MHz × 1,000）。持平频率 = FPGA 周期 ÷（ESP 耗时 ms × 1,000）。单个样例的模型计时不含 UART、预处理或后处理。表中 P4 和 S31 共用 P4 导出文件。ImageNet 的单核和多核指 ESP 配置，共用同一次 FPGA 测量。S31 缺少 OCR 对应计时。</p>
+<a href="https://github.com/lc-may/tiny_npu/blob/491e880/evaluation/npu/v2/reports/v2_opt_compare.csv">原始周期及公开计时</a>　·　
+<a href="https://github.com/espressif/esp-dl/tree/11edaa0007937e5a5173cc5d16f1caf828111c52/models">ESP-DL 模型库</a>　·　
+<a href="https://github.com/lc-may/tiny_npu/blob/491e880/docs/npu/v2/espdl_p2_zh.md">P2 实测报告</a>
+</footer>
+<script>
+const data=[{"key":"mobilenetv2_0_5_s8_v1","mode":"","cycles":3027019,"p4":23.8,"s31":43,"name":"MobileNetV2 0.5 手势"},{"key":"mobilenetv2_s8_v1","mode":"RUNTIME_MODE_MULTI_CORE","cycles":20904686,"p4":125.1,"s31":302.1,"name":"MobileNetV2 ImageNet 多核"},{"key":"mobilenetv2_s8_v1","mode":"RUNTIME_MODE_SINGLE_CORE","cycles":20904686,"p4":164.6,"s31":292.2,"name":"MobileNetV2 ImageNet 单核"},{"key":"yolo11n_320_s8_v1","mode":"","cycles":72558084,"p4":312.5,"s31":529.9,"name":"YOLO11n 320 COCO"},{"key":"pico_s8_v1","mode":"","cycles":6596378,"p4":45.9,"s31":75.8,"name":"Pico 行人检测"},{"key":"osn_s8_v1","mode":"","cycles":9158797,"p4":36.9,"s31":63.6,"name":"OSNet 行人重识别"},{"key":"pp_ocr_v6_rec_s8","mode":"","cycles":12683091,"p4":77.6,"s31":null,"name":"PP-OCRv6 识别"},{"key":"msr_s8_v1","mode":"","cycles":1499314,"p4":12.4,"s31":19,"name":"MSR 人脸候选"},{"key":"mnp_s8_v1","mode":"","cycles":372613,"p4":2.3,"s31":3.5,"name":"MNP 人脸精筛"},{"key":"mbf_s8_v1","mode":"","cycles":30978399,"p4":146.2,"s31":277.1,"name":"MBF 人脸特征"},{"key":"mfn_s8_v1","mode":"","cycles":18463514,"p4":81.5,"s31":155,"name":"MFN 人脸特征"},{"key":"espdet_pico_224_224_cat_s8","mode":"","cycles":7731680,"p4":45.4,"s31":79.4,"name":"ESPDet 224 猫"},{"key":"espdet_pico_416_416_cat_s8","mode":"","cycles":30206969,"p4":174.1,"s31":277,"name":"ESPDet 416 猫"},{"key":"espdet_pico_224_224_dog_s8","mode":"","cycles":7733636,"p4":45.4,"s31":79.8,"name":"ESPDet 224 狗"},{"key":"espdet_pico_416_416_dog_s8","mode":"","cycles":30206918,"p4":177.2,"s31":280.7,"name":"ESPDet 416 狗"},{"key":"espdet_pico_224_224_face_s8","mode":"","cycles":8782882,"p4":47.2,"s31":85,"name":"ESPDet 224 人脸"},{"key":"espdet_pico_416_416_face_s8","mode":"","cycles":32202185,"p4":176.9,"s31":281.2,"name":"ESPDet 416 人脸"},{"key":"espdet_pico_224_224_hand_s8","mode":"","cycles":7517074,"p4":45.3,"s31":79.2,"name":"ESPDet 224 手"}];
+const $=s=>document.getElementById(s), fmt=(v,p=3)=>v.toFixed(p);
+let records=[];
+function card(title,x,y){return '<div class="card">'+title+'<b>'+x+'</b><small>'+y+'</small></div>'}
+function render(f){
+ $('freq').value=$('slider').value=f;
+ const stats=['p4','s31'].map(key=>{
+  const d=data.filter(x=>x[key]!=null);
+  const limits=d.map(x=>x.cycles/(1000*x[key]));
+  const s=limits.map(t=>f/t).sort((a,b)=>a-b);
+  const mid=(s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2;
+  return card('相对 ESP32-'+key.toUpperCase()+' 的中位加速比',fmt(mid,2)+'×',s.filter(t=>t>1).length+' / '+s.length+' 项更快 · 全部持平所需 '+fmt(Math.max(...limits),2)+' MHz');
+ });
+ $('summary').innerHTML=card('相对 54 MHz 的理论加速比',fmt(f/54,2)+'×','耗时为实测值的 '+fmt(5400/f,2)+'%')+stats.join('');
+ const heads=['模型','FPGA 周期','54 MHz 实测',f+' MHz 估算','P4 耗时','对 P4 加速比','持平 P4','S31 耗时','对 S31 加速比','持平 S31'];
+ records=[heads];
+ $('head').innerHTML='<tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr>';
+ $('rows').innerHTML=data.map(x=>{
+  const t=x.cycles/(f*1000);
+  const a=[x.name,x.cycles,fmt(x.cycles/54000),fmt(t)];
+  for(const k of ['p4','s31']) a.push(...(x[k]==null?['','','']:[x[k].toFixed(1),fmt(x[k]/t),fmt(x.cycles/1000/x[k],2)]));
+  records.push(a);
+  return '<tr>'+a.map((v,i)=>{
+   if(v==='')return '<td>—</td>';
+   if(i===1)return '<td>'+v.toLocaleString('en-US')+'</td>';
+   if(i===5||i===8)return '<td class="'+(v>1?'fast':v<1?'slow':'')+'">'+v+'×</td>';
+   return '<td>'+v+'</td>';
+  }).join('')+'</tr>';
+ }).join('');
+}
+$('freq').onchange=e=>render(Math.min(1000,Math.max(1,Math.round(+e.target.value||320))));
+$('slider').oninput=e=>render(+e.target.value);
+document.querySelectorAll('[data-mhz]').forEach(b=>b.onclick=()=>render(+b.dataset.mhz));
+$('csv').onclick=()=>{
+ const l=document.createElement('a');
+ l.href=URL.createObjectURL(new Blob(['\uFEFF'+records.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ l.download='tinynpu-v2-'+$('freq').value+'MHz.csv';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),3000);
+};
+render(320);
+</script></html>

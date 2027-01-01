@@ -1,5 +1,7 @@
 # TinyNPU v2 开发与验证
 
+- [32 与 64 MAC、激活 SRAM 扩容对比](../../../evaluation/npu/v2/mac64/README.md)覆盖 17 份 P4 模型。两组原型完成 C 与 RTL 对照，尚未上板。另有[基于 32 MAC 实板周期的主频换算表](../../../evaluation/npu/v2/tinynpu-v2-frequency.html)。
+
 - ESP-DL 的 [P0 算子融合](espdl_p0_zh.md)、[P1 归约与预取](espdl_p1_zh.md)、[P2 动态矩阵、逐行 Softmax 与 UART 启动](espdl_p2_zh.md)均有独立实板报告。P2 完成 33 份整网三端验证，NPU 存储上限 31,337 B。v2 现为 UART 加载至 SRAM，构建时使用 `-Npu -NpuVersion 2`。
 
 - [ESP-DL 转换、模型验证与公开数据对照](espdl_zh.md)覆盖 55 份模型文件，附[单文件转换命令](../../../tools/tinynpu/v2/espdl/README.md)及[受阻模型分析](espdl_rtl_zh.md)。
