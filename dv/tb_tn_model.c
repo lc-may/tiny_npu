@@ -6,7 +6,7 @@
 #include <string.h>
 
 static uint8_t ram[TN_MODEL_BYTES];
-static const tn_model model = {ram, sizeof ram, TN_MODEL_P6};
+static const tn_model model = {ram, sizeof ram};
 static tn_model_result r;
 static int8_t *const x = (int8_t *)ram + (TN_A - TN_MODEL_BASE);
 static int8_t *const y = (int8_t *)ram + (TN_B - TN_MODEL_BASE);
@@ -107,12 +107,17 @@ static void errors(void) {
     d.clip_min = 3; d.clip_max = 5;
     *x = 0;
     tn_op_desc ops[2] = {d, d};
-    ops[1].cmd |= 0x800;
+    ops[1].cmd |= TN_F_VIEW;
     ops[1].x = 1;
     memcpy(ram + (TN_LIST - TN_MODEL_BASE), ops, sizeof ops);
     unsigned calls = 0;
     assert(tn_model_run(&model, TN_LIST, 2, &r, observe, &calls) == TN_MODEL_HEADER);
     assert(calls == 1 && r.status == 0x204 && r.index == 1 && r.write_words == 1 && *y == 3);
+    const uint32_t last = TN_YOLO_SCRATCH - sizeof d;
+    memcpy(ram + (last - TN_MODEL_BASE), &d, sizeof d);
+    assert(tn_model_run(&model, last, 1, &r, NULL, NULL) == TN_MODEL_OK);
+    assert(tn_model_run(&model, last, 2, &r, NULL, NULL) == TN_MODEL_LIST);
+    assert(tn_model_run(&model, TN_YOLO_SCRATCH, 1, &r, NULL, NULL) == TN_MODEL_LIST);
     assert(tn_model_run(&model, TN_LIST + 4, 1, &r, NULL, NULL) == TN_MODEL_LIST);
     assert(tn_model_run(&model, TN_LIST, UINT32_MAX, &r, NULL, NULL) == TN_MODEL_LIST);
     assert(tn_model_run(&model, TN_LIST, 0, &r, NULL, NULL) == TN_MODEL_LIST);
@@ -125,8 +130,9 @@ static void errors(void) {
     d.hin = d.win = 224;
     d.hout = d.wout = 448;
     d.cin = d.cout = 8; /* output exceeds the full slot, even if opix wraps */
-    assert(tn_model_check(TN_MODEL_FULL_PIPE, &d) == TN_MODEL_EXEC);
-    assert(tn_model_check(TN_MODEL_BASELINE, &d) == TN_MODEL_HEADER);
+    assert(tn_model_check(&d) == TN_MODEL_EXEC);
+    d = op(TN_EW + 1);
+    assert(tn_model_check(&d) == TN_MODEL_HEADER);
     d = op(TN_FC);
     d.weights = TN_MODEL_BASE;
     d.qparams = TN_MODEL_BASE + 32;
@@ -138,45 +144,62 @@ static void errors(void) {
     assert(tn_model_step(&model, &d, &r) == TN_MODEL_EXEC);
     assert(r.write_words == 1 && r.read_words == 33 && y[3] == 0 && y[4] == 99);
     d.qparams = TN_PARAM2;
-    assert(tn_model_check(TN_MODEL_FULL_PIPE, &d) == TN_MODEL_EXEC);
+    assert(tn_model_check(&d) == TN_MODEL_EXEC);
     d.weights = TN_PARAM2 + 128;
-    assert(tn_model_check(TN_MODEL_FULL_PIPE, &d) == 0);
-    assert(tn_model_check(TN_MODEL_LUT, &d) == TN_MODEL_EXEC);
-    tn_model small = {ram, sizeof ram - 1, TN_MODEL_FULL_PIPE};
+    assert(tn_model_check(&d) == TN_MODEL_OK);
+    tn_model small = {ram, sizeof ram - 1};
     assert(tn_model_step(&small, &d, &r) == TN_MODEL_INVALID);
 }
 
+static void layouts(void) {
+    tn_model_sizes sizes;
+    tn_op_desc d = op(TN_EW);
+    d.rhs = TN_C;
+    d.cin = d.cout = 8;
+    d.win = d.wout = 2;
+    d.top = TN_EW_ADD | TN_EW_BCAST_C | TN_EW_BCAST_W;
+    d.lhs_mul = d.rhs_mul = 1;
+    assert(tn_model_layout(&d, &sizes) == TN_MODEL_OK);
+    assert(sizes.x == 16 && sizes.y == 16 && sizes.rhs == 4);
+    d.top = TN_EW_MAX + 1;
+    assert(tn_model_check(&d) == TN_MODEL_EXEC);
+
+    d = op(TN_PW);
+    d.cmd |= TN_F_VIEW;
+    d.x += 4; d.y += 8;
+    d.lhs_mul = 8; d.lhs_shift = 12;
+    d.weights = TN_MODEL_BASE; d.qparams = TN_MODEL_BASE + 16;
+    assert(tn_model_layout(&d, &sizes) == TN_MODEL_OK);
+    assert(sizes.x == 8 && sizes.y == 12 && !sizes.rhs);
+    assert(sizes.weights == 16 && sizes.qparams == 4 * sizeof(tn_qparam));
+    d.y += 4;
+    assert(tn_model_layout(&d, &sizes) == TN_MODEL_EXEC);
+}
+
 static void windows(void) {
-    const tn_model p2 = {ram, sizeof ram, TN_MODEL_P2_WINDOW};
     tn_op_desc d = op(TN_BILINEAR2);
     d.win = 2; d.wout = 4; d.hout = 2; d.zx = d.zy = -17;
     const int8_t row[] = {-128, 127, 0, 0, -64, 64, -1, 1, 1, 0, -1, 1, 1, 0, -1, 1};
     memcpy(x, row, 4); memcpy(x+4, row+8, 4);
-    assert(tn_model_check(TN_MODEL_P0_TILE, &d) == TN_MODEL_HEADER);
-    assert(tn_model_step(&p2, &d, &r) == 0 && r.read_words == 2 && r.write_words == 8);
+    assert(tn_model_step(&model, &d, &r) == 0 && r.read_words == 2 && r.write_words == 8);
     assert(!memcmp(y, row, 16) && !memcmp(y+16, row, 16));
-    const tn_model p3 = {ram, sizeof ram, TN_MODEL_P3_STREAM};
     d.cmd = op(TN_UP2).cmd;
-    assert(!tn_model_step(&p2, &d, &r) && r.read_words == 8);
-    assert(!tn_model_step(&p3, &d, &r) && r.read_words == 2 && r.write_words == 8);
+    assert(!tn_model_step(&model, &d, &r) && r.read_words == 2 && r.write_words == 8);
     for (int i = 0; i < 8; ++i) assert(!memcmp(y + 4*i, x + 4*((i/2)%2), 4));
     d.cmd = op(TN_BILINEAR2).cmd;
     d.lhs_mul = 1;
-    assert(tn_model_check(p2.profile, &d) == TN_MODEL_EXEC);
+    assert(tn_model_check(&d) == TN_MODEL_EXEC);
     d.lhs_mul = 0; d.win = 128; d.wout = 256; d.cin = d.cout = 64;
-    assert(tn_model_check(p2.profile, &d) == TN_MODEL_EXEC);
+    assert(tn_model_check(&d) == TN_MODEL_EXEC);
     d = op(TN_MAXPOOL);
     d.cmd += 1u << TN_STEP_SHIFT;
     d.hin = d.win = 6; d.hout = d.wout = 2; d.lhs_mul = 0x303;
     memset(x, -128, 144); x[4 * (2 * 6 + 2)] = 127;
-    assert(!tn_model_step(&p2, &d, &r) && r.read_words == 25);
-    for (int i = 0; i < 16; ++i) assert(y[i] == (i%4 ? -128 : 127));
     assert(!tn_model_step(&model, &d, &r) && r.read_words == 25);
+    for (int i = 0; i < 16; ++i) assert(y[i] == (i%4 ? -128 : 127));
 }
 
 static void dense_rows(void) {
-    const tn_model p3 = {ram, sizeof ram, TN_MODEL_P3_STREAM};
-    const tn_model p4 = {ram, sizeof ram, TN_MODEL_P4_DENSE};
     tn_op_desc d = op(TN_DENSE3);
     d.hin = d.hout = d.win = d.wout = 32;
     d.cin = d.cout = 16;
@@ -184,16 +207,14 @@ static void dense_rows(void) {
     d.weights = TN_MODEL_BASE;
     d.qparams = TN_MODEL_BASE + 9*16*16;
     memset(ram, 0, 9*16*16 + 16*sizeof(tn_qparam));
-    assert(!tn_model_step(&p3, &d, &r) && r.read_words == 38464);
-    assert(!tn_model_step(&p4, &d, &r) && r.read_words == 7216 && r.write_words == 4096);
-    // P4 also accepts the v1 symmetric leading pads at stride 2.
+    assert(!tn_model_step(&model, &d, &r) && r.read_words == 7216 && r.write_words == 4096);
+    // Stride 2 also accepts symmetric leading pads.
     d.cmd += 1u << TN_STEP_SHIFT;
     d.hout = d.wout = 16;
-    assert(!tn_model_step(&p4, &d, &r) && r.read_words == 4096 + 2*4*(144+12));
+    assert(!tn_model_step(&model, &d, &r) && r.read_words == 4096 + 2*4*(144+12));
 }
 
 static void window_fusion(void) {
-    const tn_model p6 = {ram, sizeof ram, TN_MODEL_P6};
     tn_op_desc d = op(TN_DENSE3);
     d.win = 3;
     d.weights = TN_MODEL_BASE;
@@ -204,7 +225,7 @@ static void window_fusion(void) {
     d.clip_min = -16; d.clip_max = 32;
     assert(!tn_window_config(&d, 1, 2, 1, 2, 1, 2));
     assert(d.hout == 1 && d.wout == 1 && d.reserved == 0x301);
-    assert(tn_model_check(TN_MODEL_P5, &d) == TN_MODEL_HEADER);
+    assert(tn_model_check(&d) == TN_MODEL_OK);
     const tn_op_desc original = d;
     assert(tn_window_config(&d, 1, 2, 1, 2, 1, 3) == -1);
     assert(!memcmp(&d, &original, sizeof d));
@@ -217,15 +238,16 @@ static void window_fusion(void) {
     for (int i = 0; i < 4; ++i) ram[5*i] = ram[16+5*i] = 1;
     const tn_qparam q[4] = {{0,1,0},{0,1,0},{0,1,0},{0,1,0}};
     memcpy(ram + 32, q, sizeof q);
-    assert(!tn_model_step(&p6, &d, &r) && r.read_words == 23 && r.write_words == 1);
+    assert(!tn_model_step(&model, &d, &r) && r.read_words == 23 && r.write_words == 1);
     assert(!memcmp(y, (int8_t[]){13,-3,28,-4}, 4));
 }
 
 int main(void) {
+    layouts();
     window_fusion();
     dense_rows();
     windows();
     arithmetic();
     errors();
-    puts("PASS TinyNPU C11: arithmetic, SiLU 256/256, tail lanes, DMA counts, list and error handling");
+    puts("PASS TinyNPU P7 C11: layouts, arithmetic, SiLU 256/256, tail lanes, DMA counts, list and error handling");
 }

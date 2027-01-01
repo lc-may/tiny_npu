@@ -1,0 +1,17 @@
+PASS C+DV resnet8__FudanPed00001__p7 words=176 launches=14 bytes=92248 cycles=693131
+PASS C+DV resnet8__FudanPed00006__p7 words=176 launches=14 bytes=92248 cycles=693127
+PASS C+DV resnet8__PennPed00002__p7 words=176 launches=14 bytes=92248 cycles=693118
+PASS C+DV vww__FudanPed00001__p7 words=230 launches=30 bytes=231816 cycles=669939
+PASS C+DV vww__FudanPed00006__p7 words=230 launches=30 bytes=231816 cycles=669979
+PASS C+DV vww__PennPed00002__p7 words=230 launches=30 bytes=231816 cycles=669979
+PASS C+DV tst_000000_Stop_7__p7 words=95 launches=12 bytes=72088 cycles=249473
+PASS C+DV tst_000001_Left_2__p7 words=95 launches=12 bytes=72088 cycles=249459
+PASS C+DV tst_000002_Right_6__p7 words=95 launches=12 bytes=72088 cycles=249550
+PASS C+DV tst_000003_Up_8__p7 words=95 launches=12 bytes=72088 cycles=249567
+PASS C+DV tst_000004_On_5__p7 words=95 launches=12 bytes=72088 cycles=249482
+PASS C+DV mbv2__FudanPed00001__p7 words=748 launches=63 bytes=6773624 cycles=20367897
+PASS C+DV mbv2__FudanPed00006__p7 words=748 launches=63 bytes=6773624 cycles=20367895
+PASS C+DV mbv2__PennPed00002__p7 words=748 launches=63 bytes=6773624 cycles=20367895
+PASS C+DV lite0__FudanPed00001__p7 words=693 launches=59 bytes=6844464 cycles=24155498
+PASS C+DV lite0__FudanPed00006__p7 words=693 launches=59 bytes=6844464 cycles=24155498
+PASS C+DV lite0__PennPed00002__p7 words=693 launches=59 bytes=6844464 cycles=24155498

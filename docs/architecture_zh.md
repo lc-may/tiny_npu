@@ -42,7 +42,7 @@
 
 ### NPU 构建的数据路径
 
-`.\sdk\fpga-build.ps1 -Npu` 对应一套 32 路 INT8 MAC 硬件。PLL 提供 27 MHz 给 Ibex 和外设，54 MHz 给 TinyNPU 和 SDRAM 控制器。CPU 通过 [tn_bridge](../rtl/npu/tn_bridge.sv) 访问寄存器及 SDRAM。NPU 从共享内存自主取指和读写张量。
+`.\sdk\fpga-build.ps1 -Npu` 对应一套 32 路 INT8 MAC 硬件。PLL 提供 27 MHz 给 Ibex 和外设，54 MHz 给 TinyNPU 和 SDRAM 控制器。CPU 通过 [tn_bridge](../rtl/npu/v1/tn_bridge.sv) 访问寄存器及 SDRAM。NPU 从共享内存自主取指和读写张量。
 
 ```mermaid
 flowchart LR
@@ -65,12 +65,12 @@ flowchart LR
 
 一次推理的控制流程如下。
 
-1. P7 编译器把受支持的静态图转换为 64 B 描述符、量化记录和参数。输入按包内指定的布局打包。P7 沿用 P6 硬件，板端没有第二套执行模式。
+1. [编译器](npu/v1/npu_toolchain_zh.md)把受支持的 ONNX 静态图转换为 64 B 描述符、量化记录和权重。固件按包内指定的布局准备输入。
 2. Ibex 写入输入和指令，在 `0x40005000` 下设置列表地址与条数并启动。指令表位于 `[0x30750000, 0x30760000)`，首地址须按 64 B 对齐，一次最多 1,024 条。
 3. 前端每次用一个 16 字 DMA 请求取一条指令。执行器检查形状和地址后调度卷积、窗口、路由、逐元素或归约通路。卷积部分和采用 30 位，偏置和逐通道量化在阵列外完成。
 4. 写队列排空后才可上报完成。CPU 轮询状态并读取计数，软件超时后仍需确认 DMA 已停止，才能复用缓冲。
 
-设计细节见[数据通路](npu_design_zh.md)、[指令集](npu_isa_zh.md)和[上板步骤](npu_usage_zh.md)。
+设计细节见[数据通路](npu/v1/npu_design_zh.md)、[指令集](npu/v1/npu_isa_zh.md)和[上板步骤](npu/v1/npu_usage_zh.md)。
 
 ## 03　从 OBI 请求到 APB 写入
 
@@ -105,7 +105,7 @@ flowchart LR
 | `0x40004000` | `0x40004FFF` | 预留 | `SYSCTRL_BASE` 仅有常量，未实例化，访问会报错 |
 | `0x40005000` | `0x40005FFF` | 4 KiB | S2，NPU 构建的 TinyNPU 控制、计数与当前描述符 |
 
-`0x4xxxxxxx` 进入 APB 桥，基础配置选择四个 4 KiB 块。NPU 构建增加第五个块。普通外设会对非法寄存器访问报告 PSLVERR。TinyNPU 对保留地址返回零，忽略不支持的写入，详见[寄存器定义](npu_config_zh.md)。SRAM 的 28+4 KiB 分界是软件约定，没有硬件隔离。
+`0x4xxxxxxx` 进入 APB 桥，基础配置选择四个 4 KiB 块。NPU 构建增加第五个块。普通外设会对非法寄存器访问报告 PSLVERR。TinyNPU 对保留地址返回零，忽略不支持的写入，详见[寄存器定义](npu/v1/npu_config_zh.md)。SRAM 的 28+4 KiB 分界是软件约定，没有硬件隔离。
 
 ### ROM、SRAM 与 XIP 的不同等待行为
 
@@ -387,7 +387,7 @@ bash dv/run_regression.sh
 
 ### 构建 NPU 位流
 
-从仓库根目录执行 `.\sdk\fpga-build.ps1 -Npu`，生成 `fpga/npu/impl/pnr/tangnano20k_npu.fs`。用 `.\sdk\fpga-build.ps1 -Npu -CheckOnly` 可重复检查资源、时序和引脚。纯 NPU 编译默认使用 `p2_p7`，旧的阶段名只用于识别软件包和测量数据。
+从仓库根目录执行 `.\sdk\fpga-build.ps1 -Npu`，生成 `fpga/npu/impl/pnr/tangnano20k_npu.fs`。用 `.\sdk\fpga-build.ps1 -Npu -CheckOnly` 可重复检查资源、时序和引脚。编译器统一生成 TinyNPU v1 模型包，按 `manifest.json` 的 `format` 选择纯 NPU 指令表或 CPU/NPU 混合计划。
 
 ### 从 PowerShell 构建基础 XIP 版本
 

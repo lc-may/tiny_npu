@@ -19,7 +19,7 @@ fi
 mkdir -p work
 obj=$(mktemp -d)
 trap 'rm -rf -- "$obj"' EXIT
-iverilog -g2012 -s tb_tn_bridge -o "$obj/bridge.vvp" rtl/npu/tn_bridge.sv dv/tb_tn_bridge.sv
+iverilog -g2012 -s tb_tn_bridge -o "$obj/bridge.vvp" rtl/npu/v1/tn_bridge.sv dv/tb_tn_bridge.sv
 vvp "$obj/bridge.vvp"
 top=apb_tiny_npu
 extra=()
@@ -50,12 +50,12 @@ if [[ ${TN_HYBRID:-0} == 1 ]]; then
     cflags+=" -DTN_HYBRID"
     link_extra=(-LDFLAGS "$obj/tn_hybrid.o")
 elif [[ ${TN_PACKED:-0} == 1 ]]; then
-    cc -std=c11 -O2 -iquote "$PWD/sdk/include" -c tools/tinynpu/tn_model.c -o "$obj/tn_model.o"
-    cflags+=" -DTN_CHECK_MODEL -iquote $PWD/tools/tinynpu"
+    cc -std=c11 -O2 -iquote "$PWD/sdk/include" -c tools/tinynpu/v1/tn_model.c -o "$obj/tn_model.o"
+    cflags+=" -DTN_CHECK_MODEL -iquote $PWD/tools/tinynpu/v1"
     link_extra=(-LDFLAGS "$obj/tn_model.o")
 fi
 verilator -Wno-fatal --cc --exe --build -j 3 --top-module "$top" "${extra[@]}" "${link_extra[@]}" \
     --Mdir "$obj" -o sim -CFLAGS "-iquote $PWD/sdk/include -UNDEBUG $cflags" \
-    rtl/npu/*.sv "$PWD/dv/tb_npu.cpp" >"$compile_log" 2>&1 ||
+    rtl/npu/v1/*.sv "$PWD/dv/tb_npu.cpp" >"$compile_log" 2>&1 ||
     { tail -30 "$compile_log"; exit 1; }
 "$obj/sim" "$@"

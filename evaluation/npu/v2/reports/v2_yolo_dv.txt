@@ -1,0 +1,3 @@
+PASS C+DV ped035__FudanPed00001 words=813 launches=95 bytes=3054268 cycles=8188404
+PASS C+DV ped035__FudanPed00006 words=813 launches=95 bytes=3054268 cycles=8188206
+PASS C+DV ped035__PennPed00002 words=813 launches=95 bytes=3054268 cycles=8188206

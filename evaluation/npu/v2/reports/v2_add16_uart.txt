@@ -1,0 +1,451 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=C3192D48D0833EFB7686DA720212D10934C2B44D813836F5F52D55E8D1CE4B9A repeat=1
+firmware_sha256=7e36ce719baa32159376f8f0004c9964a709fe3f8de7c407faa9c4140a21b53a
+simulation_sha256=7DE54E5B10C23D4B5ABF0F82997CA3BD8BF9F6BE087D7D441BC2274DA1361F8D
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W add16_resnet8_3.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_resnet8_3.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_resnet8_3.cmd addr=0x30750000 bytes=68 crc=A13184BF PASS
+add16_resnet8_3-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=C36F7768
+head stride=0 bytes=2048 crc=49975216
+head stride=0 bytes=2048 crc=870598D2
+head stride=0 bytes=2048 crc=7130F348
+head stride=0 bytes=2048 crc=8AD32541
+head stride=0 bytes=2048 crc=02190862
+head stride=0 bytes=2048 crc=B6E56670
+head stride=0 bytes=2048 crc=D8FAF30C
+head stride=0 bytes=2048 crc=8482FCCE
+head stride=0 bytes=2048 crc=F9FFF365
+head stride=0 bytes=2048 crc=BC818CDE
+head stride=0 bytes=2048 crc=1729367A
+head stride=0 bytes=2048 crc=EC9DB9D9
+head stride=0 bytes=2048 crc=CA43E5BF
+head stride=0 bytes=2048 crc=FCD6F901
+head stride=0 bytes=2048 crc=9D15E595
+head stride=0 bytes=2048 crc=C1E553A3
+head stride=0 bytes=2048 crc=2AB9D519
+head stride=0 bytes=2048 crc=4A31634D
+head stride=0 bytes=2048 crc=6724E27D
+head stride=0 bytes=2048 crc=2180AB86
+head stride=0 bytes=2048 crc=14B6BF9D
+head stride=0 bytes=2048 crc=DCECF041
+head stride=0 bytes=2048 crc=BE860778
+head stride=0 bytes=2048 crc=6988A17A
+head stride=0 bytes=2048 crc=997A9F72
+head stride=0 bytes=2048 crc=54327ACD
+head stride=0 bytes=2048 crc=182282BF
+head stride=0 bytes=2048 crc=9868C709
+head stride=0 bytes=2048 crc=DEC98052
+head stride=0 bytes=2048 crc=BBC63001
+head stride=0 bytes=2048 crc=BF16A832
+add16_resnet8_3-npu matched=65536 bytes PASS
+W add16_resnet8_8.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_resnet8_8.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_resnet8_8.cmd addr=0x30750000 bytes=68 crc=A8E9682B PASS
+add16_resnet8_8-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=4FAE2F63
+head stride=0 bytes=2048 crc=71C6B11B
+head stride=0 bytes=2048 crc=8F49264F
+head stride=0 bytes=2048 crc=A75B5AC7
+head stride=0 bytes=2048 crc=B297A28B
+head stride=0 bytes=2048 crc=3587599D
+head stride=0 bytes=2048 crc=7DEFE054
+head stride=0 bytes=2048 crc=5E7B8A34
+head stride=0 bytes=2048 crc=75B40BC7
+head stride=0 bytes=2048 crc=E92B8C6E
+head stride=0 bytes=2048 crc=4DB3C21A
+head stride=0 bytes=2048 crc=9FD5787C
+head stride=0 bytes=2048 crc=20FB8C51
+head stride=0 bytes=2048 crc=50BDFE92
+head stride=0 bytes=2048 crc=B3EA5AF6
+head stride=0 bytes=2048 crc=5E9AE5C7
+head stride=0 bytes=2048 crc=5DAAC7C0
+head stride=0 bytes=2048 crc=8DFE721E
+head stride=0 bytes=2048 crc=53CC9450
+head stride=0 bytes=2048 crc=5741FD3E
+head stride=0 bytes=2048 crc=7B270108
+head stride=0 bytes=2048 crc=D8A90294
+head stride=0 bytes=2048 crc=F0CF6AB9
+head stride=0 bytes=2048 crc=43A5A064
+head stride=0 bytes=2048 crc=520531FD
+head stride=0 bytes=2048 crc=905A1980
+head stride=0 bytes=2048 crc=7E5E6622
+head stride=0 bytes=2048 crc=CED8A3B0
+head stride=0 bytes=2048 crc=B724C9B0
+head stride=0 bytes=2048 crc=311474BC
+head stride=0 bytes=2048 crc=D7395E8E
+head stride=0 bytes=2048 crc=212B68C8
+add16_resnet8_8-npu matched=65536 bytes PASS
+W add16_resnet8_13.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_resnet8_13.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_resnet8_13.cmd addr=0x30750000 bytes=68 crc=535E51A4 PASS
+add16_resnet8_13-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=D06ECA2B
+head stride=0 bytes=2048 crc=4E58D53D
+head stride=0 bytes=2048 crc=E365EAA6
+head stride=0 bytes=2048 crc=6ACDC075
+head stride=0 bytes=2048 crc=8D5DC171
+head stride=0 bytes=2048 crc=A7BCF3E1
+head stride=0 bytes=2048 crc=4E59AEA7
+head stride=0 bytes=2048 crc=50CC97F1
+head stride=0 bytes=2048 crc=3658F90C
+head stride=0 bytes=2048 crc=89D4BBF1
+head stride=0 bytes=2048 crc=CB1B4D8D
+head stride=0 bytes=2048 crc=8CE82AFB
+head stride=0 bytes=2048 crc=F0C11FA5
+head stride=0 bytes=2048 crc=9928C7F4
+head stride=0 bytes=2048 crc=90044FF5
+head stride=0 bytes=2048 crc=AAF7D087
+head stride=0 bytes=2048 crc=A00FA729
+head stride=0 bytes=2048 crc=B370A3AC
+head stride=0 bytes=2048 crc=E697D680
+head stride=0 bytes=2048 crc=5F93A9B3
+head stride=0 bytes=2048 crc=2FF6E2C3
+head stride=0 bytes=2048 crc=342C2D51
+head stride=0 bytes=2048 crc=AB814D20
+head stride=0 bytes=2048 crc=9A8F2FFC
+head stride=0 bytes=2048 crc=FBF36315
+head stride=0 bytes=2048 crc=22CF0A7B
+head stride=0 bytes=2048 crc=6E5BDF60
+head stride=0 bytes=2048 crc=E6A797A8
+head stride=0 bytes=2048 crc=3D35FFD3
+head stride=0 bytes=2048 crc=67CB9D83
+head stride=0 bytes=2048 crc=31C03EDA
+head stride=0 bytes=2048 crc=FAA422E8
+add16_resnet8_13-npu matched=65536 bytes PASS
+W add16_lite0_9.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_lite0_9.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_lite0_9.cmd addr=0x30750000 bytes=68 crc=7FD0328D PASS
+add16_lite0_9-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=789F836B
+head stride=0 bytes=2048 crc=A413CB1E
+head stride=0 bytes=2048 crc=D3972492
+head stride=0 bytes=2048 crc=62879B83
+head stride=0 bytes=2048 crc=F642E3E5
+head stride=0 bytes=2048 crc=362FF506
+head stride=0 bytes=2048 crc=37D1F29C
+head stride=0 bytes=2048 crc=AA29B19D
+head stride=0 bytes=2048 crc=761460B0
+head stride=0 bytes=2048 crc=41F8DE75
+head stride=0 bytes=2048 crc=B5A21CA5
+head stride=0 bytes=2048 crc=239DD5CE
+head stride=0 bytes=2048 crc=162896BA
+head stride=0 bytes=2048 crc=15AAAD53
+head stride=0 bytes=2048 crc=8E0B62E8
+head stride=0 bytes=2048 crc=C333918B
+head stride=0 bytes=2048 crc=26E4A016
+head stride=0 bytes=2048 crc=96409A52
+head stride=0 bytes=2048 crc=FE69F9DF
+head stride=0 bytes=2048 crc=285A7B22
+head stride=0 bytes=2048 crc=8DC0D9C1
+head stride=0 bytes=2048 crc=7FDCB515
+head stride=0 bytes=2048 crc=7C04576F
+head stride=0 bytes=2048 crc=CCF3CF2D
+head stride=0 bytes=2048 crc=FE25A54C
+head stride=0 bytes=2048 crc=A0F41B80
+head stride=0 bytes=2048 crc=17675031
+head stride=0 bytes=2048 crc=427D766B
+head stride=0 bytes=2048 crc=2343DCD3
+head stride=0 bytes=2048 crc=3C245151
+head stride=0 bytes=2048 crc=AA8538ED
+head stride=0 bytes=2048 crc=955D395B
+add16_lite0_9-npu matched=65536 bytes PASS
+W add16_lite0_16.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_lite0_16.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_lite0_16.cmd addr=0x30750000 bytes=68 crc=D3F69118 PASS
+add16_lite0_16-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=6A27BFDB
+head stride=0 bytes=2048 crc=52B05E16
+head stride=0 bytes=2048 crc=3FE2640E
+head stride=0 bytes=2048 crc=700C8A44
+head stride=0 bytes=2048 crc=B1283BAB
+head stride=0 bytes=2048 crc=96EC8713
+head stride=0 bytes=2048 crc=E250DB80
+head stride=0 bytes=2048 crc=B1BC3DDE
+head stride=0 bytes=2048 crc=DC0BCFB4
+head stride=0 bytes=2048 crc=9A4C3077
+head stride=0 bytes=2048 crc=A827FEA4
+head stride=0 bytes=2048 crc=409C1A46
+head stride=0 bytes=2048 crc=66181A70
+head stride=0 bytes=2048 crc=FD9A599A
+head stride=0 bytes=2048 crc=E89BB402
+head stride=0 bytes=2048 crc=447EF13B
+head stride=0 bytes=2048 crc=BDFBE73F
+head stride=0 bytes=2048 crc=C2737639
+head stride=0 bytes=2048 crc=17564ECF
+head stride=0 bytes=2048 crc=57A6C9C2
+head stride=0 bytes=2048 crc=27235E7A
+head stride=0 bytes=2048 crc=003CBB7E
+head stride=0 bytes=2048 crc=D0D9F6D3
+head stride=0 bytes=2048 crc=626B6E1A
+head stride=0 bytes=2048 crc=D632021F
+head stride=0 bytes=2048 crc=89780E34
+head stride=0 bytes=2048 crc=9430DD14
+head stride=0 bytes=2048 crc=07692246
+head stride=0 bytes=2048 crc=25054CAD
+head stride=0 bytes=2048 crc=E2F30855
+head stride=0 bytes=2048 crc=5795D904
+head stride=0 bytes=2048 crc=090B2245
+add16_lite0_16-npu matched=65536 bytes PASS
+W add16_lite0_23.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_lite0_23.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_lite0_23.cmd addr=0x30750000 bytes=68 crc=219357B7 PASS
+add16_lite0_23-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=EEC98B15
+head stride=0 bytes=2048 crc=8D9C957E
+head stride=0 bytes=2048 crc=ADA3913E
+head stride=0 bytes=2048 crc=C272D930
+head stride=0 bytes=2048 crc=8AC8C074
+head stride=0 bytes=2048 crc=E61D522D
+head stride=0 bytes=2048 crc=F8039750
+head stride=0 bytes=2048 crc=ACCDA159
+head stride=0 bytes=2048 crc=9EC4E0E3
+head stride=0 bytes=2048 crc=BA99DDD7
+head stride=0 bytes=2048 crc=149ACE90
+head stride=0 bytes=2048 crc=1E1B7061
+head stride=0 bytes=2048 crc=A611E81D
+head stride=0 bytes=2048 crc=0580C401
+head stride=0 bytes=2048 crc=250DD4A8
+head stride=0 bytes=2048 crc=690BB78D
+head stride=0 bytes=2048 crc=016EB151
+head stride=0 bytes=2048 crc=D32AA997
+head stride=0 bytes=2048 crc=853EA4AB
+head stride=0 bytes=2048 crc=1357E73A
+head stride=0 bytes=2048 crc=0C673ABA
+head stride=0 bytes=2048 crc=2E82ABB0
+head stride=0 bytes=2048 crc=E0691EF5
+head stride=0 bytes=2048 crc=FDB61EB3
+head stride=0 bytes=2048 crc=48716461
+head stride=0 bytes=2048 crc=E173BC64
+head stride=0 bytes=2048 crc=9BC81761
+head stride=0 bytes=2048 crc=F4C56021
+head stride=0 bytes=2048 crc=1E34EBB9
+head stride=0 bytes=2048 crc=97D6F16B
+head stride=0 bytes=2048 crc=51615584
+head stride=0 bytes=2048 crc=FC3B1B2B
+add16_lite0_23-npu matched=65536 bytes PASS
+W add16_lite0_27.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_lite0_27.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_lite0_27.cmd addr=0x30750000 bytes=68 crc=2F5851E0 PASS
+add16_lite0_27-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=D29ED572
+head stride=0 bytes=2048 crc=6103BB1B
+head stride=0 bytes=2048 crc=0977D759
+head stride=0 bytes=2048 crc=C1B8340C
+head stride=0 bytes=2048 crc=9AB28546
+head stride=0 bytes=2048 crc=1739B15D
+head stride=0 bytes=2048 crc=E6B0818B
+head stride=0 bytes=2048 crc=F4D57D39
+head stride=0 bytes=2048 crc=A6CEF572
+head stride=0 bytes=2048 crc=EB9C7A9A
+head stride=0 bytes=2048 crc=5F127C99
+head stride=0 bytes=2048 crc=82FB8483
+head stride=0 bytes=2048 crc=E2910D4D
+head stride=0 bytes=2048 crc=C04804F9
+head stride=0 bytes=2048 crc=2034391E
+head stride=0 bytes=2048 crc=34626C35
+head stride=0 bytes=2048 crc=DB7C1E32
+head stride=0 bytes=2048 crc=4F37B11D
+head stride=0 bytes=2048 crc=7F479557
+head stride=0 bytes=2048 crc=A5B07C99
+head stride=0 bytes=2048 crc=7D4DFBCD
+head stride=0 bytes=2048 crc=6AD22C87
+head stride=0 bytes=2048 crc=035CEBC5
+head stride=0 bytes=2048 crc=CDC4EF29
+head stride=0 bytes=2048 crc=FFDDD54A
+head stride=0 bytes=2048 crc=794BA332
+head stride=0 bytes=2048 crc=6B2397F2
+head stride=0 bytes=2048 crc=A461B7EF
+head stride=0 bytes=2048 crc=BC30522A
+head stride=0 bytes=2048 crc=F9FE5344
+head stride=0 bytes=2048 crc=F442363B
+head stride=0 bytes=2048 crc=B1D33A88
+add16_lite0_27-npu matched=65536 bytes PASS
+W add16_lite0_34.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_lite0_34.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_lite0_34.cmd addr=0x30750000 bytes=68 crc=D232021E PASS
+add16_lite0_34-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=898D84A1
+head stride=0 bytes=2048 crc=F9A6B39B
+head stride=0 bytes=2048 crc=56AEB3D6
+head stride=0 bytes=2048 crc=63AF1440
+head stride=0 bytes=2048 crc=320A4889
+head stride=0 bytes=2048 crc=E25BEDCC
+head stride=0 bytes=2048 crc=3E79FFBF
+head stride=0 bytes=2048 crc=917689B8
+head stride=0 bytes=2048 crc=B9381419
+head stride=0 bytes=2048 crc=94B096F5
+head stride=0 bytes=2048 crc=72B7A430
+head stride=0 bytes=2048 crc=A4512B03
+head stride=0 bytes=2048 crc=CE13C111
+head stride=0 bytes=2048 crc=2773A2F8
+head stride=0 bytes=2048 crc=0CC13D72
+head stride=0 bytes=2048 crc=67195055
+head stride=0 bytes=2048 crc=810907B4
+head stride=0 bytes=2048 crc=4F94EC0A
+head stride=0 bytes=2048 crc=E50F94C8
+head stride=0 bytes=2048 crc=4276DF3E
+head stride=0 bytes=2048 crc=B6CFFFBA
+head stride=0 bytes=2048 crc=029C96D6
+head stride=0 bytes=2048 crc=0F807537
+head stride=0 bytes=2048 crc=E11431F4
+head stride=0 bytes=2048 crc=15D1744B
+head stride=0 bytes=2048 crc=20699849
+head stride=0 bytes=2048 crc=D8D27483
+head stride=0 bytes=2048 crc=CCEAA746
+head stride=0 bytes=2048 crc=0DD13253
+head stride=0 bytes=2048 crc=C4255E0E
+head stride=0 bytes=2048 crc=7C7F50B3
+head stride=0 bytes=2048 crc=F4B68A1C
+add16_lite0_34-npu matched=65536 bytes PASS
+W add16_lite0_38.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_lite0_38.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_lite0_38.cmd addr=0x30750000 bytes=68 crc=BCDD9678 PASS
+add16_lite0_38-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=E45541D4
+head stride=0 bytes=2048 crc=21599EBF
+head stride=0 bytes=2048 crc=91814693
+head stride=0 bytes=2048 crc=71B54915
+head stride=0 bytes=2048 crc=915BCCEF
+head stride=0 bytes=2048 crc=1499E92E
+head stride=0 bytes=2048 crc=E059CE2F
+head stride=0 bytes=2048 crc=202503C2
+head stride=0 bytes=2048 crc=5D00050B
+head stride=0 bytes=2048 crc=D757EA09
+head stride=0 bytes=2048 crc=AED8C8CA
+head stride=0 bytes=2048 crc=D1CBF5E0
+head stride=0 bytes=2048 crc=CF8C49FA
+head stride=0 bytes=2048 crc=D488A476
+head stride=0 bytes=2048 crc=8A05D362
+head stride=0 bytes=2048 crc=00983901
+head stride=0 bytes=2048 crc=862C7C36
+head stride=0 bytes=2048 crc=F7B8ECF9
+head stride=0 bytes=2048 crc=A1CEE747
+head stride=0 bytes=2048 crc=02458407
+head stride=0 bytes=2048 crc=024A84BB
+head stride=0 bytes=2048 crc=6A891725
+head stride=0 bytes=2048 crc=1C07CEDD
+head stride=0 bytes=2048 crc=CF22275A
+head stride=0 bytes=2048 crc=1E9BCEBD
+head stride=0 bytes=2048 crc=123521DA
+head stride=0 bytes=2048 crc=83EF92D0
+head stride=0 bytes=2048 crc=BB175A3C
+head stride=0 bytes=2048 crc=D741AA7A
+head stride=0 bytes=2048 crc=3DE1A959
+head stride=0 bytes=2048 crc=93A3D257
+head stride=0 bytes=2048 crc=690C2020
+add16_lite0_38-npu matched=65536 bytes PASS
+W add16_lite0_45.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_lite0_45.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_lite0_45.cmd addr=0x30750000 bytes=68 crc=FE56A3D7 PASS
+add16_lite0_45-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=8F8FCEAE
+head stride=0 bytes=2048 crc=4B5E8367
+head stride=0 bytes=2048 crc=DCC168BD
+head stride=0 bytes=2048 crc=F41F7038
+head stride=0 bytes=2048 crc=972C5C41
+head stride=0 bytes=2048 crc=B25FEF63
+head stride=0 bytes=2048 crc=310894EC
+head stride=0 bytes=2048 crc=EA01689B
+head stride=0 bytes=2048 crc=763CCE54
+head stride=0 bytes=2048 crc=0A388E2C
+head stride=0 bytes=2048 crc=D48F5BE1
+head stride=0 bytes=2048 crc=32EB3028
+head stride=0 bytes=2048 crc=796F1B77
+head stride=0 bytes=2048 crc=17C6D940
+head stride=0 bytes=2048 crc=D1D45277
+head stride=0 bytes=2048 crc=FA0705BC
+head stride=0 bytes=2048 crc=023BCA42
+head stride=0 bytes=2048 crc=AF0C2AE1
+head stride=0 bytes=2048 crc=8BDC2B8D
+head stride=0 bytes=2048 crc=B20A1D8D
+head stride=0 bytes=2048 crc=820ADC11
+head stride=0 bytes=2048 crc=41521D8A
+head stride=0 bytes=2048 crc=44800E74
+head stride=0 bytes=2048 crc=DDC66BDB
+head stride=0 bytes=2048 crc=DD62CD55
+head stride=0 bytes=2048 crc=1632D9C7
+head stride=0 bytes=2048 crc=49F51128
+head stride=0 bytes=2048 crc=576E3E76
+head stride=0 bytes=2048 crc=693B6ACE
+head stride=0 bytes=2048 crc=7721FA0E
+head stride=0 bytes=2048 crc=528602C3
+head stride=0 bytes=2048 crc=E6C75791
+add16_lite0_45-npu matched=65536 bytes PASS
+W add16_lite0_49.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_lite0_49.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_lite0_49.cmd addr=0x30750000 bytes=68 crc=EEA21FC6 PASS
+add16_lite0_49-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=738DF201
+head stride=0 bytes=2048 crc=123578E6
+head stride=0 bytes=2048 crc=A2F35ECA
+head stride=0 bytes=2048 crc=6E175912
+head stride=0 bytes=2048 crc=E6A8CDE8
+head stride=0 bytes=2048 crc=D2BC13C8
+head stride=0 bytes=2048 crc=D69C2A06
+head stride=0 bytes=2048 crc=BCD0CA83
+head stride=0 bytes=2048 crc=F48125DD
+head stride=0 bytes=2048 crc=BA498A7E
+head stride=0 bytes=2048 crc=F8FB8B95
+head stride=0 bytes=2048 crc=8DD35DE2
+head stride=0 bytes=2048 crc=1F4F513E
+head stride=0 bytes=2048 crc=8756B2BF
+head stride=0 bytes=2048 crc=4BE7A823
+head stride=0 bytes=2048 crc=ED33BFE4
+head stride=0 bytes=2048 crc=FA89E57B
+head stride=0 bytes=2048 crc=8C35B448
+head stride=0 bytes=2048 crc=94B77EAF
+head stride=0 bytes=2048 crc=BD585DB0
+head stride=0 bytes=2048 crc=5D81A47F
+head stride=0 bytes=2048 crc=16878FDC
+head stride=0 bytes=2048 crc=DE09DD9E
+head stride=0 bytes=2048 crc=EBB6B4CF
+head stride=0 bytes=2048 crc=76284F73
+head stride=0 bytes=2048 crc=75939E2A
+head stride=0 bytes=2048 crc=C8D4E198
+head stride=0 bytes=2048 crc=AF60823A
+head stride=0 bytes=2048 crc=1E808BF4
+head stride=0 bytes=2048 crc=1ED994B8
+head stride=0 bytes=2048 crc=BEF9BF75
+head stride=0 bytes=2048 crc=F86B1B37
+add16_lite0_49-npu matched=65536 bytes PASS
+W add16_lite0_53.rhs addr=0x30610000 bytes=65536 crc=E482BD1C PASS
+W add16_lite0_53.rgbx addr=0x30390000 bytes=65536 crc=49368E77 PASS
+W add16_lite0_53.cmd addr=0x30750000 bytes=68 crc=F706FD6C PASS
+add16_lite0_53-npu rc=0 status=2 index=0 cycles=327793 fetch=65 exec=327727 reads=32768 writes=16384 hz=54000000 cpu_ticks=164117
+head stride=0 bytes=2048 crc=8E3747D7
+head stride=0 bytes=2048 crc=845E27A8
+head stride=0 bytes=2048 crc=B72B4C29
+head stride=0 bytes=2048 crc=BB305C58
+head stride=0 bytes=2048 crc=1FF01ED0
+head stride=0 bytes=2048 crc=2C92522E
+head stride=0 bytes=2048 crc=B3697ABC
+head stride=0 bytes=2048 crc=128539A4
+head stride=0 bytes=2048 crc=B1E3F389
+head stride=0 bytes=2048 crc=EB36D16C
+head stride=0 bytes=2048 crc=BB6020A2
+head stride=0 bytes=2048 crc=29F26154
+head stride=0 bytes=2048 crc=8DBA881D
+head stride=0 bytes=2048 crc=ED777B8F
+head stride=0 bytes=2048 crc=47A37A3F
+head stride=0 bytes=2048 crc=A359DC53
+head stride=0 bytes=2048 crc=97E3326F
+head stride=0 bytes=2048 crc=336012F3
+head stride=0 bytes=2048 crc=3F38852B
+head stride=0 bytes=2048 crc=8BDF7B2C
+head stride=0 bytes=2048 crc=1169EB2F
+head stride=0 bytes=2048 crc=CD831606
+head stride=0 bytes=2048 crc=396CE96D
+head stride=0 bytes=2048 crc=2C4230A3
+head stride=0 bytes=2048 crc=4B17B68F
+head stride=0 bytes=2048 crc=FB75B53C
+head stride=0 bytes=2048 crc=88563199
+head stride=0 bytes=2048 crc=18AF048A
+head stride=0 bytes=2048 crc=33409C25
+head stride=0 bytes=2048 crc=A026C962
+head stride=0 bytes=2048 crc=8EEA596D
+head stride=0 bytes=2048 crc=5F77C03F
+add16_lite0_53-npu matched=65536 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

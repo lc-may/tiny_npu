@@ -97,7 +97,7 @@ def profile(name, kind):
     with (WORK/f"{name}-{kind}.csv").open() as f:
         hist = list(csv.DictReader(f))
     assert len(hist) == len(nodes)
-    sv = (ROOT/"rtl/npu/tn_engine.sv").read_text()
+    sv = (ROOT/"rtl/npu/v1/tn_engine.sv").read_text()
     ids = {s: int(i) for block in re.findall(r"localparam \[5:0\] ([^;]+);", sv)
            for s, i in re.findall(r"([A-Z0-9_]+)=(\d+)", block)}
     rows = []

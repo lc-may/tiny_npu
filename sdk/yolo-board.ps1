@@ -1,5 +1,6 @@
 # SRAM-only test. Changes the running FPGA and overwrites SDRAM.
 param([string]$Port='COM27',[switch]$Slow,[switch]$Npu,[switch]$ProfileOps,
+      [ValidateSet(1,2)][int]$NpuVersion=1,
       [ValidateSet('offset','native','resnet8','mbv2')][string]$Classifier,
       [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Suite,
       [ValidateRange(1,100)][int]$Repeat=1,
@@ -20,15 +21,24 @@ if ($Suite) {
 } else {
     $plan=Get-Content -LiteralPath "$dir\plan.json" -Raw | ConvertFrom-Json
 }
-# All supported package profiles execute on one bitstream. Hybrid plans
-# carry CPU stages and use the legacy command subset.
-if ($plan.target -and $plan.target -notin 'p2_full_pipe','p2_p0','p2_p1','p2_p2','p2_p3','p2_p4','p2_p5','p2_p6','p2_p7') {
+$v2=$NpuVersion -eq 2
+if ($v2) {
+    if (!$Suite -or $plan.target -ne 'tinynpu_v2' -or $plan.abi -ne '0x544e0200' -or !$plan.cases) {throw 'Expected a pure TinyNPU v2 suite'}
+    foreach ($c in $plan.cases) {
+        if ($c.hybrid -or $c.tile -or $c.words -lt 1 -or $c.words -gt 16384 -or
+            $c.cmd.offset -ne 0x750000 -or $c.cmd.length -ne 4*$c.words) {throw "Invalid v2 package $($c.name)"}
+    }
+}
+# Compiled NPU and TNHY plans share the v1 ABI. The other identifiers
+# belong to existing board test suites generated outside the compiler.
+if (!$v2 -and $plan.target -and $plan.target -notin 'tinynpu_v1','p2_full_pipe','p2_p0','p2_p1','p2_p2','p2_p3','p2_p4','p2_p5','p2_p6','p2_p7') {
     throw "Unknown TinyNPU package target $($plan.target)"
 }
 if ($plan.target -in 'p2_p5','p2_p6','p2_p7' -and ($plan.cases | Where-Object { $_.hybrid })) {
-    throw "Hybrid plans require a compatible software profile such as p2_p4"
+    throw "Use the TinyNPU v1 compiler with --hybrid to generate a TNHY plan"
 }
-$variant='npu'
+$firmwareTarget=if ($v2) {'tn2test'} else {$Firmware}
+$variant=if ($v2) {'npu_v2'} else {'npu'}
 $modes=@('ped','silu')
 if (!$Suite -and !$Classifier -and !$plan.models.silu) {
     throw 'Run prepare_ped.py to generate the SiLU plan first'
@@ -40,13 +50,21 @@ if ($ProfileOps) {
 $out="$dir\board-$variant"
 if ($Classifier) { $out+="-$Classifier" }
 if ($RunTag) { $out+="-$RunTag" }
+if ($v2) {
+    if (!$RunTag -or (Test-Path -LiteralPath $out)) {throw 'Provide an unused -RunTag for each v2 FPGA run'}
+    Push-Location $root
+    try {
+        wsl.exe -d Ubuntu2204 -- python3 -B -m dv.npu.v2.suite preflight $Suite
+        if ($LASTEXITCODE) {throw 'Run the v2 C and DV checks on the same package before FPGA submission'}
+    } finally { Pop-Location }
+}
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $pr=Join-Path (Split-Path $root) 'Gowin_V1.9.11.03_Education_x64\Programmer\bin\programmer_cli.exe'
 $fs="$root\fpga\$variant\impl\pnr\tangnano20k_$variant.fs"
-& "$PSScriptRoot\fpga-build.ps1" -CheckOnly -Npu
-& "$PSScriptRoot\build.cmd" "out/$Firmware.frame"
+& "$PSScriptRoot\fpga-build.ps1" -CheckOnly -Npu -NpuVersion $NpuVersion
+& "$PSScriptRoot\build.cmd" "out/$firmwareTarget.frame"
 if ($LASTEXITCODE) {throw "SDK build failed"}
-$frame=[IO.File]::ReadAllBytes("$PSScriptRoot\out\$Firmware.frame")
+$frame=[IO.File]::ReadAllBytes("$PSScriptRoot\out\$firmwareTarget.frame")
 $uart=[IO.Ports.SerialPort]::new($Port,115200,'None',8,'One')
 # A full 3.5 MiB classifier is CRC-checked by the 27 MHz CPU after upload.
 $uart.ReadTimeout=if ($Suite -or $Classifier -eq 'mbv2') {30000} else {10000}
@@ -73,7 +91,7 @@ function Assert-Reply([char]$expected) {
     $reply=$uart.ReadByte()
     if ($reply -ne [int]$expected) {throw "Expected $expected, received $reply"}
 }
-function Invoke-MemoryPacket([string]$mode,$part) {
+function Invoke-MemoryPacket([string]$mode,$part,[switch]$Restore) {
     $attempts=1
     if ($mode -eq 'W') {
         $b=[IO.File]::ReadAllBytes("$dir\$($part.file)")
@@ -100,6 +118,11 @@ function Invoke-MemoryPacket([string]$mode,$part) {
         if ($attempt -lt $attempts) {
             Save-BoardLine ('W {0} CRC mismatch expected={1:X8} actual={2:X8} retry={3}' -f $part.file,$part.crc,$got,$attempt)
         }
+    }
+    if ($Restore -and $mode -eq 'C') {
+        Save-BoardLine "Reloading overwritten constants $($part.file)"
+        Invoke-MemoryPacket 'W' $part
+        return
     }
     throw "CRC mismatch $($part.file) expected=$($part.crc) actual=$got"
 }
@@ -142,7 +165,10 @@ function Invoke-Detector($pic,[string]$mode,[int]$trial) {
         $stats | ConvertTo-Json | Set-Content -Encoding Ascii "$out\$stem.json"
         return
     }
-    if ($model.tile) {
+    if ($v2) {
+        $uart.Write('V')
+        Send-Number $model.words
+    } elseif ($model.tile) {
         $uart.Write('T')
         Send-Number $model.tile.h
         Send-Number $model.tile.w
@@ -156,6 +182,17 @@ function Invoke-Detector($pic,[string]$mode,[int]$trial) {
     }
     $line=($stats.Keys | ForEach-Object {"$_=$($stats[$_])"}) -join ' '
     Save-BoardLine "$stem $line"
+    if ($v2 -and $model.expected_status) {
+        if ($stats.rc -ne [uint32]4294967293 -or $stats.status -ne $model.expected_status -or
+            $stats.index -ne $model.expected_index -or $stats.hz -ne 54000000 -or
+            $stats.reads -ne $model.read_words -or $stats.writes -ne $model.write_words) {
+            throw "Unexpected stream error result for $stem"
+        }
+        if ($model.heads) {Read-Heads $pic $model $stem}
+        Save-BoardLine "$stem expected error PASS"
+        $stats | ConvertTo-Json | Set-Content -Encoding Ascii "$out\$stem.json"
+        return
+    }
     if ($stats.rc -ne 0 -or $stats.status -ne 2 -or $stats.index+1 -ne $model.count -or
         $stats.hz -ne 54000000 -or $stats.cycles -ne $stats.fetch+$stats.exec+$model.count) {
         throw "NPU run failed"
@@ -192,11 +229,11 @@ function Read-Heads($pic,$model,[string]$stem) {
     if (!$Classifier -and !$Suite) { Invoke-MemoryPacket 'C' $pic.image }
 }
 try {
-    $uart.Open()
-    $uart.DiscardInBuffer()
     $scan=& $pr --scan
     if ($LASTEXITCODE -or ($scan -join ' ') -notmatch '0x0000081B' -or
         ($scan -join ' ') -notmatch '\b1 device\(s\) found') { throw 'Check JTAG chain' }
+    $uart.Open()
+    $uart.DiscardInBuffer()
     & $pr -d GW2AR-18C -r 17 --freq 2.5MHz --fsFile $fs | Where-Object { $_ -match '\S' -and $_ -notmatch '%' }
     if ($LASTEXITCODE) { throw 'FPGA SRAM programming failed' }
     Start-Sleep -Milliseconds 400
@@ -205,12 +242,14 @@ try {
     Save-BoardLine "fs_sha256=$((Get-FileHash -LiteralPath $fs -Algorithm SHA256).Hash) repeat=$Repeat"
     $firmwareHash=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($frame)).Replace('-','').ToLowerInvariant()
     Save-BoardLine "firmware_sha256=$firmwareHash"
-    if ($Firmware -ne 'yolotest') { Save-BoardLine "firmware_target=$Firmware" }
+    if ($v2) {Save-BoardLine "simulation_sha256=$((Get-FileHash -LiteralPath "$dir\simulated.json" -Algorithm SHA256).Hash)"}
+    if ($firmwareTarget -ne 'yolotest') { Save-BoardLine "firmware_target=$firmwareTarget" }
     $uart.Write($frame,0,16)
     Assert-Reply 'A'
     $uart.Write($frame,16,$frame.Length-16)
     Assert-Reply 'K'
-    if ($uart.ReadLine().Trim() -ne 'YOLO1') {throw 'Wrong loader'}
+    $protocol=if ($v2) {'TNV2'} else {'YOLO1'}
+    if ($uart.ReadLine().Trim() -ne $protocol) {throw 'Wrong loader'}
     if ($Slow) { $uart.Write('S') }
     else {
         $uart.Write('F')
@@ -218,16 +257,25 @@ try {
         $uart.BaudRate=500000
     }
     Assert-Reply 'Y'
-    Save-BoardLine "YOLO1 baud=$($uart.BaudRate) device=GW2AR-18C"
+    Save-BoardLine "$protocol baud=$($uart.BaudRate) device=GW2AR-18C"
     if ($plan.params) { Invoke-MemoryPacket 'W' $plan.params }
     if ($plan.params2) { Invoke-MemoryPacket 'W' $plan.params2 }
     foreach ($pic in $plan.cases) {
         if ($Suite) {
             if ($pic.params) { Invoke-MemoryPacket 'W' $pic.params }
             if ($pic.params2) { Invoke-MemoryPacket 'W' $pic.params2 }
-            if ($pic.rhs) { Invoke-MemoryPacket 'W' $pic.rhs }
+            if (!$v2 -and $pic.rhs) { Invoke-MemoryPacket 'W' $pic.rhs }
             for ($trial=1; $trial -le $Repeat; $trial++) {
-                Invoke-MemoryPacket 'W' $pic.image
+                if ($v2) {
+                    # A previous run may have used the second constant bank for scratch.
+                    foreach ($key in 'params','params2') {
+                        if ($pic.$key -and $trial -eq 1) { continue }
+                        $part=if ($pic.$key) {$pic.$key} elseif ($pic.resident.$key) {$pic.resident.$key} else {$plan.$key}
+                        if ($part) { Invoke-MemoryPacket 'C' $part -Restore }
+                    }
+                    if ($pic.rhs) { Invoke-MemoryPacket 'W' $pic.rhs }
+                }
+                if (!$v2 -or $pic.image) {Invoke-MemoryPacket 'W' $pic.image}
                 Invoke-Detector $pic 'npu' $trial
             }
             continue

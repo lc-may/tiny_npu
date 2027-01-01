@@ -1,0 +1,12 @@
+{
+  "sources": "b97ef9d2075821a3b6fd6d2a8d5d635e873ce7175435cdb7862db8aaed2ae195",
+  "inputs": {
+    "p4_pp_ocr_v6_rec_s8": "24b061d8a07f40fd302672434bea4e4f1eb3cfa2efe2e456e6b6c4c99bc71fb8"
+  },
+  "results": {
+    "p4_pp_ocr_v6_rec_s8": "6fab9fe656212fc99aae9059b95e0b66c0f434855176b4cdab5c9d66004ed974"
+  },
+  "profiles": {
+    "p4_pp_ocr_v6_rec_s8": "1e8be8194881b33f1919ab44c4f1b86e174a906d668a9fe66288aa88e475382f"
+  }
+}

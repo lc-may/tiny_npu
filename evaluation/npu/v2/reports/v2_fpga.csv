@@ -1,0 +1,2 @@
+build,Logic,Register,CLS,BSRAM,SSRAM,DSP,LUT,ALU,npu_fmax_mhz,cpu_fmax_mhz,setup_ns,hold_ns,fs_sha256
+npu_v2,19285,6863,10108,46,86,18.75,15021,3748,54.068,33.719,0.024,0.213,67e1a84eb8ae502f615ea9d06ea0d3b49f346d5ccfdcf9b9d6c52fdbca398712

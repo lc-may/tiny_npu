@@ -151,8 +151,8 @@ def top5(array):
 
 def reference_binary(path):
     subprocess.run(['cc', '-std=c11', '-O2', '-UNDEBUG', '-iquote',
-                    str(SOC/'sdk/include'), str(SOC/'tools/tinynpu/reference_runner.c'),
-                    str(SOC/'tools/tinynpu/tn_model.c'),
+                    str(SOC/'sdk/include'), str(SOC/'tools/tinynpu/v1/reference_runner.c'),
+                    str(SOC/'tools/tinynpu/v1/tn_model.c'),
                     str(SOC/'sdk/bsp/tiny_npu_hybrid.c'), '-lm', '-o', str(path)],
                    check=True)
 

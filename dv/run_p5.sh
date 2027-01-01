@@ -12,7 +12,7 @@ python3 -B -m dv.p5_ped
 for kind in stalls stream; do
     if [[ $kind == stalls ]]; then export TN_STREAM=0; else export TN_STREAM=1; fi
     echo "EW and view tests, $kind"
-    bash dv/run_npu.sh work/p5/vectors/*.cmd work/p1/tn_model_p6/*.cmd work/p5/ped/*.cmd \
+    bash dv/run_npu.sh work/p5/vectors/*.cmd work/p1/tn_model_p7/*.cmd work/p5/ped/*.cmd \
         >"work/p5/$kind.log" 2>&1 || { tail -n 20 "work/p5/$kind.log"; exit 1; }
     python3 -B -m dv.p5_vectors --check
     python3 -B -m dv.tn_model_vectors

@@ -17,7 +17,7 @@
 
 ## 可选的 TinyNPU
 
-NPU 工程固定使用 **32 MAC、22 个操作码、54 MHz NPU/SDRAM、27 MHz Ibex**，同时启用 XIP 和 8 MiB SDRAM。硬件包含 P6 窗口、融合、逐元素广播和通道视图。P7 是默认编译策略，所有模型共用同一位流。以下 PowerShell 命令在 `sdk/` 中执行，用实际串口替换 `COM27`。
+NPU 工程固定使用 **32 MAC、22 个操作码、54 MHz NPU/SDRAM、27 MHz Ibex**，同时启用 XIP 和 8 MiB SDRAM。硬件包含 P6 窗口、融合、逐元素广播和通道视图。编译器和 C 模型共用 TinyNPU v1 ISA，所有模型共用同一位流。以下 PowerShell 命令在 `sdk/` 中执行，用实际串口替换 `COM27`。
 
 ```powershell
 .\fpga-build.ps1 -Npu
@@ -28,13 +28,13 @@ NPU 工程固定使用 **32 MAC、22 个操作码、54 MHz NPU/SDRAM、27 MHz Ib
 
 | 输入 | 运行方式 |
 | --- | --- |
-| 自有 PyTorch / ONNX | 按 [模型工具链](../docs/npu_toolchain_zh.md) 在仓库根目录以 `--target p2_p7` 编译并验证，随后在 `sdk/` 运行 `.\yolo-board.ps1 -Npu -Suite my_model -Port COM27`。套件名对应 `../work/p1/my_model/plan.json` |
-| 包含 CPU 算子的图 | 按 [混合执行](../docs/npu_hybrid_zh.md) 使用 `--hybrid` 生成 TNHY 计划，SDK 调用 [tn_hybrid_run](include/tiny_npu_hybrid.h) |
+| 自有 PyTorch / ONNX | 按 [模型工具链](../docs/npu/v1/npu_toolchain_zh.md) 在仓库根目录运行 `python -m tools.tinynpu compile` 和 `verify`，随后在 `sdk/` 运行 `.\yolo-board.ps1 -Npu -Suite my_model -Port COM27`。套件名对应 `../work/p1/my_model/plan.json` |
+| 包含 CPU 算子的图 | 按 [混合执行](../docs/npu/v1/npu_hybrid_zh.md) 使用 `--hybrid` 生成 TNHY 计划，SDK 调用 [tn_hybrid_run](include/tiny_npu_hybrid.h) |
 | 固定的五个公开 TFLite 模型 | [五模型应用](app/u55_models/README.md) 提供模型验证、参考计算、仿真和板测脚本，固件为 `out/u55_models.frame` |
 
 用 [tiny_npu_ops.h](include/tiny_npu_ops.h) 定义的 64 字节描述符填充指令区，准备好 SDRAM 输入、权重和量化参数后，通过 [tiny_npu.h](include/tiny_npu.h) 的 `tn_submit` 提交，再用 `tn_poll` 或 `tn_wait` 等待。超时按 27 MHz CPU 计时，NPU 耗时为 `report.clocks / (double)report.clock_hz` 秒。超时不会取消 DMA，待空闲后才能复用缓冲区。
 
-[文档总览](../docs/npu_index_zh.md) · [配置与 ABI](../docs/npu_config_zh.md) · [RTL 设计](../docs/npu_design_zh.md) · [使用指南](../docs/npu_usage_zh.md) · [验证指南](../docs/npu_verification_zh.md)
+[文档总览](../docs/npu/v1/npu_index_zh.md) · [配置与 ABI](../docs/npu/v1/npu_config_zh.md) · [RTL 设计](../docs/npu/v1/npu_design_zh.md) · [使用指南](../docs/npu/v1/npu_usage_zh.md) · [验证指南](../docs/npu/v1/npu_verification_zh.md)
 
 通用 SoC/XIP 架构见 [RTL 与软件架构手册](../docs/architecture_zh.md)，另有 [离线 HTML](../docs/architecture_zh.html) 和 [PDF](../docs/architecture_zh.pdf)。
 
@@ -47,7 +47,7 @@ NPU 工程固定使用 **32 MAC、22 个操作码、54 MHz NPU/SDRAM、27 MHz Ib
 .\download.ps1 -Sdram -LoadFpga -Port COM27 -Test
 ```
 
-如需全容量检查，可单独执行 `.\download.ps1 -Sdram -LoadFpga -Port COM27 -MemoryTest`。该命令会覆盖全部 SDRAM，并让板子停在测试程序。再运行上面的第二条命令可恢复 FreeRTOS 示例。操作只加载易失存储。NPU 变体的 SDRAM 使用约定见 [配置说明](../docs/npu_config_zh.md)。
+如需全容量检查，可单独执行 `.\download.ps1 -Sdram -LoadFpga -Port COM27 -MemoryTest`。该命令会覆盖全部 SDRAM，并让板子停在测试程序。再运行上面的第二条命令可恢复 FreeRTOS 示例。操作只加载易失存储。NPU 变体的 SDRAM 使用约定见 [配置说明](../docs/npu/v1/npu_config_zh.md)。
 
 ## 在本机运行
 

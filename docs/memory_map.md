@@ -19,7 +19,7 @@ Sistem menggunakan bus **AHB-Lite 32-bit** sebagai interkoneksi utama untuk CPU,
 | `0x4000_2000` | `0x4000_2FFF` | 4 KB | APB | **APB GPIO (LED & tombol)** | R / W |
 | `0x4000_3000` | `0x4000_3FFF` | 4 KB | APB | **Timer (`mtime` / `mtimecmp`)**, lihat bagian 5 | R / W |
 | `0x4000_4000` | `0x4000_4FFF` | 4 KB | APB | *Reserved* (SYSCTRL belum diimplementasikan), lihat bagian 6 | - |
-| `0x4000_5000` | `0x4000_5FFF` | 4 KiB | APB | [Tiny NPU](npu_config_zh.md) khusus varian `TANG_NPU` dengan SDRAM | R / W |
+| `0x4000_5000` | `0x4000_5FFF` | 4 KiB | APB | [Tiny NPU](npu/v1/npu_config_zh.md) khusus varian `TANG_NPU` dengan SDRAM | R / W |
 | `0x4000_6000` | `0x4FFF_FFFF` | - | APB | *Reserved / Ekstensi Masa Depan* | - |
 
 Transfer ke alamat di luar tabel ini dijawab oleh default slave di `ahb_interconnect` dengan `ERROR` dua siklus. Rentang *Reserved* dijawab `ERROR` oleh AHB-to-APB bridge.
@@ -28,7 +28,7 @@ Tulis ke ROM tidak mengubah isinya dan dijawab `ERROR` dua siklus, untuk semua u
 
 Offset di dalam blok 4 KB periferal yang melewati daftar registernya dijawab `PSLVERR`, yang diteruskan bridge sebagai `ERROR`, dan tidak menyentuh register apa pun.
 
-Khusus varian `TANG_NPU`, blok APB Tiny NPU tidak menghasilkan `PSLVERR`. Di luar register terdefinisi dan jendela descriptor 0x40–0x7C, pembacaan menghasilkan nol. Hanya penulisan dengan semua `PSTRB` aktif saat idle ke offset 0x00, 0x08 dan 0x0C yang mengubah register. CPU menulis alamat dan jumlah descriptor, lalu menulis bit 0 pada 0x00 untuk memulai; bit 1 menghapus status selesai dan galat saat idle. Baca status pada 0x04. NPU mengakses SDRAM melalui DMA tanpa interupsi. Register 0x30 mengembalikan 54.000.000 Hz; timer CPU tetap 27 MHz. Rincian ABI dan validasi descriptor ada di [konfigurasi Tiny NPU](npu_config_zh.md).
+Khusus varian `TANG_NPU`, blok APB Tiny NPU tidak menghasilkan `PSLVERR`. Di luar register terdefinisi dan jendela descriptor 0x40–0x7C, pembacaan menghasilkan nol. Hanya penulisan dengan semua `PSTRB` aktif saat idle ke offset 0x00, 0x08 dan 0x0C yang mengubah register. CPU menulis alamat dan jumlah descriptor, lalu menulis bit 0 pada 0x00 untuk memulai; bit 1 menghapus status selesai dan galat saat idle. Baca status pada 0x04. NPU mengakses SDRAM melalui DMA tanpa interupsi. Register 0x30 mengembalikan 54.000.000 Hz; timer CPU tetap 27 MHz. Rincian ABI dan validasi descriptor ada di [konfigurasi Tiny NPU](npu/v1/npu_config_zh.md).
 
 Tulis ke register yang hanya bisa dibaca (RO) diabaikan dan dijawab `OKAY`.
 

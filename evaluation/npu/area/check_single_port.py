@@ -12,7 +12,7 @@ os.chdir(ROOT)
 with tempfile.TemporaryDirectory(dir=WORK) as tmp:
     base=Path(tmp).relative_to(ROOT)
     rtl=base/'rtl'
-    shutil.copytree('rtl/npu',rtl)
+    shutil.copytree('rtl/npu/v1',rtl)
     # Synchronous 1RW macro model: hold Q while writing. Each bank's read and
     # write share a clock and a mutually exclusive address selection.
     for file, reads in {
@@ -33,8 +33,8 @@ with tempfile.TemporaryDirectory(dir=WORK) as tmp:
                 s=s.replace(read,'else '+read)
         p.write_text(s)
     runner=Path('dv/run_npu.sh').read_text()
-    assert runner.count('rtl/npu/*.sv')==1
-    runner=runner.replace('rtl/npu/*.sv',str(rtl)+'/*.sv').replace('work/npu-compile.log',str(base/'compile.log'))
+    assert runner.count('rtl/npu/v1/*.sv')==1
+    runner=runner.replace('rtl/npu/v1/*.sv',str(rtl)+'/*.sv').replace('work/npu-compile.log',str(base/'compile.log'))
     args=[]
     for suite in ['full','unary','dw5','pool','lut','mul','mbv3','lite0']:
         files=sorted(Path('work/p1',suite).glob('*.cmd'))

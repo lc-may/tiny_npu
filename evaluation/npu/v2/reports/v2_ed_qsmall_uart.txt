@@ -1,0 +1,127 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=C3192D48D0833EFB7686DA720212D10934C2B44D813836F5F52D55E8D1CE4B9A repeat=1
+firmware_sha256=94985e395b41944c0778bb6e6f45e461afade2d85cefdf8bd9b43c95179e833b
+simulation_sha256=2B8B37E3A83258963241464C0F05C9E77549E9ACFC3EC4C00857FD6CF960274B
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W p4_mobilenetv2_0_5_128_128_gesture.params addr=0x30000000 bytes=832000 crc=BFF8E07D PASS
+W p4_mobilenetv2_0_5_128_128_gesture.image addr=0x30390000 bytes=65536 crc=B261822C PASS
+W p4_mobilenetv2_0_5_128_128_gesture.cmd addr=0x30750000 bytes=2388 crc=BF6FB3D6 PASS
+p4_mobilenetv2_0_5_128_128_gesture-npu rc=0 status=2 index=64 cycles=3163476 fetch=2057 exec=3161354 reads=603960 writes=308355 hz=54000000 cpu_ticks=1581938
+head stride=1 bytes=12 crc=99775A3B
+p4_mobilenetv2_0_5_128_128_gesture-npu matched=12 bytes PASS
+W s3_mobilenetv2_0_5_128_128_gesture.params addr=0x30000000 bytes=831744 crc=C58B848A PASS
+W s3_mobilenetv2_0_5_128_128_gesture.image addr=0x30390000 bytes=65536 crc=B261822C PASS
+W s3_mobilenetv2_0_5_128_128_gesture.cmd addr=0x30750000 bytes=2360 crc=21602212 PASS
+s3_mobilenetv2_0_5_128_128_gesture-npu rc=0 status=2 index=63 cycles=3138215 fetch=2029 exec=3136122 reads=602872 writes=307331 hz=54000000 cpu_ticks=1569310
+head stride=1 bytes=12 crc=2C583E5A
+s3_mobilenetv2_0_5_128_128_gesture-npu matched=12 bytes PASS
+W p4_human_face_detect_mnp_s8_v1.params addr=0x30000000 bytes=136320 crc=E70E03A0 PASS
+W p4_human_face_detect_mnp_s8_v1.image addr=0x30390000 bytes=9216 crc=E31E827F PASS
+W p4_human_face_detect_mnp_s8_v1.cmd addr=0x30750000 bytes=1432 crc=E70FE723 PASS
+p4_human_face_detect_mnp_s8_v1-npu rc=0 status=2 index=44 cycles=950285 fetch=1237 exec=949003 reads=116473 writes=62869 hz=54000000 cpu_ticks=475348
+head stride=1 bytes=12 crc=B0FA4B95
+head stride=1 bytes=4 crc=3A210F6C
+head stride=1 bytes=4 crc=E662516D
+p4_human_face_detect_mnp_s8_v1-npu matched=20 bytes PASS
+W p4_human_face_detect_msr_s8_v1.params addr=0x30000000 bytes=33888 crc=4656C1E5 PASS
+W p4_human_face_detect_msr_s8_v1.image addr=0x30390000 bytes=76800 crc=BC91C5FF PASS
+W p4_human_face_detect_msr_s8_v1.cmd addr=0x30750000 bytes=1268 crc=F44C9B36 PASS
+p4_human_face_detect_msr_s8_v1-npu rc=0 status=2 index=42 cycles=1503325 fetch=1091 exec=1502191 reads=191243 writes=119296 hz=54000000 cpu_ticks=751893
+head stride=1 bytes=936 crc=1A0E4E6E
+head stride=1 bytes=2048 crc=4AA720CB
+head stride=1 bytes=2048 crc=270A831B
+head stride=1 bytes=584 crc=A2080E4D
+head stride=1 bytes=1260 crc=805E7BC8
+head stride=1 bytes=1872 crc=524BE131
+head stride=1 bytes=504 crc=EF94E1A9
+head stride=1 bytes=252 crc=5CD9C836
+p4_human_face_detect_msr_s8_v1-npu matched=9504 bytes PASS
+W s3_human_face_detect_mnp_s8_v1.params addr=0x30000000 bytes=136320 crc=2EBDA2DC PASS
+W s3_human_face_detect_mnp_s8_v1.image addr=0x30390000 bytes=9216 crc=62846FCF PASS
+W s3_human_face_detect_mnp_s8_v1.cmd addr=0x30750000 bytes=1432 crc=E70FE723 PASS
+s3_human_face_detect_mnp_s8_v1-npu rc=0 status=2 index=44 cycles=950222 fetch=1237 exec=948940 reads=116473 writes=62869 hz=54000000 cpu_ticks=475307
+head stride=1 bytes=12 crc=49BB1384
+head stride=1 bytes=4 crc=87D5E0A9
+head stride=1 bytes=4 crc=1E7CB29B
+s3_human_face_detect_mnp_s8_v1-npu matched=20 bytes PASS
+W s3_human_face_detect_msr_s8_v1.params addr=0x30000000 bytes=33888 crc=969CE14A PASS
+W s3_human_face_detect_msr_s8_v1.image addr=0x30390000 bytes=76800 crc=8EEE25D4 PASS
+W s3_human_face_detect_msr_s8_v1.cmd addr=0x30750000 bytes=1268 crc=F44C9B36 PASS
+s3_human_face_detect_msr_s8_v1-npu rc=0 status=2 index=42 cycles=1503416 fetch=1091 exec=1502282 reads=191243 writes=119296 hz=54000000 cpu_ticks=751934
+head stride=1 bytes=252 crc=1CE879B5
+head stride=1 bytes=2048 crc=53DBC590
+head stride=1 bytes=2048 crc=9D00A880
+head stride=1 bytes=584 crc=295D9492
+head stride=1 bytes=1872 crc=4221A207
+head stride=1 bytes=936 crc=B24152A6
+head stride=1 bytes=1260 crc=5F749B31
+head stride=1 bytes=504 crc=9CF464EE
+s3_human_face_detect_msr_s8_v1-npu matched=9504 bytes PASS
+W p4_pedestrian_detect_pico_s8_v1.params addr=0x30000000 bytes=601040 crc=A1FD7991 PASS
+W p4_pedestrian_detect_pico_s8_v1.image addr=0x30390000 bytes=200704 crc=C75B4D7E PASS
+W p4_pedestrian_detect_pico_s8_v1.cmd addr=0x30750000 bytes=6284 crc=547E94E7 PASS
+p4_pedestrian_detect_pico_s8_v1-npu rc=0 status=2 index=175 cycles=7172170 fetch=5406 exec=7166588 reads=1369200 writes=574841 hz=54000000 cpu_ticks=3586305
+head stride=1 bytes=1568 crc=F1C898E9
+head stride=1 bytes=784 crc=88537BA7
+head stride=1 bytes=2048 crc=BC996CEE
+head stride=1 bytes=2048 crc=CE36FAAC
+head stride=1 bytes=2048 crc=3AC01F06
+head stride=1 bytes=2048 crc=B4342C93
+head stride=1 bytes=2048 crc=26CB4EE7
+head stride=1 bytes=2048 crc=FDDF6402
+head stride=1 bytes=2048 crc=34858B21
+head stride=1 bytes=2048 crc=3C30B1E0
+head stride=1 bytes=2048 crc=F8B1D423
+head stride=1 bytes=2048 crc=DAF66650
+head stride=1 bytes=2048 crc=D7BEF700
+head stride=1 bytes=2048 crc=014D59DA
+head stride=1 bytes=512 crc=CD4C45B7
+head stride=1 bytes=2048 crc=9A796D3C
+head stride=1 bytes=1088 crc=F4857BBB
+head stride=1 bytes=2048 crc=92056D6A
+head stride=1 bytes=2048 crc=103FCBC3
+head stride=1 bytes=2048 crc=22A69870
+head stride=1 bytes=128 crc=9480D0F6
+head stride=1 bytes=196 crc=297891AE
+p4_pedestrian_detect_pico_s8_v1-npu matched=37044 bytes PASS
+W s3_pedestrian_detect_pico_s8_v1.params addr=0x30000000 bytes=601040 crc=63F195EA PASS
+W s3_pedestrian_detect_pico_s8_v1.image addr=0x30390000 bytes=200704 crc=495E1DFA PASS
+W s3_pedestrian_detect_pico_s8_v1.cmd addr=0x30750000 bytes=6284 crc=547E94E7 PASS
+s3_pedestrian_detect_pico_s8_v1-npu rc=0 status=2 index=175 cycles=7172399 fetch=5406 exec=7166817 reads=1369200 writes=574841 hz=54000000 cpu_ticks=3586428
+head stride=1 bytes=2048 crc=A8441A16
+head stride=1 bytes=2048 crc=E8063B84
+head stride=1 bytes=2048 crc=55A56E05
+head stride=1 bytes=128 crc=3A582BF7
+head stride=1 bytes=2048 crc=01450C5C
+head stride=1 bytes=2048 crc=8AAF1FE7
+head stride=1 bytes=2048 crc=6BC4E50F
+head stride=1 bytes=2048 crc=2DDF67B3
+head stride=1 bytes=2048 crc=A3D6C438
+head stride=1 bytes=2048 crc=161DE464
+head stride=1 bytes=2048 crc=0E252C30
+head stride=1 bytes=2048 crc=CA34A405
+head stride=1 bytes=2048 crc=9EFAEB5C
+head stride=1 bytes=2048 crc=581A6A97
+head stride=1 bytes=2048 crc=74E1D717
+head stride=1 bytes=2048 crc=82CD5D26
+head stride=1 bytes=512 crc=6B9ADCCA
+head stride=1 bytes=2048 crc=423D04B5
+head stride=1 bytes=1088 crc=BC14FADA
+head stride=1 bytes=196 crc=E7754A76
+head stride=1 bytes=784 crc=1D60B57B
+head stride=1 bytes=1568 crc=090DE62F
+s3_pedestrian_detect_pico_s8_v1-npu matched=37044 bytes PASS
+W p4_person_reid_feat_osn_s8_v1.params addr=0x30000000 bytes=1291232 crc=3BC94901 PASS
+W p4_person_reid_feat_osn_s8_v1.image addr=0x30390000 bytes=73728 crc=FE83CB3B PASS
+W p4_person_reid_feat_osn_s8_v1.cmd addr=0x30750000 bytes=18048 crc=6B9EF8BD PASS
+p4_person_reid_feat_osn_s8_v1-npu rc=0 status=2 index=468 cycles=11111463 fetch=15522 exec=11095472 reads=1670112 writes=540936 hz=54000000 cpu_ticks=5555945
+head stride=1 bytes=512 crc=B68AB04D
+p4_person_reid_feat_osn_s8_v1-npu matched=512 bytes PASS
+W s3_person_reid_feat_osn_s8_v1.params addr=0x30000000 bytes=1291232 crc=68DE784A PASS
+W s3_person_reid_feat_osn_s8_v1.image addr=0x30390000 bytes=73728 crc=FE83CB3B PASS
+W s3_person_reid_feat_osn_s8_v1.cmd addr=0x30750000 bytes=18048 crc=645462C7 PASS
+s3_person_reid_feat_osn_s8_v1-npu rc=0 status=2 index=468 cycles=11111487 fetch=15530 exec=11095488 reads=1670112 writes=540936 hz=54000000 cpu_ticks=5555945
+head stride=1 bytes=512 crc=E1F606AB
+s3_person_reid_feat_osn_s8_v1-npu matched=512 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

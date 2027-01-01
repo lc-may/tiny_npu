@@ -37,7 +37,7 @@ legacy=(work/p6/legacy/*.cmd)
 if [[ ${#legacy[@]} != 127 ]]; then echo 'Expected 127 EW and view programs'; exit 1; fi
 for mode in stalls stream; do
     if [[ $mode == stalls ]]; then export TN_STREAM=0; else export TN_STREAM=1; fi
-    run_rtl "work/p6/$mode.log" work/p6/vectors/*.cmd "${models[@]}" work/p1/tn_model_p6/*.cmd "${legacy[@]}"
+    run_rtl "work/p6/$mode.log" work/p6/vectors/*.cmd "${models[@]}" work/p1/tn_model_p7/*.cmd "${legacy[@]}"
     "$py" -B -m dv.p6_vectors --check
     python3 -B -m dv.tn_model_vectors
     if [[ ${1:-} == --models ]]; then
@@ -54,7 +54,7 @@ for case in cases():
 print("PASS 127 EW and view programs against independent integer oracle")
 PYTEST
 done
-"$py" -B -m tools.tinynpu.p6_selftest | tee work/p6/onnx/test.log
+"$py" -B -m tools.tinynpu.conv_window_selftest | tee work/p6/onnx/test.log
 dir=$(sed -n 's/^Output: //p' work/p6/onnx/test.log)
 test -f "$dir/conv_grid.csv"
 run_rtl work/p6/onnx/rtl.log "$dir"/*.cmd "$dir"/*/sample_0000.cmd

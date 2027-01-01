@@ -74,7 +74,7 @@ def onnx_inputs(src):
                          "s" + item["stride"].replace("x", ""), "d" + item["dilation"]))
         yield name, src / item["case"]
     for kind in ("dense", "dw"):
-        for mode in ("split", "fused"):
+        for mode in ("split", "scheduled"):
             yield kind + "_7x7_" + mode, src / (kind + "_" + mode) / "sample_0000.cmd"
 
 
@@ -86,14 +86,14 @@ def stage_onnx(src):
     rows = []
     for name, path in onnx_inputs(src):
         gold = path.with_suffix(".gold").read_bytes()
-        trace = path.with_suffix(".reference.tensors").read_bytes() if name.endswith("_split") else gold
+        trace = gold if name.startswith("grid_") else path.with_suffix(".reference.tensors").read_bytes()
         for suffix in ("", ".params", ".rgbx", ".stats", ".tensors"):
             (temp / (name + ".cmd" + suffix)).write_bytes(path.with_suffix(".cmd" + suffix).read_bytes())
         rows.append(stage(dst, temp, name, trace, gold))
     for kind in ("dense", "dw"):
-        a, b = (dst / (kind + "_7x7_" + mode + ".gold") for mode in ("split", "fused"))
+        a, b = (dst / (kind + "_7x7_" + mode + ".gold") for mode in ("split", "scheduled"))
         if a.read_bytes() != b.read_bytes():
-            raise ValueError(f"7x7 fusion changed {kind} result")
+            raise ValueError(f"7x7 scheduling changed {kind} result")
     save(dst, dict(cases=rows))
 
 
@@ -205,7 +205,7 @@ def check(kws, legacy, onnx, tag=None):
     variants = set()
     for name, count in suites:
         folder = P1_ROOT / name
-        board = capture_dir(folder, tag)
+        board = capture_dir(folder, tag, archive="p2_p6")
         variants.add("p2_p6" if board.name == "board-p2_p6" else "npu")
         selected = list(records(folder, board))
         if len(selected) != count or len({r["case"] for r in selected}) != count:
@@ -232,8 +232,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prepare", action="store_true", help="stage the matched SDK board suites")
     parser.add_argument("--kws", action="store_true", help="include the five keyword spotting samples")
-    parser.add_argument("--legacy", action="store_true", help="also check the tn_model_p6 captures")
-    parser.add_argument("--onnx", type=Path, help="include the p6_selftest grid directory after RTL replay")
+    parser.add_argument("--legacy", action="store_true", help="also check the original 103-case tn_model_p6 captures")
+    parser.add_argument("--onnx", type=Path, help="include the conv_window_selftest grid directory after RTL replay")
     parser.add_argument("--run-tag", help="SDK -RunTag for capture verification")
     args = parser.parse_args()
     if args.run_tag is not None and args.prepare:

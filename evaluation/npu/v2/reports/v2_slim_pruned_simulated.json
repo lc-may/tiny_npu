@@ -1,0 +1,18 @@
+{
+  "sources": "b97ef9d2075821a3b6fd6d2a8d5d635e873ce7175435cdb7862db8aaed2ae195",
+  "inputs": {
+    "vww__FudanPed00001__p7": "3d0a08277ffaac9c579450e273b59537f88166ed4d61e6e089f4f346fb1ecea4",
+    "vww__FudanPed00006__p7": "68293278ac66cdb3db2fa39796fe7fc07aa7620e627abbfe571dc635d45aebe7",
+    "vww__PennPed00002__p7": "a50f9aad82aff1ae75bee889a59f0f7766b526f380e4c600c11be3fecd73ef55"
+  },
+  "results": {
+    "vww__FudanPed00001__p7": "7eb58888499c0cf3f73922c872596f3d71745931ef1d6ad7b958f879d0937400",
+    "vww__FudanPed00006__p7": "783718d34fa6be2ea1859dc93cd5aa7f6d17a65761d4ad0cdd27842e90e6aa3b",
+    "vww__PennPed00002__p7": "783718d34fa6be2ea1859dc93cd5aa7f6d17a65761d4ad0cdd27842e90e6aa3b"
+  },
+  "profiles": {
+    "vww__FudanPed00001__p7": "1e59b4818c6f2856f479aaebcd8990a20d859ad0a81ec47c60b704b87e451d84",
+    "vww__FudanPed00006__p7": "3a2680291024bdbe1f9959a37f59b23d4ff175fc6a869039e4efde4310c61f4d",
+    "vww__PennPed00002__p7": "3a2680291024bdbe1f9959a37f59b23d4ff175fc6a869039e4efde4310c61f4d"
+  }
+}

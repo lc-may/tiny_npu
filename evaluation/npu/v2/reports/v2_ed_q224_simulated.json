@@ -1,0 +1,33 @@
+{
+  "sources": "b97ef9d2075821a3b6fd6d2a8d5d635e873ce7175435cdb7862db8aaed2ae195",
+  "inputs": {
+    "p4_espdet_pico_224_224_cat": "b6a0a387da9ce87fba78a3baa7a144f1290f3a8ea1203c06816fd6cde5f1ab1e",
+    "s3_espdet_pico_224_224_cat": "7d2178022d85ab96d770d43b3bd09c183f0ae328a3c7e7501659ed4ce1ae0c3f",
+    "p4_espdet_pico_224_224_dog": "9cbfbc1138145e1c7b4c7626ca392bdd050a0647c78ef0123d2149517e98db54",
+    "s3_espdet_pico_224_224_dog": "15e19b015b85b6c3c4f121edabd950b6419b28f75151f844463c795d43b31fd6",
+    "p4_espdet_pico_224_224_hand": "6d2d3c5e2b8f38382b77c8f1059710351aa20e3e0591eed9c7a05a2ccb0f2e91",
+    "s3_espdet_pico_224_224_hand": "3cea03f47e2d3223b3ad374c0156ed8249eebfa85237128d5d7f3021cf11fa92",
+    "p4_espdet_pico_224_224_face": "09495286666a1ad2812cb33793a889deef7bb17718083fb5daa07404a6a88b8d",
+    "s3_espdet_pico_224_224_face": "27e501c885cb16b4fe48cab5f0b3f76bad38ef4bc5c3529c136c6009b9e64ee7"
+  },
+  "results": {
+    "p4_espdet_pico_224_224_cat": "1e9a13b6310319d5360b752b235b7ee36bd5c304330d46e6068e362460df4cf7",
+    "s3_espdet_pico_224_224_cat": "bffb244c1b5f6d3099359cbca34717c78351c63ea0ff5ecfa7bda622169660f8",
+    "p4_espdet_pico_224_224_dog": "a37c668b87565cfec0c6e635652ae12b9a3f2d4a9c79a6615a98a7ee4bd516eb",
+    "s3_espdet_pico_224_224_dog": "c4d9c4b247f198268df8da7716b805eb361fc2a434872ce2d17a31f5f2a45d4f",
+    "p4_espdet_pico_224_224_hand": "629e036ccf86b726dabb1c07f9a014e89e6d450bc7a63bd9612b66f8fee6530b",
+    "s3_espdet_pico_224_224_hand": "64cf3fe960d0fd4e1cedb5fa613718f5ce949de287dac95fc5b1213b062445b2",
+    "p4_espdet_pico_224_224_face": "43e19f4ac8109bce99d2dc0630323c58f083b0bd9f805105c8992e5dd6b2d2bb",
+    "s3_espdet_pico_224_224_face": "8aa7db6f6b6507a4a6d9955d9635d62f54baa8dd97299674ecc61575a3e6a869"
+  },
+  "profiles": {
+    "p4_espdet_pico_224_224_cat": "7a8a05114851240e319ef4e2980cdb4c12b798ba154b773e80f313142d0ba888",
+    "s3_espdet_pico_224_224_cat": "f27248d385a0cdb768559b0e31c96b2b5921471674d04faf3829bba9f2d11d8a",
+    "p4_espdet_pico_224_224_dog": "1de229889f1d1e8a95088ce2d7ffe67a8e0b33617ba629e006a337b67ac42f98",
+    "s3_espdet_pico_224_224_dog": "5f7f5c3d0453738c6ae26987ac67ada11168cc925931f7498ec824153301d2f5",
+    "p4_espdet_pico_224_224_hand": "6a9aef6360645b8ef272fe5779f3b84d7537f2bd66dea97b959219d72e3c4f6c",
+    "s3_espdet_pico_224_224_hand": "91fdc8e95fee30f444dd5fe7b2b63309e6e8cf6bf1526566aea8e33f5bd78814",
+    "p4_espdet_pico_224_224_face": "ca952ded9c8782ec4751c9cbbed8fe9ed0ead6d7fc3974bd00576d5ff870961d",
+    "s3_espdet_pico_224_224_face": "455bc1f69dfafa28a09de18c3ada4f84b6a8a8009a763849cae16eb5f2085d06"
+  }
+}

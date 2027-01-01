@@ -9,11 +9,14 @@ import struct
 import subprocess
 from pathlib import Path
 
+from tools.tinynpu.abi import TARGET
 from sdk.app.u55_models.tools.common import P1_ROOT, REPO_ROOT, packet, write_vectors
 
 BASE, A, B, C = 0x30000000, 0x30390000, 0x304D0000, 0x30610000
 PARAM2, LIST, SCRATCH = 0x30630000, 0x30750000, 0x30760000
-FOLDER = P1_ROOT / "tn_model_p6"
+MODEL_DIR = REPO_ROOT / "work/tn_model_p7"
+RUNNER = MODEL_DIR / "reference_runner"
+FOLDER = P1_ROOT / MODEL_DIR.name
 PED = REPO_ROOT / "evaluation/npu/yolo/ped035"
 DESC = struct.Struct("<6I6H4B6bH4I")
 CLIP, ADD, SILU = 256, 512, 1024
@@ -169,6 +172,11 @@ def vectors():
             (3, 5, 452, 12, 1), (1, 1, 256, 8, 1)):
         yield mac(f"p4_dense_{h}x{w}_{ci}_{co}_s{step}", 14, h, w, ci, co, step)
 
+    # EW SUB, broadcast H and C. 36 channels require two 32-lane chunks per
+    # pixel. Only the signed low byte of each RHS word is data.
+    yield simple("ew_sub_hc", 22, h=2, w=3, ci=36, pads=(1 | 8 | 32, 0, 0, 0),
+                 rhs=struct.pack("<3i", -11, 4, 37), scales=(1, 0, 1, 0))
+
 
 def generate(runner):
     FOLDER.mkdir(parents=True, exist_ok=True)
@@ -218,30 +226,39 @@ def generate(runner):
             assert trace.read_bytes() == gold
         if name == "p2_equivalence":
             assert gold[2016:4032] == gold[4032:]
+        if name == "ew_sub_hc":
+            expected = bytes(max(-128, min(127, value - (-11, 4, 37)[i // 36 % 3])) & 255
+                             for i, value in enumerate(memoryview(image).cast("b")))
+            assert gold == expected and (reads, writes) == (66, 54)
         (FOLDER / (name + ".gold")).write_bytes(gold)
         cases.append(case)
-    assert codes == set(range(1, 22))
-    plan = dict(target="p2_p6", cases=cases)
+    assert codes == set(range(1, 23))
+    plan = dict(target=TARGET, cases=cases)
     (FOLDER / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
     print(f"PASS C model: {len(cases)} lists, {len(codes)} opcodes, "
           f"{sum(c['count'] for c in cases)} tensors, {4*sum(c['write_words'] for c in cases)} bytes")
 
 
-def capture_dir(folder, tag=None, archive="p2_p6"):
+def capture_dir(folder, tag=None, archive=None):
     """Resolve SDK output, without falling back if a new or tagged run failed."""
     if tag is not None:
         if not re.fullmatch(r"[A-Za-z0-9_-]+", tag):
             raise ValueError("Invalid run tag")
         return folder / ("board-npu-" + tag)
-    current, previous = folder / "board-npu", folder / ("board-" + archive)
-    if not current.exists() and previous.is_dir():
-        print(f"Using archived capture {previous}")
-        return previous
+    current = folder / "board-npu"
+    if archive and not current.exists():
+        previous = folder / ("board-" + archive)
+        if previous.is_dir():
+            print(f"Using archived capture {previous}")
+            return previous
     return current
 
 
 def compare(board, tag=None):
-    cases = json.loads((FOLDER / "plan.json").read_text())["cases"]
+    plan = json.loads((FOLDER / "plan.json").read_text())
+    cases = plan["cases"]
+    if plan.get("target") != TARGET or len(cases) != 104 or len({c["name"] for c in cases}) != 104:
+        raise ValueError("Expected the complete P7 C model suite. Run bash dv/run_tn_model.sh --rtl")
     rows = []
     if board:
         folder = capture_dir(FOLDER, tag)

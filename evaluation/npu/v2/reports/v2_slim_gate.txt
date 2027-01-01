@@ -1,0 +1,29 @@
+NPU storage upper bound 31326 bytes, exclusive limit 32000
+v2_slim_full 247 trials 954444 output bytes
+v2_slim_full changed DMA reads 59 / 247
+v2_slim_bench 51 trials 18360 output bytes
+v2_slim_bench changed DMA reads 12 / 17
+kws mean 249456.73 max 249563 Deep 251647 High 250306 PASS
+lite0 mean 25863641.78 max 25864532 Deep 30327896 High 28644550 PASS
+mbv2 mean 20687734.11 max 20688748 Deep 24603652 High 22962140 PASS
+resnet8 mean 703574.89 max 703634 Deep 706123 High 705230 PASS
+vww mean 661543.44 max 661557 Deep 688201 High 683885 PASS
+v2_slim_yolo 34 trials 699720 output bytes
+v2_slim_yolo changed DMA reads 34 / 34
+ped035 mean 6821992.91 max 6822372 Deep 8827575 High 8790603 PASS
+v2_slim_extras 31 trials 8044 output bytes
+v2_slim_extras changed DMA reads 0 / 31
+v2_slim_math 66 trials 77672 output bytes
+v2_slim_math changed DMA reads 1 / 66
+v2_slim_avg 70 trials 65764 output bytes
+v2_slim_avg changed DMA reads 3 / 70
+v2_slim_pruned 9 trials 36 output bytes
+v2_slim_pruned changed DMA reads 3 / 3
+vww_pruned mean 429961.89 max 429983 Deep 688201 High 683885 separate
+v2_ring 10 trials 27792 output bytes
+v2_q31 8 trials 6168 output bytes
+v2_exact 8 trials 3068 output bytes
+v2_add16 12 trials 786432 output bytes
+Verified all 65536 signed INT8 averages, 3 ResNet8 pools and 3 graph variants
+ped035 targets, predictions, TP 84 101 69
+PASS 11 suites 546 trials

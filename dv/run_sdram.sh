@@ -9,7 +9,7 @@ iverilog -g2012 -DTANG_NPU -s tb_sdram -o work/sdram_bl4.vvp \
   rtl/fpga/sdram_config.sv rtl/soc_pkg.sv rtl/interconnect/ahb_interconnect.sv \
   rtl/memory/tn_sdram_bl4.sv rtl/memory/ahb_sdram.sv dv/tb_sdram.sv
 vvp work/sdram_bl4.vvp
-iverilog -g2012 -s tb_tn_mem_dma -o work/tn_mem_dma.vvp rtl/npu/tn_mem_dma.sv dv/tb_tn_mem_dma.sv
+iverilog -g2012 -s tb_tn_mem_dma -o work/tn_mem_dma.vvp rtl/npu/v1/tn_mem_dma.sv dv/tb_tn_mem_dma.sv
 vvp work/tn_mem_dma.vvp
 iverilog -g2012 -s tb -o work/mac.vvp evaluation/npu/mac_probe.sv evaluation/npu/tb.sv
 vvp work/mac.vvp

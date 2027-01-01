@@ -10,11 +10,10 @@ import struct
 import subprocess
 from zlib import crc32
 
-from dv.tn_model_vectors import A, ADD, B, BASE, C
+from dv.tn_model_vectors import A, ADD, B, BASE, C, RUNNER
 
 SOURCE = Path("work/p1/p2_public/resnet8__FudanPed00001.cmd")
 FOLDER = Path("work/p6/resnet")
-RUNNER = Path("work/tn_model_p6/reference_runner")
 DESC = struct.Struct("<16I")
 
 

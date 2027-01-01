@@ -1,0 +1,2 @@
+build,Logic,Register,CLS,BSRAM,SSRAM,DSP,LUT,ALU,npu_fmax_mhz,cpu_fmax_mhz,setup_ns,hold_ns,fs_sha256
+npu_v2_overlap,19314,7347,10170,46,86,18.75,15048,3750,54.016,30.603,0.005,0.215,3545c8296edf347ac31a836e7940f6051f966e4d30dd4a278d7eca319b818212

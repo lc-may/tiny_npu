@@ -1,0 +1,61 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=C3192D48D0833EFB7686DA720212D10934C2B44D813836F5F52D55E8D1CE4B9A repeat=3
+firmware_sha256=7e36ce719baa32159376f8f0004c9964a709fe3f8de7c407faa9c4140a21b53a
+simulation_sha256=4A0A8BBE6CCFA893BA85DFA1B757FA26413662A4DF8EF5CE994FFEF7C62B6052
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W vww__FudanPed00001__p7.cmd.params addr=0x30000000 bytes=44264 crc=2ABFB73A PASS
+W vww__FudanPed00001__p7.cmd.image addr=0x30390000 bytes=36864 crc=DF8D4313 PASS
+W vww__FudanPed00001__p7.cmd addr=0x30750000 bytes=960 crc=6A4592B0 PASS
+vww__FudanPed00001__p7-npu rc=0 status=2 index=29 cycles=429966 fetch=830 exec=429106 reads=77792 writes=47861 hz=54000000 cpu_ticks=215203
+head stride=0 bytes=4 crc=D322AB19
+vww__FudanPed00001__p7-npu matched=4 bytes PASS
+C vww__FudanPed00001__p7.cmd.params addr=0x30000000 bytes=44264 crc=2ABFB73A PASS
+W vww__FudanPed00001__p7.cmd.image addr=0x30390000 bytes=36864 crc=DF8D4313 PASS
+W vww__FudanPed00001__p7.cmd addr=0x30750000 bytes=960 crc=6A4592B0 PASS
+vww__FudanPed00001__p7-npu-r2 rc=0 status=2 index=29 cycles=429966 fetch=830 exec=429106 reads=77792 writes=47861 hz=54000000 cpu_ticks=215203
+head stride=0 bytes=4 crc=D322AB19
+vww__FudanPed00001__p7-npu-r2 matched=4 bytes PASS
+C vww__FudanPed00001__p7.cmd.params addr=0x30000000 bytes=44264 crc=2ABFB73A PASS
+W vww__FudanPed00001__p7.cmd.image addr=0x30390000 bytes=36864 crc=DF8D4313 PASS
+W vww__FudanPed00001__p7.cmd addr=0x30750000 bytes=960 crc=6A4592B0 PASS
+vww__FudanPed00001__p7-npu-r3 rc=0 status=2 index=29 cycles=429979 fetch=830 exec=429119 reads=77792 writes=47861 hz=54000000 cpu_ticks=215203
+head stride=0 bytes=4 crc=D322AB19
+vww__FudanPed00001__p7-npu-r3 matched=4 bytes PASS
+W vww__FudanPed00006__p7.cmd.params addr=0x30000000 bytes=44264 crc=2ABFB73A PASS
+W vww__FudanPed00006__p7.cmd.image addr=0x30390000 bytes=36864 crc=1DFA2979 PASS
+W vww__FudanPed00006__p7.cmd addr=0x30750000 bytes=960 crc=6A4592B0 PASS
+vww__FudanPed00006__p7-npu rc=0 status=2 index=29 cycles=429929 fetch=830 exec=429069 reads=77792 writes=47861 hz=54000000 cpu_ticks=215162
+head stride=0 bytes=4 crc=662BC016
+vww__FudanPed00006__p7-npu matched=4 bytes PASS
+C vww__FudanPed00006__p7.cmd.params addr=0x30000000 bytes=44264 crc=2ABFB73A PASS
+W vww__FudanPed00006__p7.cmd.image addr=0x30390000 bytes=36864 crc=1DFA2979 PASS
+W vww__FudanPed00006__p7.cmd addr=0x30750000 bytes=960 crc=6A4592B0 PASS
+vww__FudanPed00006__p7-npu-r2 rc=0 status=2 index=29 cycles=429969 fetch=830 exec=429109 reads=77792 writes=47861 hz=54000000 cpu_ticks=215203
+head stride=0 bytes=4 crc=662BC016
+vww__FudanPed00006__p7-npu-r2 matched=4 bytes PASS
+C vww__FudanPed00006__p7.cmd.params addr=0x30000000 bytes=44264 crc=2ABFB73A PASS
+W vww__FudanPed00006__p7.cmd.image addr=0x30390000 bytes=36864 crc=1DFA2979 PASS
+W vww__FudanPed00006__p7.cmd addr=0x30750000 bytes=960 crc=6A4592B0 PASS
+vww__FudanPed00006__p7-npu-r3 rc=0 status=2 index=29 cycles=429969 fetch=830 exec=429109 reads=77792 writes=47861 hz=54000000 cpu_ticks=215203
+head stride=0 bytes=4 crc=662BC016
+vww__FudanPed00006__p7-npu-r3 matched=4 bytes PASS
+W vww__PennPed00002__p7.cmd.params addr=0x30000000 bytes=44264 crc=2ABFB73A PASS
+W vww__PennPed00002__p7.cmd.image addr=0x30390000 bytes=36864 crc=6A1EBE38 PASS
+W vww__PennPed00002__p7.cmd addr=0x30750000 bytes=960 crc=6A4592B0 PASS
+vww__PennPed00002__p7-npu rc=0 status=2 index=29 cycles=429983 fetch=830 exec=429123 reads=77792 writes=47861 hz=54000000 cpu_ticks=215203
+head stride=0 bytes=4 crc=662BC016
+vww__PennPed00002__p7-npu matched=4 bytes PASS
+C vww__PennPed00002__p7.cmd.params addr=0x30000000 bytes=44264 crc=2ABFB73A PASS
+W vww__PennPed00002__p7.cmd.image addr=0x30390000 bytes=36864 crc=6A1EBE38 PASS
+W vww__PennPed00002__p7.cmd addr=0x30750000 bytes=960 crc=6A4592B0 PASS
+vww__PennPed00002__p7-npu-r2 rc=0 status=2 index=29 cycles=429927 fetch=830 exec=429067 reads=77792 writes=47861 hz=54000000 cpu_ticks=215162
+head stride=0 bytes=4 crc=662BC016
+vww__PennPed00002__p7-npu-r2 matched=4 bytes PASS
+C vww__PennPed00002__p7.cmd.params addr=0x30000000 bytes=44264 crc=2ABFB73A PASS
+W vww__PennPed00002__p7.cmd.image addr=0x30390000 bytes=36864 crc=6A1EBE38 PASS
+W vww__PennPed00002__p7.cmd addr=0x30750000 bytes=960 crc=6A4592B0 PASS
+vww__PennPed00002__p7-npu-r3 rc=0 status=2 index=29 cycles=429969 fetch=830 exec=429109 reads=77792 writes=47861 hz=54000000 cpu_ticks=215203
+head stride=0 bytes=4 crc=662BC016
+vww__PennPed00002__p7-npu-r3 matched=4 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

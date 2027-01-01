@@ -63,6 +63,9 @@ U55_BOARD_APP := app/u55_models/board_app.c
 out/yolotest.elf out/u55_models.elf: out/%.elf: out/%.ld $(U55_BOARD_APP) $(SRC) $(HDR) Makefile
 	$(CC) $(CFLAGS) $(INCLUDE) -DTN_BOARD_TEST -DSDK_TARGET='"sram+yolo"' -T $< -Wl,--gc-sections,-Map,out/$*.map $(U55_BOARD_APP) $(SRC) -lgcc -o $@
 	$(CROSS)size $@
+out/tn2test.elf: out/tn2test.ld $(U55_BOARD_APP) npu/v2/tn2_submit.c npu/v2/tn2_submit.h $(SRC) $(HDR) Makefile
+	$(CC) $(CFLAGS) $(INCLUDE) -Inpu/v2 -DTN_BOARD_TEST -DTN_V2 -DSDK_TARGET='"sram+tn2"' -T $< -Wl,--gc-sections,-Map,out/tn2test.map $(U55_BOARD_APP) npu/v2/tn2_submit.c $(SRC) -lgcc -o $@
+	$(CROSS)size $@
 out/%.frame: out/%.bin tools/boot_send.py
 	python3 tools/boot_send.py --dry-run $@ $<
 .SECONDARY:

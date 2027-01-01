@@ -21,8 +21,9 @@ from dv.tn_model_vectors import A, B, BASE, C, LIST, PARAM2, desc, packet
 from tools.tinynpu.backend import compile_ir
 from tools.tinynpu.frontend import load_model, shapes
 from tools.tinynpu.lower import lower
-from tools.tinynpu.p7_view import F_VIEW, optimize_commands, optimize_views
-from tools.tinynpu.pipeline import build_reference
+from tools.tinynpu.abi import F_VIEW
+from tools.tinynpu.optimizations.tensor_views import optimize_commands, optimize_views
+from tools.tinynpu.reference import build_reference
 
 OUT = Path("work/p7/view")
 RUNNER = OUT / "reference_runner"
@@ -79,8 +80,8 @@ def graph(name):
     onnx.save(model, file)
     model = load_model(file)
     ranges = {key: (-8., 127./16) for key in shapes(model)}
-    args = lower(model, ranges, window_fast=True, p6=True)
-    return args[0], compile_ir(*args, p6=True)
+    args = lower(model, ranges)
+    return args[0], compile_ir(*args)
 
 
 def evaluate(name, cmd, params, image, heads):

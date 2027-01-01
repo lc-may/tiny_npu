@@ -1,0 +1,27 @@
+{
+  "sources": "b97ef9d2075821a3b6fd6d2a8d5d635e873ce7175435cdb7862db8aaed2ae195",
+  "inputs": {
+    "p4_espdet_pico_416_416_cat": "992f1cad9b6cf81937f44f888b85e17e3ebaab2193be8cef39605a310901e5cc",
+    "s3_espdet_pico_416_416_cat": "16509ff10029a309d1a24dab8c3f5724b59d3e48f1f8f9b06341eedb27aebe3a",
+    "p4_espdet_pico_416_416_dog": "c658443aed1fb56ef952580c75a407f0356b71dd41f7cb261b7943ad5661f6c2",
+    "s3_espdet_pico_416_416_dog": "fd5799066a9a2d04d5d621aabefd783693dea77b4c0a764ce0c335aad584ff92",
+    "p4_espdet_pico_416_416_face": "e5a0fe883b229bcbf4b3222d4d32d381dec082703bec24c3c5573cee12be9cc5",
+    "s3_espdet_pico_416_416_face": "347b26ff34d0a08cb585dad3b21617a5f663c2ec4358b56ff00413038b584ecc"
+  },
+  "results": {
+    "p4_espdet_pico_416_416_cat": "58ddc9788fa6852fc8a46a0d41b7672d32942d1d1ebfc073baf842ee3f611e30",
+    "s3_espdet_pico_416_416_cat": "5aaed34b113d7cad1fb6e08b87aa5266497fbb33d5397aaad72bdcd5ceb1c5bd",
+    "p4_espdet_pico_416_416_dog": "f1e78e68ffa2f48116962412f4892569a5ab1bba6361a9587465ec18e7caf8ad",
+    "s3_espdet_pico_416_416_dog": "341c431dab75302f72cedb29ffa32a476b661127ecd1e78cefb40fcd62cdc2ed",
+    "p4_espdet_pico_416_416_face": "47606b1d4c543e398f496bb534a19d87cb35f05052a1e37305d9aac9d428e323",
+    "s3_espdet_pico_416_416_face": "c37d19ba10d2f7f8ac7994c48dc246344fd08de0b12777d727f427157bf931ac"
+  },
+  "profiles": {
+    "p4_espdet_pico_416_416_cat": "d33178e5c56392c7a18daaa2ef74812b5e3417d1188bf8e68f1eb8179374df04",
+    "s3_espdet_pico_416_416_cat": "6152a27ed5ec4a7183ef20ef008ba6e4e211412ce9540618d27793d09f0892b8",
+    "p4_espdet_pico_416_416_dog": "71b3fd822b40339891456352735985925de84cdebd9e4b0fa73d7af2dd86c1d4",
+    "s3_espdet_pico_416_416_dog": "d2b5c3e6f7533c071d36043b6efe2a734c25167f0f70f71c8271a2572a6e7074",
+    "p4_espdet_pico_416_416_face": "72f2a39b278d657819830e802478c43324f1a90395eccc913483bac332d0432d",
+    "s3_espdet_pico_416_416_face": "434be8211de67c734997248384c52f9e5da8c6502f37a37a831ae897bbdbd95c"
+  }
+}

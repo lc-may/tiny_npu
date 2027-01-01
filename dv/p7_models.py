@@ -13,9 +13,9 @@ import subprocess
 import tempfile
 import zlib
 
-from tools.tinynpu.backend import BASE
-from tools.tinynpu.p7_schedule import optimize_commands
-from tools.tinynpu.pipeline import build_reference
+from tools.tinynpu.abi import BASE
+from tools.tinynpu.optimizations.residual_fusion import optimize_commands
+from tools.tinynpu.reference import build_reference
 
 
 SOURCE = Path("work/p1/p2_public")

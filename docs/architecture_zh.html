@@ -764,7 +764,7 @@ bash dv/run_regression.sh
 </div><footer>IBEX　 /　 RV32IMC　　　　RTL + SDK<span>16　 /　 17</span></footer></section><section id="sec17"><div class="pagebody">
 <div class="rubric">TANG NANO 20K　 /　推理加速</div>
 <h2><em>17</em>TinyNPU 与共享 SDRAM</h2>
-<p>在基础 XIP 构建上，<a href="../fpga/build_npu.tcl">NPU 构建</a>增加 8 MiB 共享 SDRAM 和 32 路 INT8 MAC。P6 硬件实现全部 22 个操作码，P7 在编译时选择通道视图、广播、卷积窗口和融合策略。两者使用同一份位流。</p>
+<p>在基础 XIP 构建上，<a href="../fpga/build_npu.tcl">NPU 构建</a>增加 8 MiB 共享 SDRAM 和 32 路 INT8 MAC。ONNX 编译器、C 模型和 RTL 共享 TinyNPU v1 的 22 个操作码。编译器根据数据布局和计算代价选择窗口、广播、视图与融合策略。</p>
 <div class="path">
 <div><strong>Ibex　·　27 MHz</strong>AHB 数据与 APB 控制</div><b>↔</b>
 <div><strong>tn_bridge</strong>跨时钟域请求与应答</div><b>↔</b>
@@ -779,7 +779,7 @@ bash dv/run_regression.sh
 </tbody></table>
 <h3>一张指令表的执行过程</h3>
 <ol>
-<li><strong>准备张量。</strong>纯 NPU 编译默认选择 <code>p2_p7</code>。根据模型包的 <code>manifest.json</code> 打包 NHWC4 输入，每个字存放四个有符号字节。单通道输入若标记 <code>mono2x2</code>，先按 2×2 块打包。</li>
+<li><strong>准备张量。</strong>纯 NPU 包的指令表为 <code>model.cmd</code>。根据模型包的 <code>manifest.json</code> 打包 NHWC4 输入，每个字存放四个有符号字节。单通道输入若标记 <code>mono2x2</code>，先按 2×2 块打包。</li>
 <li><strong>取指与执行。</strong>前端每次连续读取 16 字，即一条 64 B 指令。执行器检查形状和地址后，调度卷积、路由、窗口、逐元素或归约通路。卷积阵列的 16 路 30 位累加值扩展为 INT32 后加偏置并量化，可依次融合残差、裁剪与 SiLU。</li>
 <li><strong>等待写回。</strong>DMA 读写队列排空后，CPU 可读取总周期（+0x18）与读写字数（+0x24、+0x28）。周期按 54 MHz 换算，DMA 字数不含取指。超时后需等设备空闲再复用缓冲区。</li>
 </ol>
@@ -788,5 +788,5 @@ bash dv/run_regression.sh
 .\sdk\fpga-build.ps1 -Npu -CheckOnly</code></pre>
 <p>位流为 <code>fpga/npu/impl/pnr/tangnano20k_npu.fs</code>。Ibex SRAM 为 32 KiB。NPU 内部的激活、权重、行缓存和查找表共 54.66 KiB，另有 DMA 队列与部分和存储。</p>
 <p><strong>布局布线。</strong>整机使用 19,064 Logic、6,817 寄存器、10,028 CLS、46/46 BSRAM、78 SSRAM 和 18.75 DSP。最小建立与保持裕量为 +0.105 ns、+0.256 ns。<code>clk_27m_d</code> 仍有 PR1014 通用布线告警。</p>
-<p><a href="npu_design_zh.md">RTL 设计</a>　·　<a href="npu_isa_zh.md">指令集与 C 模型</a>　·　<a href="npu_config_zh.md">配置和寄存器</a>　·　<a href="npu_usage_zh.md">使用指南</a></p>
+<p><a href="npu/v1/npu_design_zh.md">RTL 设计</a>　·　<a href="npu/v1/npu_isa_zh.md">指令集与 C 模型</a>　·　<a href="npu/v1/npu_config_zh.md">配置和寄存器</a>　·　<a href="npu/v1/npu_usage_zh.md">使用指南</a></p>
 </div><footer>IBEX　 /　 RV32IMC　　　　RTL + SDK<span>17　 /　 17</span></footer></section></main><a id="toplink" href="#top">↑ 目录</a><dialog><img alt="框图放大查看"></dialog><script>const dlg=document.querySelector("dialog");document.querySelectorAll("figure img").forEach(i=>{i.tabIndex=0;i.onclick=()=>{dlg.firstElementChild.src=i.src;dlg.showModal()};i.onkeydown=e=>{if(e.key==="Enter")i.click()}});dlg.onclick=()=>dlg.close()</script></body></html>

@@ -11,22 +11,42 @@ if {$npu} {
     set sdram 1
     set xip 1
     add_file ../../rtl/fpga/npu_config.sv
-    add_file ../../rtl/npu/tn_pool_mean.sv
-    add_file ../../rtl/npu/tn_dense_rows.sv
-    add_file ../../rtl/npu/tn_mem_dma.sv
-    add_file ../../rtl/npu/tn_window.sv
-    add_file ../../rtl/npu/tn_softmax.sv
-    add_file ../../rtl/npu/tn_route.sv
-    add_file ../../rtl/npu/tn_bridge.sv
-    add_file ../../rtl/npu/op_dispatch.sv
-    add_file ../../rtl/npu/tn_mac.sv
-    add_file ../../rtl/npu/tn_quant.sv
-    add_file ../../rtl/npu/tn_geometry.sv
-    add_file ../../rtl/npu/tn_operand_cache.sv
-    add_file ../../rtl/npu/tn_gap.sv
-    add_file ../../rtl/npu/tn_post.sv
-    add_file ../../rtl/npu/tn_engine.sv
-    add_file ../../rtl/npu/apb_tiny_npu.sv
+    add_file ../../rtl/npu/v1/tn_pool_mean.sv
+    add_file ../../rtl/npu/v1/tn_dense_rows.sv
+    add_file ../../rtl/npu/v1/tn_window.sv
+    add_file ../../rtl/npu/v1/tn_bridge.sv
+    if {![info exists npu_version]} {set npu_version 1}
+    if {$npu_version==2} {
+        add_file ../../rtl/npu/v2/compute/tn_mem_dma.sv
+        add_file ../../rtl/npu/v2/compute/tn_softmax.sv
+        add_file ../../rtl/npu/v2/compute/tn_route.sv
+        add_file ../../rtl/npu/v2/frontend/op_dispatch.sv
+        add_file ../../rtl/npu/v2/top/apb_tiny_npu.sv
+    } elseif {$npu_version==1} {
+        add_file ../../rtl/npu/v1/tn_mem_dma.sv
+        add_file ../../rtl/npu/v1/tn_softmax.sv
+        add_file ../../rtl/npu/v1/tn_route.sv
+        add_file ../../rtl/npu/v1/op_dispatch.sv
+    } else {error "Unknown NPU version"}
+    if {$npu_version==2} {
+        add_file ../../rtl/npu/v2/compute/tn_mac.sv
+    } else {add_file ../../rtl/npu/v1/tn_mac.sv}
+    if {$npu_version==2} {
+        add_file ../../rtl/npu/v2/compute/tn_quant.sv
+        add_file ../../rtl/npu/v2/compute/tn_operand_cache.sv
+    } else {
+        add_file ../../rtl/npu/v1/tn_quant.sv
+        add_file ../../rtl/npu/v1/tn_operand_cache.sv
+    }
+    add_file ../../rtl/npu/v1/tn_geometry.sv
+    add_file ../../rtl/npu/v1/tn_gap.sv
+    if {$npu_version==2} {
+        add_file ../../rtl/npu/v2/compute/tn_post.sv
+    } else {add_file ../../rtl/npu/v1/tn_post.sv}
+    if {$npu_version==2} {
+        add_file ../../rtl/npu/v2/compute/tn_engine.sv
+    } else {add_file ../../rtl/npu/v1/tn_engine.sv}
+    if {$npu_version==1} {add_file ../../rtl/npu/v1/apb_tiny_npu.sv}
 }
 if {![info exists sdram]} {set sdram 0}
 if {$sdram} {
@@ -128,9 +148,11 @@ add_file ../tangnano20k.sdc
 set_option -output_base_name [expr {$spi_demo ? "tangnano20k_spi_demo" : "tangnano20k_soc"}]
 if {$xip} {set_option -output_base_name tangnano20k_xip}
 if {$sdram} {set_option -output_base_name tangnano20k_sdram}
-if {$npu} {set_option -output_base_name tangnano20k_npu}
+if {$npu} {set_option -output_base_name [expr {$npu_version==2 ? "tangnano20k_npu_v2" : "tangnano20k_npu"}]}
 set_option -top_module [expr {$spi_demo ? "fpga_top_spi_demo" : "fpga_top"}]
 set_option -verilog_std sysv2017
 set_option -include_path "$ibex/vendor/lowrisc_ip/ip/prim/rtl;$ibex/rtl;$ibex/vendor/lowrisc_ip/dv/sv/dv_utils"
 
+# The v2 MAC/POST overlap uses the timing-closed GW2AR-18C placement.
+if {$npu && $npu_version==2} {set_option -place_option 1}
 run all

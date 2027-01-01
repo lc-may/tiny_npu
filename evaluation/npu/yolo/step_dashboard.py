@@ -57,7 +57,7 @@ a{color:#00665f;text-underline-offset:3px}#headline{font-size:22px;font-weight:b
 table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:right;padding:8px;border-bottom:1px solid #e4ebec}th{font-weight:600;color:#486373;font-size:13px}td:first-child,th:first-child{text-align:left;padding-left:0}tbody tr:last-child{color:#00665f}
 footer{margin:18px 4px}.links{display:flex;gap:15px;flex-wrap:wrap}
 @media(max-width:620px){section{padding:14px}main{padding:22px 10px}.bar{font-size:13px;gap:6px;grid-template-columns:119px 1fr 88px}#headline{font-size:18px}}
-</style></head><body><p style="margin:12px auto;max-width:1000px;padding:0 16px;color:#555">历史评估记录，数据对应页面所列测试条件。<a href="../../../docs/npu_verification_zh.md">当前验证指南</a></p><main>
+</style></head><body><p style="margin:12px auto;max-width:1000px;padding:0 16px;color:#555">历史评估记录，数据对应页面所列测试条件。<a href="../../../docs/npu/v1/npu_verification_zh.md">当前验证指南</a></p><main>
 <header><div class="kicker">TANG NANO 20K　/　GW2AR-18C　/　2026-12-28</div>
 <h1>TinyNPU 三步板测对照</h1>
 <p>YOLOv5 + MobileNetV2 0.35　·　224 × 224 行人检测　·　32 路 INT8 MAC　·　NPU 54 MHz</p>
@@ -72,7 +72,7 @@ footer{margin:18px 4px}.links{display:flex;gap:15px;flex-wrap:wrap}
 <p>资源栏列出已用量和总量。Fmax 来自 Gowin 同域时序分析。各版本均保留 PR1014 通用时钟布线警告。</p></section>
 <section><h2>测试依据</h2><p>性能基线采用第 1 步位流运行原 128 条指令的 12 次实测，便于隔离融合效果。资源基线采用原 yolo32 位流。第 2、3 步比较完全相同的 99 条指令。每次回读三个尺度合计 20,580 字节，与 CPU 标量结果逐字节对照。</p>
 <div id="refs"></div></section>
-<footer class="links"><a href="yolo_ped.html">照片与检测框</a><a href="../../../docs/npu_design_zh.md">当前设计说明</a></footer>
+<footer class="links"><a href="yolo_ped.html">照片与检测框</a><a href="../../../docs/npu/v1/npu_design_zh.md">当前设计说明</a></footer>
 </main>
 <script>
 const data=__DATA__, el=id=>document.getElementById(id);

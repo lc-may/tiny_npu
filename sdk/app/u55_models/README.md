@@ -1,6 +1,6 @@
 # 五个公开 Ethos-U55 模型移植应用
 
-目标设备为 Tang Nano 20K、Ibex RV32IMC、TinyNPU 32 MAC（P6 硬件）。本示例保留旧版 TFLite 打包和混合 KWS 流程，[P7 优化和实测](../../../docs/npu_history_zh.md)另列。应用使用固定公开版本的量化 TFLite 模型，通过 Vela 核验 U55-32 兼容性，执行 TinyNPU 静态转换、整数参考、RTL 验证及实体 FPGA 推理。图像模型执行至 Softmax，KWS 支持主机预处理与板上 CPU/NPU 混合执行两条路径。
+目标设备为 Tang Nano 20K、Ibex RV32IMC、TinyNPU 32 MAC（P6 硬件）。本示例保留旧版 TFLite 打包和混合 KWS 流程，[P7 优化和实测](../../../docs/npu/v1/npu_history_zh.md)另列。应用使用固定公开版本的量化 TFLite 模型，通过 Vela 核验 U55-32 兼容性，执行 TinyNPU 静态转换、整数参考、RTL 验证及实体 FPGA 推理。图像模型执行至 Softmax，KWS 支持主机预处理与板上 CPU/NPU 混合执行两条路径。
 
 ## 1. 应用目录
 
@@ -18,7 +18,7 @@
 | `tools/fetch.py`、`tools/p1_models.py`、`tools/models.json` | 固定模型来源、文件版本与哈希校验 |
 | `tools/compile_vela.py`、`tools/requirements.txt` | Vela 配置与 Python 依赖版本 |
 
-应用复用 SDK 公共 [BSP](../../bsp)、[头文件](../../include)、[FreeRTOS 任务入口](../main.c)、[构建入口](../../Makefile)、[板级传输脚本](../../yolo-board.ps1)、[整数参考运行器](../../../tools/tinynpu/reference_runner.c) 和 [RTL 验证驱动](../../../dv/run_npu.sh)。应用固件由 SDK 独立目标 `out/u55_models.frame` 构建，保留 YOLO1 UART 协议。共享 SDRAM、NPU 驱动和 TNHY Runtime 均使用工程现有实现。
+应用复用 SDK 公共 [BSP](../../bsp)、[头文件](../../include)、[FreeRTOS 任务入口](../main.c)、[构建入口](../../Makefile)、[板级传输脚本](../../yolo-board.ps1)、[整数参考运行器](../../../tools/tinynpu/v1/reference_runner.c) 和 [RTL 验证驱动](../../../dv/run_npu.sh)。应用固件由 SDK 独立目标 `out/u55_models.frame` 构建，保留 YOLO1 UART 协议。共享 SDRAM、NPU 驱动和 TNHY Runtime 均使用工程现有实现。
 
 上述模型解析、转换、获取和报告程序以本目录为唯一实现位置。`evaluation/npu/u55/` 中的旧同名 Python 入口继续兼容原有评估脚本，并调用本应用的实现。
 
@@ -122,7 +122,7 @@ bash sdk/app/u55_models/run.sh all-host
 .\sdk\yolo-board.ps1 -Npu -Firmware u55_models -Suite u55_resnet8 -Port COM27 -Repeat 2 -RunTag u55-sdk-app
 ```
 
-板端固件纯 NPU 路径使用 `R` 命令，KWS 混合路径使用 `H` 命令，后者调用 `tn_hybrid_run`。每次运行校验状态、指令计数、输入及权重 CRC 和完整输出字节，并记录 DMA 计数。精确的命令字段与地址范围见 [SDK NPU 配置](../../../docs/npu_config_zh.md) 和 [TNHY Runtime](../../../docs/npu_hybrid_zh.md)。板测使用易失性存储，会覆盖 SDRAM 测试区域。默认 RunTag 为 `u55-sdk-app`，保存不同运行的独立日志时指定新的 RunTag。
+板端固件纯 NPU 路径使用 `R` 命令，KWS 混合路径使用 `H` 命令，后者调用 `tn_hybrid_run`。每次运行校验状态、指令计数、输入及权重 CRC 和完整输出字节，并记录 DMA 计数。精确的命令字段与地址范围见 [SDK NPU 配置](../../../docs/npu/v1/npu_config_zh.md) 和 [TNHY Runtime](../../../docs/npu/v1/npu_hybrid_zh.md)。板测使用易失性存储，会覆盖 SDRAM 测试区域。默认 RunTag 为 `u55-sdk-app`，保存不同运行的独立日志时指定新的 RunTag。
 
 ## 7. 报告与生成文件
 
@@ -167,6 +167,6 @@ bash sdk/app/u55_models/run.sh report --run-tag u55-sdk-app
 | KWS 主机 IM2COL | 10/10 | 8.208 |
 | KWS 板上 CPU IM2COL | 10/10 | 17.256 |
 
-KWS 两条路径的有效类别输出逐字节相同，五个样本均与公开标签一致。EfficientNet-Lite0 一个视觉样本出现 Top-1 排序变化，ResNet8 的最大差异为 23 LSB。详细量化误差、硬件计数、固定版本及完整验证证据参见 [公开 U55 模型移植与 FPGA 验证](../../../docs/npu_u55_models_zh.md)、[板测明细 CSV](../../../evaluation/npu/reports/npu_u55_public_board.csv) 和 [Vela 核验 CSV](../../../evaluation/npu/reports/npu_u55_public_vela_summary.csv)。
+KWS 两条路径的有效类别输出逐字节相同，五个样本均与公开标签一致。EfficientNet-Lite0 一个视觉样本出现 Top-1 排序变化，ResNet8 的最大差异为 23 LSB。详细量化误差、硬件计数、固定版本及完整验证证据参见 [公开 U55 模型移植与 FPGA 验证](../../../docs/npu/v1/npu_u55_models_zh.md)、[板测明细 CSV](../../../evaluation/npu/reports/npu_u55_public_board.csv) 和 [Vela 核验 CSV](../../../evaluation/npu/reports/npu_u55_public_vela_summary.csv)。
 
 本应用目录整理后重新核验五模型 Vela 编译、22 组独立 C/RTL 向量和实际 FPGA 推理。新目标 `u55_models.frame` 已与兼容目标 `yolotest.frame` 逐字节核对，固件 SHA-256 为 `c1e878d62f8b3f457c07d8d53d59e9e4d3e5b491c5e814bb3e6e32b0586a77d6`。使用新入口 `board.ps1` 和 RunTag `u55-sdk-app` 的 44 次实体 FPGA 推理全部通过，12,360 B 回读输出全部匹配原整数参考，生成的概率码输出 CSV 与此前板测报告完全相同。此次应用复验的汇总结果位于 `work/u55_public_run/board_reports/u55-sdk-app/npu_u55_public_summary.csv`，三组 UART 日志均记录 `firmware_target=u55_models`。

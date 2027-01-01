@@ -19,7 +19,7 @@ assert hashlib.sha256(lib.read_bytes()).hexdigest()=='8d540a4d4cf6d09d27c87ad067
 yosys=os.getenv('YOSYS',str(Path.home()/'fpga-tools/oss-cad-suite/bin/yosys'))
 # -nosynthesis selects the behavioral 9-bit signed multiplier in tn_mac.
 # Only small register arrays are mapped to gates. Preserve seven large RAMs.
-script="""read_verilog -sv -nosynthesis rtl/fpga/npu_config.sv rtl/fpga/npu32_config.sv rtl/fpga/yolo_config.sv rtl/fpga/silu_config.sv rtl/fpga/early_config.sv rtl/fpga/route_reg_config.sv rtl/fpga/post_overlap_config.sv rtl/fpga/p1_full_config.sv rtl/npu/*.sv
+script="""read_verilog -sv -nosynthesis rtl/fpga/npu_config.sv rtl/fpga/npu32_config.sv rtl/fpga/yolo_config.sv rtl/fpga/silu_config.sv rtl/fpga/early_config.sv rtl/fpga/route_reg_config.sv rtl/fpga/post_overlap_config.sv rtl/fpga/p1_full_config.sv rtl/npu/v1/*.sv
 hierarchy -check -top apb_tiny_npu
 synth -top apb_tiny_npu -run coarse:fine
 write_json work/npu_area/coarse.json

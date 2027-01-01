@@ -1,0 +1,73 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=C3192D48D0833EFB7686DA720212D10934C2B44D813836F5F52D55E8D1CE4B9A repeat=1
+firmware_sha256=7e36ce719baa32159376f8f0004c9964a709fe3f8de7c407faa9c4140a21b53a
+simulation_sha256=BE21B83F2EB1285DB63B25194E4ACC631238685589DF2511B319F2C1F6671F32
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W dw5_w124_s1.params addr=0x30000000 bytes=148 crc=EDA1BB50 PASS
+W dw5_w124_s1.rgbx addr=0x30390000 bytes=5456 crc=3627F744 PASS
+W dw5_w124_s1.cmd addr=0x30750000 bytes=56 crc=513AC913 PASS
+dw5_w124_s1-npu rc=0 status=2 index=0 cycles=12606 fetch=49 exec=12556 reads=1401 writes=1364 hz=54000000 cpu_ticks=6513
+head stride=0 bytes=2048 crc=F73F2437
+head stride=0 bytes=2048 crc=E6AF522A
+head stride=0 bytes=1360 crc=35AF15EE
+dw5_w124_s1-npu matched=5456 bytes PASS
+W dw5_w125_s1.params addr=0x30000000 bytes=148 crc=22093D8D PASS
+W dw5_w125_s1.rgbx addr=0x30390000 bytes=5500 crc=2D2D7F43 PASS
+W dw5_w125_s1.cmd addr=0x30750000 bytes=56 crc=E0D2D7F9 PASS
+dw5_w125_s1-npu rc=0 status=2 index=0 cycles=35634 fetch=49 exec=35584 reads=1412 writes=1375 hz=54000000 cpu_ticks=18034
+head stride=0 bytes=2048 crc=D5109404
+head stride=0 bytes=2048 crc=B0355E2D
+head stride=0 bytes=1404 crc=073C9772
+dw5_w125_s1-npu matched=5500 bytes PASS
+W dw5_w224_s2.params addr=0x30000000 bytes=148 crc=030491F5 PASS
+W dw5_w224_s2.rgbx addr=0x30390000 bytes=9856 crc=23A83545 PASS
+W dw5_w224_s2.cmd addr=0x30750000 bytes=56 crc=89BC7E57 PASS
+dw5_w224_s2-npu rc=0 status=2 index=0 cycles=20196 fetch=49 exec=20146 reads=2501 writes=672 hz=54000000 cpu_ticks=10326
+head stride=0 bytes=2048 crc=D701258B
+head stride=0 bytes=640 crc=00127A93
+dw5_w224_s2-npu matched=2688 bytes PASS
+W dw8x3_d2_w50_s1.params addr=0x30000000 bytes=144 crc=12E12AE4 PASS
+W dw8x3_d2_w50_s1.rgbx addr=0x30390000 bytes=3800 crc=35A5CD30 PASS
+W dw8x3_d2_w50_s1.cmd addr=0x30750000 bytes=60 crc=A4210123 PASS
+dw8x3_d2_w50_s1-npu rc=0 status=2 index=0 cycles=9820 fetch=52 exec=9767 reads=986 writes=950 hz=54000000 cpu_ticks=5119
+head stride=0 bytes=2048 crc=82F6648C
+head stride=0 bytes=1752 crc=0ACA8F04
+dw8x3_d2_w50_s1-npu matched=3800 bytes PASS
+W dw8x3_d2_w51_s1.params addr=0x30000000 bytes=144 crc=F6006559 PASS
+W dw8x3_d2_w51_s1.rgbx addr=0x30390000 bytes=3876 crc=4C184091 PASS
+W dw8x3_d2_w51_s1.cmd addr=0x30750000 bytes=60 crc=219AD4FB PASS
+dw8x3_d2_w51_s1-npu rc=0 status=2 index=0 cycles=25707 fetch=52 exec=25654 reads=1005 writes=969 hz=54000000 cpu_ticks=13073
+head stride=0 bytes=2048 crc=94889294
+head stride=0 bytes=1828 crc=58C9155E
+dw8x3_d2_w51_s1-npu matched=3876 bytes PASS
+W dw8x3_d2_w114_s2.params addr=0x30000000 bytes=144 crc=1B082861 PASS
+W dw8x3_d2_w114_s2.rgbx addr=0x30390000 bytes=8664 crc=D366C3F1 PASS
+W dw8x3_d2_w114_s2.cmd addr=0x30750000 bytes=60 crc=EF63B93A PASS
+dw8x3_d2_w114_s2-npu rc=0 status=2 index=0 cycles=18484 fetch=52 exec=18431 reads=2202 writes=570 hz=54000000 cpu_ticks=9465
+head stride=0 bytes=2048 crc=548E8630
+head stride=0 bytes=232 crc=B6E42C0F
+dw8x3_d2_w114_s2-npu matched=2280 bytes PASS
+W max3_pitch1024.rgbx addr=0x30390000 bytes=12288 crc=A94D7CBC PASS
+W max3_pitch1024.cmd addr=0x30750000 bytes=36 crc=9DD020F6 PASS
+max3_pitch1024-npu rc=0 status=2 index=0 cycles=6993 fetch=34 exec=6958 reads=2976 writes=480 hz=54000000 cpu_ticks=3725
+head stride=0 bytes=1920 crc=17B2CE57
+max3_pitch1024-npu matched=1920 bytes PASS
+W max3_pitch1025.rgbx addr=0x30390000 bytes=12300 crc=B70DC4E8 PASS
+W max3_pitch1025.cmd addr=0x30750000 bytes=36 crc=51B8889A PASS
+max3_pitch1025-npu rc=0 status=2 index=0 cycles=52434 fetch=34 exec=52399 reads=4500 writes=500 hz=54000000 cpu_ticks=26439
+head stride=0 bytes=2000 crc=0D7A7F72
+max3_pitch1025-npu matched=2000 bytes PASS
+W pw_c1024.params addr=0x30000000 bytes=8288 crc=FD400526 PASS
+W pw_c1024.rgbx addr=0x30390000 bytes=17408 crc=756FE360 PASS
+W pw_c1024.cmd addr=0x30750000 bytes=40 crc=6F96651A PASS
+pw_c1024-npu rc=0 status=2 index=0 cycles=13983 fetch=37 exec=13945 reads=8496 writes=34 hz=54000000 cpu_ticks=7210
+head stride=0 bytes=136 crc=8DD173B1
+pw_c1024-npu matched=136 bytes PASS
+W pw_c1028.params addr=0x30000000 bytes=8320 crc=ECD3A7BD PASS
+W pw_c1028.rgbx addr=0x30390000 bytes=17476 crc=DB171967 PASS
+W pw_c1028.cmd addr=0x30750000 bytes=40 crc=17C42DE3 PASS
+pw_c1028-npu rc=0 status=2 index=0 cycles=15664 fetch=37 exec=15626 reads=8529 writes=34 hz=54000000 cpu_ticks=8030
+head stride=0 bytes=136 crc=80153ED0
+pw_c1028-npu matched=136 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

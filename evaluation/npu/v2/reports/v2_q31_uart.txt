@@ -1,0 +1,58 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=C3192D48D0833EFB7686DA720212D10934C2B44D813836F5F52D55E8D1CE4B9A repeat=1
+firmware_sha256=7e36ce719baa32159376f8f0004c9964a709fe3f8de7c407faa9c4140a21b53a
+simulation_sha256=135B34DC7BF4167C97249E5D0E8522A8182EBADBB2ECFFFB5ECDF83AED48DF4E
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W q31_mixed.params addr=0x30000000 bytes=192 crc=099A448C PASS
+W q31_mixed.rgbx addr=0x30390000 bytes=1044 crc=C53FB572 PASS
+W q31_mixed.cmd addr=0x30750000 bytes=48 crc=9E2951D3 PASS
+q31_mixed-npu rc=0 status=2 index=0 cycles=4298 fetch=43 exec=4254 reads=309 writes=783 hz=54000000 cpu_ticks=2372
+head stride=0 bytes=2048 crc=405CEC70
+head stride=0 bytes=1084 crc=46DFA42D
+q31_mixed-npu matched=3132 bytes PASS
+W q31_shift64.params addr=0x30000000 bytes=192 crc=5A34EB4E PASS
+W q31_shift64.rgbx addr=0x30390000 bytes=1044 crc=C53FB572 PASS
+W q31_shift64.cmd addr=0x30750000 bytes=48 crc=9E2951D3 PASS
+q31_shift64-npu rc=4294967293 status=1028 index=0 cycles=813 fetch=41 exec=771 reads=277 writes=0 hz=54000000 cpu_ticks=606
+q31_shift64-npu expected error PASS
+W resnet8.params addr=0x30000000 bytes=83696 crc=8980BE87 PASS
+W resnet8__FudanPed00001__q31.rgbx addr=0x30390000 bytes=4096 crc=EA6C061A PASS
+W resnet8__FudanPed00001__q31.cmd addr=0x30750000 bytes=704 crc=8035E156 PASS
+resnet8__FudanPed00001__q31-npu rc=0 status=2 index=13 cycles=703618 fetch=605 exec=702999 reads=105269 writes=23062 hz=54000000 cpu_ticks=352020
+head stride=0 bytes=12 crc=460DCB56
+resnet8__FudanPed00001__q31-npu matched=12 bytes PASS
+C resnet8.params addr=0x30000000 bytes=83696 crc=8980BE87 PASS
+W resnet8__FudanPed00006__q31.rgbx addr=0x30390000 bytes=4096 crc=6A1AA9DC PASS
+W resnet8__FudanPed00006__q31.cmd addr=0x30750000 bytes=704 crc=8035E156 PASS
+resnet8__FudanPed00006__q31-npu rc=0 status=2 index=13 cycles=703534 fetch=605 exec=702915 reads=105269 writes=23062 hz=54000000 cpu_ticks=351979
+head stride=0 bytes=12 crc=4FCBFEAA
+resnet8__FudanPed00006__q31-npu matched=12 bytes PASS
+C resnet8.params addr=0x30000000 bytes=83696 crc=8980BE87 PASS
+W resnet8__PennPed00002__q31.rgbx addr=0x30390000 bytes=4096 crc=E7878EED PASS
+W resnet8__PennPed00002__q31.cmd addr=0x30750000 bytes=704 crc=8035E156 PASS
+resnet8__PennPed00002__q31-npu rc=0 status=2 index=13 cycles=703506 fetch=605 exec=702887 reads=105269 writes=23062 hz=54000000 cpu_ticks=351979
+head stride=0 bytes=12 crc=D509BADB
+resnet8__PennPed00002__q31-npu matched=12 bytes PASS
+W lite0.params addr=0x30000000 bytes=3710336 crc=772679FE PASS
+W lite0.params2 addr=0x30630000 bytes=1163776 crc=2D91E846 PASS
+W lite0__FudanPed00001__q31.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W lite0__FudanPed00001__q31.cmd addr=0x30750000 bytes=2772 crc=BA7D296E PASS
+lite0__FudanPed00001__q31-npu rc=0 status=2 index=58 cycles=25862868 fetch=2387 exec=25860422 reads=5281334 writes=1711116 hz=54000000 cpu_ticks=12931640
+head stride=0 bytes=1000 crc=B0CD0F42
+lite0__FudanPed00001__q31-npu matched=1000 bytes PASS
+C lite0.params addr=0x30000000 bytes=3710336 crc=772679FE PASS
+C lite0.params2 addr=0x30630000 bytes=1163776 crc=2D91E846 PASS
+W lite0__FudanPed00006__q31.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W lite0__FudanPed00006__q31.cmd addr=0x30750000 bytes=2772 crc=BA7D296E PASS
+lite0__FudanPed00006__q31-npu rc=0 status=2 index=58 cycles=25864532 fetch=2387 exec=25862086 reads=5281334 writes=1711116 hz=54000000 cpu_ticks=12932460
+head stride=0 bytes=1000 crc=27B3A3A0
+lite0__FudanPed00006__q31-npu matched=1000 bytes PASS
+C lite0.params addr=0x30000000 bytes=3710336 crc=772679FE PASS
+C lite0.params2 addr=0x30630000 bytes=1163776 crc=2D91E846 PASS
+W lite0__PennPed00002__q31.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W lite0__PennPed00002__q31.cmd addr=0x30750000 bytes=2772 crc=BA7D296E PASS
+lite0__PennPed00002__q31-npu rc=0 status=2 index=58 cycles=25863857 fetch=2387 exec=25861411 reads=5281334 writes=1711116 hz=54000000 cpu_ticks=12932132
+head stride=0 bytes=1000 crc=B4529951
+lite0__PennPed00002__q31-npu matched=1000 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

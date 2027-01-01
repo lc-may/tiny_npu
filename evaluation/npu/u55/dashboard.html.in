@@ -62,7 +62,7 @@ tr.active{background:#e5f5f2}button:hover{text-decoration:underline}.meter{displ
 <div class="wrap"><table><thead><tr><th>用例</th><th>输入</th><th>U55 编译</th><th>P1</th><th>板上周期</th><th>最大偏差 LSB</th></tr></thead><tbody id="probes"></tbody></table></div></section>
 <section><h2>04　定制 YOLO 仿真</h2><p>MobileNetV2 0.35 主干、224×224、80 类、合成参数。时延按 54 MHz 折算，和页面顶部单类照片的板测模型不同。</p>
 <div class="wrap"><table><thead><tr><th>图</th><th>指令</th><th>MAC</th><th>校验字节</th><th>RTL 周期</th><th>折算 ms</th></tr></thead><tbody id="yolo"></tbody></table></div></section>
-<footer><a href="../../../docs/npu_verification_zh.md">当前验证指南</a>　<a href="cnn_u55_nodes.csv">逐节点 CSV</a>　<a href="cnn_u55_probes.csv">用例 CSV</a>　<a href="cnn_vww_nodes.csv">VWW 误差</a>　<a href="npu_dw_pw.html">板测利用率</a></footer></main>
+<footer><a href="../../../docs/npu/v1/npu_verification_zh.md">当前验证指南</a>　<a href="cnn_u55_nodes.csv">逐节点 CSV</a>　<a href="cnn_u55_probes.csv">用例 CSV</a>　<a href="cnn_vww_nodes.csv">VWW 误差</a>　<a href="npu_dw_pw.html">板测利用率</a></footer></main>
 <script>
 const D=__REPORT_DATA__, el=id=>document.getElementById(id), num=n=>Number(n).toLocaleString('en-US');
 const names=['ResNet8','VWW 96','DS-CNN KWS','MobileNetV1','MobileNetV2 旧版','MobileNetV2 TF2','SSD-MBV2','DeepLabV3','Inception V1','ResNet50'];

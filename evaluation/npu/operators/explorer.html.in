@@ -31,7 +31,7 @@ td:nth-child(3){color:#125870;font-weight:600}.bar{display:block;background:#448
 <main>
 <header><div><div class="tag">TANG NANO 20K　 /　 INT8　 /　 ABI v1</div>
 <h1>MobileNetV2 算子与指令检查</h1><p class="muted">5 种形状 · 3 种调度策略 · 可查看每条指令的输入、输出和 16 个字段</p></div>
-<a href="../../../docs/npu_design_zh.md">当前设计说明 ↗</a></header>
+<a href="../../../docs/npu/v1/npu_design_zh.md">当前设计说明 ↗</a></header>
 <nav>
 <label>输入尺寸 / α / 类别<select id="model"></select></label>
 <label>读写合计带宽（MB/s）<select id="bw"><option value="17.8">17.8　独占仿真</option><option value="9">9.0　争用情景</option><option value="54">54.0　假想升级</option></select></label>
@@ -48,7 +48,7 @@ td:nth-child(3){color:#125870;font-weight:600}.bar{display:block;background:#448
 <div id="detail"></div>
 <h3>描述符 · 16 × 32 bit</h3><div id="words"></div>
 </aside></div>
-<footer>此历史估算采用 27 MHz、4×4 INT8 乘加阵列。页面时间是架构估算，未计首次装载、图像输入或软件调度。流量列只计数据，方案总量含每条 64 B 指令。导出的二进制文件不含模型权重。现有位流的实际能力和时钟见<a href="../../../docs/npu_verification_zh.md">当前验证指南</a>。</footer>
+<footer>此历史估算采用 27 MHz、4×4 INT8 乘加阵列。页面时间是架构估算，未计首次装载、图像输入或软件调度。流量列只计数据，方案总量含每条 64 B 指令。导出的二进制文件不含模型权重。现有位流的实际能力和时钟见<a href="../../../docs/npu/v1/npu_verification_zh.md">当前验证指南</a>。</footer>
 </main>
 <script>
 const plans=__PROGRAMS__;

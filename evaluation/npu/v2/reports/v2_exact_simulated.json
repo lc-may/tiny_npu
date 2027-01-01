@@ -1,0 +1,33 @@
+{
+  "sources": "b97ef9d2075821a3b6fd6d2a8d5d635e873ce7175435cdb7862db8aaed2ae195",
+  "inputs": {
+    "add16_ties": "ef2f5b1a88e15e2a785bc38b3f757d970048147740a32f9378b6a51d26e86864",
+    "add16_limits": "10a6d26ff972b3aa73d2d866ff1013c4c7d62d94289d2cd521f76882ab44d3ce",
+    "resnet8__FudanPed00001__exact": "6cfb5fb0ece37462d10ac58f3f7116c9e1c64a53a9f27cb9063f699cd291ede9",
+    "resnet8__FudanPed00006__exact": "e244ed78a25f9825c25377a85c441908f2428633e6faef21e184fa26ba0a6ff2",
+    "resnet8__PennPed00002__exact": "d31251137542a107ef5bc80dc73873e8b5fa81ce7bbe2e784cce1715553ef20a",
+    "lite0__FudanPed00001__exact": "612b98b25595f44582c2a81cbf8cdd03b4708e49be92e0898ad1c7c591052dc8",
+    "lite0__FudanPed00006__exact": "07a0d2edb8fe138ed7e1e55cbd0d38ea73f0459b01ea57346c56e45086b9b059",
+    "lite0__PennPed00002__exact": "5770b759abce90e2118b76b7de3b14ba6caf99c1344ff89a09529e6bf234678c"
+  },
+  "results": {
+    "add16_ties": "11d0db8c45ea824329da0e0ac42553d7244add290048c3104799ef8a81c45a00",
+    "add16_limits": "ef54071f04499d3457cda49b1f411ad2b085f9589adc5b4c1bacb00dbe5cac32",
+    "resnet8__FudanPed00001__exact": "f10c01ed9100f092b689429e43bff4b0d1d46ddf3c85b4f36fd1a4f53a9031f7",
+    "resnet8__FudanPed00006__exact": "ecbeb3aaf3164423ec696308ee4e55eddc656c736a5170d1f1e74732ed4406ef",
+    "resnet8__PennPed00002__exact": "254dbf2f51b62e33e882ebb90f260640fe0a07eeedad557fbc1a32f5fa376232",
+    "lite0__FudanPed00001__exact": "fe54e64707b2d5bf0a255f2c1ee141b66ac90699ba0d0d1d0391e05949501b61",
+    "lite0__FudanPed00006__exact": "7cbfb7f1864dfbd1206043d8194fdfd7ecb7e905a0a1080ccb4a07480c5c89de",
+    "lite0__PennPed00002__exact": "7cbfb7f1864dfbd1206043d8194fdfd7ecb7e905a0a1080ccb4a07480c5c89de"
+  },
+  "profiles": {
+    "add16_ties": "b7f052ca6e37f43b2a6cf79e96101a86c27ce299bf836100ec86f79ceefa209a",
+    "add16_limits": "6a17dacea3f449c86d1cb867da2a5dc47b345a7ba7cfd25edec286ee02766054",
+    "resnet8__FudanPed00001__exact": "642f6fe7d7428edbb4a5ac54667077e94c156ee35a27238a1d35378e669e0815",
+    "resnet8__FudanPed00006__exact": "e04eea8a12a8677ed6dd682317dc69826c82feff94ad06002d9366f4a4fe59ed",
+    "resnet8__PennPed00002__exact": "0fe7abb240873da548bd6f2a0dde0430e86b517b9665071c728f7f96d7876cbb",
+    "lite0__FudanPed00001__exact": "0cae89e2b36eda0e39526159c778d40950c7969f5962e050c9ede5e6027fe34f",
+    "lite0__FudanPed00006__exact": "b33cd577ba3b651eb8297dc161c4e897549c175efaef92798d660cbba4ff5c9f",
+    "lite0__PennPed00002__exact": "b33cd577ba3b651eb8297dc161c4e897549c175efaef92798d660cbba4ff5c9f"
+  }
+}

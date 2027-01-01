@@ -11,8 +11,8 @@ from pathlib import Path
 import random
 import struct
 
-from tools.tinynpu.backend import A, B, BASE, C, F_ADD
-from tools.tinynpu.p7_schedule import residual_gain
+from tools.tinynpu.abi import A, B, BASE, C, F_ADD
+from tools.tinynpu.optimizations.residual_fusion import residual_gain
 
 
 OUT = Path("work/p7/sched_probe")

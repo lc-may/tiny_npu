@@ -55,7 +55,7 @@ emit("fpga/build.tcl", "probe.tcl", [
     ("if {![info exists sdram]} {set sdram 0}", f"set sdram {int(sd)}"),
     ("if {![info exists xip]} {set xip 0}", "set xip 1"),
     ("add_file ../../rtl/soc_top.sv",
-     ("add_file ../../rtl/npu/op_dispatch.sv\n" if ops else "") +
+     ("add_file ../../rtl/npu/v1/op_dispatch.sv\n" if ops else "") +
      "add_file ../../evaluation/npu/mac_probe.sv\nadd_file soc_top.sv"),
     ("add_file ../../rtl/interconnect/ahb_to_apb_bridge.sv",
      "add_file ahb_to_apb_bridge.sv"),

@@ -1,0 +1,627 @@
+{
+  "vela_table_checked": true,
+  "tiers": {
+    "primitive": 20,
+    "lut": 13,
+    "rewrite": 6,
+    "composition": 16
+  },
+  "operators": {
+    "CONV_2D": {
+      "tier": "primitive",
+      "route": "CONV3/PW/DENSE3",
+      "limit": "Static window, see geometry limits",
+      "p2": "单算子实测"
+    },
+    "DEPTHWISE_CONV_2D": {
+      "tier": "primitive",
+      "route": "DW/DW5",
+      "limit": "Depth multiplier 1",
+      "p2": "单算子实测"
+    },
+    "FULLY_CONNECTED": {
+      "tier": "primitive",
+      "route": "FC",
+      "limit": "1x1 input, aligned Cin",
+      "p2": "单算子实测"
+    },
+    "ADD": {
+      "tier": "primitive",
+      "route": "EW",
+      "limit": "Full X and RHS broadcast on H/W/C",
+      "p2": "单算子实测"
+    },
+    "SUB": {
+      "tier": "primitive",
+      "route": "EW",
+      "limit": "Full X and RHS broadcast on H/W/C",
+      "p2": "未实现"
+    },
+    "MUL": {
+      "tier": "primitive",
+      "route": "EW",
+      "limit": "Full X and RHS broadcast on H/W/C",
+      "p2": "单算子实测"
+    },
+    "MINIMUM": {
+      "tier": "primitive",
+      "route": "EW",
+      "limit": "Full X and RHS broadcast on H/W/C",
+      "p2": "未实现"
+    },
+    "MAXIMUM": {
+      "tier": "primitive",
+      "route": "EW",
+      "limit": "Full X and RHS broadcast on H/W/C",
+      "p2": "未实现"
+    },
+    "AVERAGE_POOL_2D": {
+      "tier": "primitive",
+      "route": "AVGPOOL/GAP",
+      "limit": "Local through 5x5 or global signed codes, same domain",
+      "p2": "单算子实测"
+    },
+    "MAX_POOL_2D": {
+      "tier": "primitive",
+      "route": "MAXPOOL",
+      "limit": "Local kernels through 5x5",
+      "p2": "单算子实测"
+    },
+    "MEAN": {
+      "tier": "primitive",
+      "route": "GAP",
+      "limit": "Reduce H and W together",
+      "p2": "图内验证"
+    },
+    "CONCATENATION": {
+      "tier": "primitive",
+      "route": "CONCAT",
+      "limit": "Aligned channels, matching H/W",
+      "p2": "单算子实测"
+    },
+    "SLICE": {
+      "tier": "primitive",
+      "route": "SLICE",
+      "limit": "Static contiguous aligned channels",
+      "p2": "既有路径"
+    },
+    "RESIZE_NEAREST_NEIGHBOR": {
+      "tier": "primitive",
+      "route": "UP2",
+      "limit": "Exact 2x replication",
+      "p2": "单算子实测"
+    },
+    "RESIZE_BILINEAR": {
+      "tier": "primitive",
+      "route": "BILINEAR2",
+      "limit": "Asymmetric 2x, row <=2047 words",
+      "p2": "单算子实测"
+    },
+    "RELU": {
+      "tier": "primitive",
+      "route": "CLIP",
+      "limit": "Clip codes in one quantization domain",
+      "p2": "单算子实测"
+    },
+    "RELU6": {
+      "tier": "primitive",
+      "route": "CLIP",
+      "limit": "Clip codes in one quantization domain",
+      "p2": "单算子实测"
+    },
+    "RELU_0_TO_1": {
+      "tier": "primitive",
+      "route": "CLIP",
+      "limit": "Clip codes in one quantization domain",
+      "p2": "单算子实测"
+    },
+    "RELU_N1_TO_1": {
+      "tier": "primitive",
+      "route": "CLIP",
+      "limit": "Clip codes in one quantization domain",
+      "p2": "单算子实测"
+    },
+    "SOFTMAX": {
+      "tier": "primitive",
+      "route": "SOFTMAX",
+      "limit": "1x1 vectors, scale 1/256, zero point -128",
+      "p2": "单算子实测"
+    },
+    "ABS": {
+      "tier": "lut",
+      "route": "LUT",
+      "limit": "Fixed INT8 domains, ONNX unary functions",
+      "p2": "单算子实测"
+    },
+    "HARD_SWISH": {
+      "tier": "lut",
+      "route": "LUT",
+      "limit": "Fixed INT8 domains, ONNX unary functions",
+      "p2": "单算子实测"
+    },
+    "LEAKY_RELU": {
+      "tier": "lut",
+      "route": "LUT",
+      "limit": "Fixed INT8 domains, ONNX unary functions",
+      "p2": "单算子实测"
+    },
+    "LOGISTIC": {
+      "tier": "lut",
+      "route": "LUT",
+      "limit": "Fixed INT8 domains, ONNX unary functions",
+      "p2": "单算子实测"
+    },
+    "NEG": {
+      "tier": "lut",
+      "route": "LUT",
+      "limit": "Fixed INT8 domains, ONNX unary functions",
+      "p2": "单算子实测"
+    },
+    "TANH": {
+      "tier": "lut",
+      "route": "LUT",
+      "limit": "Fixed INT8 domains, ONNX unary functions",
+      "p2": "单算子实测"
+    },
+    "ELU": {
+      "tier": "lut",
+      "route": "compile_activation",
+      "limit": "Fixed INT8 domains via the v2 LUT API",
+      "p2": "待验证"
+    },
+    "EXP": {
+      "tier": "lut",
+      "route": "compile_activation",
+      "limit": "Fixed INT8 domains via the v2 LUT API",
+      "p2": "单算子实测"
+    },
+    "GELU": {
+      "tier": "lut",
+      "route": "compile_activation",
+      "limit": "Fixed INT8 domains via the v2 LUT API",
+      "p2": "单算子实测"
+    },
+    "LOG": {
+      "tier": "lut",
+      "route": "compile_activation",
+      "limit": "Fixed INT8 domains via the v2 LUT API",
+      "p2": "单算子实测"
+    },
+    "PRELU": {
+      "tier": "lut",
+      "route": "compile_activation",
+      "limit": "Fixed INT8 domains via the v2 LUT API",
+      "p2": "单算子实测"
+    },
+    "QUANTIZE": {
+      "tier": "lut",
+      "route": "compile_activation",
+      "limit": "Fixed INT8 domains via the v2 LUT API",
+      "p2": "单算子实测"
+    },
+    "RSQRT": {
+      "tier": "lut",
+      "route": "compile_activation",
+      "limit": "Fixed INT8 domains via the v2 LUT API",
+      "p2": "单算子实测"
+    },
+    "RESHAPE": {
+      "tier": "rewrite",
+      "route": "alias",
+      "limit": "Layout-preserving NC/1x1 changes",
+      "p2": "图内验证"
+    },
+    "SQUEEZE": {
+      "tier": "rewrite",
+      "route": "alias",
+      "limit": "Static ONNX singleton axes, same NHWC4 indexing",
+      "p2": "待验证"
+    },
+    "EXPAND_DIMS": {
+      "tier": "rewrite",
+      "route": "alias",
+      "limit": "Static ONNX singleton axes, same NHWC4 indexing",
+      "p2": "待验证"
+    },
+    "SPLIT": {
+      "tier": "rewrite",
+      "route": "SLICE/view",
+      "limit": "Static aligned channels, unit step",
+      "p2": "待验证"
+    },
+    "SPLIT_V": {
+      "tier": "rewrite",
+      "route": "SLICE/view",
+      "limit": "Static aligned channels, unit step",
+      "p2": "待验证"
+    },
+    "STRIDED_SLICE": {
+      "tier": "rewrite",
+      "route": "SLICE/view",
+      "limit": "Static aligned channels, unit step",
+      "p2": "待验证"
+    },
+    "BATCH_MATMUL": {
+      "tier": "composition",
+      "route": "PW",
+      "limit": "Constant signed K by N shared across batches",
+      "p2": "未实现"
+    },
+    "SQUARED_DIFFERENCE": {
+      "tier": "composition",
+      "route": "EW SUB + LUT",
+      "limit": "Same shape and input domain, saturation proof",
+      "p2": "未实现"
+    },
+    "REDUCE_MAX": {
+      "tier": "composition",
+      "route": "MAXPOOL/LUT",
+      "limit": "H, W or both in one INT8 domain",
+      "p2": "未实现"
+    },
+    "REDUCE_MIN": {
+      "tier": "composition",
+      "route": "MAXPOOL/LUT",
+      "limit": "H, W or both in one INT8 domain",
+      "p2": "未实现"
+    },
+    "SUM": {
+      "tier": "composition",
+      "route": "DW/PW",
+      "limit": "One exact accumulator over spatial axes or C",
+      "p2": "图内验证"
+    },
+    "TRANSPOSE": {
+      "tier": "composition",
+      "route": "PW",
+      "limit": "Static aligned suffix of <=1280 bytes",
+      "p2": "主机侧"
+    },
+    "REVERSE_V2": {
+      "tier": "composition",
+      "route": "PW",
+      "limit": "Static aligned suffix of <=1280 bytes",
+      "p2": "未实现"
+    },
+    "TILE": {
+      "tier": "composition",
+      "route": "PW",
+      "limit": "Static aligned suffix of <=1280 bytes",
+      "p2": "未实现"
+    },
+    "PAD": {
+      "tier": "composition",
+      "route": "PW",
+      "limit": "INT8 constant code, REFLECT or SYMMETRIC",
+      "p2": "图内验证"
+    },
+    "PADV2": {
+      "tier": "composition",
+      "route": "PW",
+      "limit": "INT8 constant code, REFLECT or SYMMETRIC",
+      "p2": "未实现"
+    },
+    "MIRROR_PAD": {
+      "tier": "composition",
+      "route": "PW",
+      "limit": "INT8 constant code, REFLECT or SYMMETRIC",
+      "p2": "未实现"
+    },
+    "PACK": {
+      "tier": "composition",
+      "route": "CONCAT/SLICE/PW",
+      "limit": "Stack or unstack exactly two tensors",
+      "p2": "未实现"
+    },
+    "UNPACK": {
+      "tier": "composition",
+      "route": "CONCAT/SLICE/PW",
+      "limit": "Stack or unstack exactly two tensors",
+      "p2": "未实现"
+    },
+    "TRANSPOSE_CONV": {
+      "tier": "composition",
+      "route": "DENSE3 or PW+CONCAT",
+      "limit": "3x3 s1 SAME or 2x2 s2 SAME/VALID",
+      "p2": "未实现"
+    },
+    "ARG_MAX": {
+      "tier": "composition",
+      "route": "PW/EW",
+      "limit": "First maximum on C <=128, one byte in an OC4 word",
+      "p2": "主机侧"
+    },
+    "UNIDIRECTIONAL_SEQUENCE_LSTM": {
+      "tier": "composition",
+      "route": "PW/LUT/EW",
+      "limit": "Batch 1, T<=60, INT8 state, fixed scales",
+      "p2": "未实现"
+    }
+  },
+  "command_probes": 27,
+  "functional": {
+    "successes": 235,
+    "expected_errors": 12,
+    "streams_checked": true,
+    "launches": {
+      "CLIP": 1029,
+      "CONV3": 9,
+      "DW": 120,
+      "MAXPOOL": 12,
+      "GAP": 22,
+      "FC": 9,
+      "SOFTMAX": 11,
+      "PW": 179,
+      "DENSE3": 88,
+      "DW5": 12,
+      "ADD": 36,
+      "AVGPOOL": 30,
+      "LUT": 52,
+      "MUL": 9,
+      "CONCAT": 24,
+      "SLICE": 3,
+      "EW": 17,
+      "UP2": 7,
+      "MAX5": 4,
+      "IM2COL3": 1,
+      "SILU": 30,
+      "BILINEAR2": 8
+    },
+    "single_cases": {
+      "CLIP": 4,
+      "PW": 13,
+      "DENSE3": 60,
+      "DW": 22,
+      "DW5": 3,
+      "CONV3": 1,
+      "FC": 1,
+      "ADD": 3,
+      "GAP": 9,
+      "UP2": 4,
+      "CONCAT": 4,
+      "SLICE": 1,
+      "MAX5": 1,
+      "IM2COL3": 1,
+      "SILU": 1,
+      "MAXPOOL": 7,
+      "AVGPOOL": 7,
+      "LUT": 4,
+      "MUL": 6,
+      "SOFTMAX": 3,
+      "BILINEAR2": 7,
+      "EW": 1
+    },
+    "ew": {
+      "Add": 4,
+      "Mul": 6,
+      "Max": 2,
+      "Min": 2,
+      "Sub": 3
+    }
+  },
+  "extensions": {
+    "expected_cases": 31,
+    "groups": {
+      "v2_activations": 16,
+      "v2_shapes": 15
+    },
+    "expected_bytes_by_group": {
+      "v2_activations": 7936,
+      "v2_shapes": 108
+    },
+    "expected_bytes": 8044,
+    "report_checked": true,
+    "packets_checked": true,
+    "trials": 31,
+    "board_bytes": 8044
+  },
+  "math": {
+    "expected_cases": 66,
+    "groups": {
+      "v2_layout": 18,
+      "v2_reductions": 19,
+      "v2_algebra": 8,
+      "v2_tconv": 7,
+      "v2_argmax": 8,
+      "v2_lstm": 6
+    },
+    "expected_bytes_by_group": {
+      "v2_layout": 4004,
+      "v2_reductions": 272,
+      "v2_algebra": 66632,
+      "v2_tconv": 5524,
+      "v2_argmax": 640,
+      "v2_lstm": 600
+    },
+    "expected_bytes": 77672,
+    "report_checked": true,
+    "packets_checked": true,
+    "trials": 66,
+    "board_bytes": 77672
+  },
+  "avgpool": {
+    "expected_cases": 70,
+    "groups": {
+      "avg_pair": 64,
+      "avg_layer": 3,
+      "avg_net": 3
+    },
+    "expected_bytes_by_group": {
+      "avg_pair": 65536,
+      "avg_layer": 192,
+      "avg_net": 36
+    },
+    "expected_bytes": 65764,
+    "report_checked": true,
+    "packets_checked": true,
+    "trials": 70,
+    "board_bytes": 65764
+  },
+  "windows": {
+    "matched": {
+      "Conv": 28,
+      "DW": 20
+    },
+    "p7_rejected": [
+      "valid256",
+      "dil256",
+      "k5ci84",
+      "k7ci44",
+      "wide17",
+      "wide33",
+      "pad8",
+      "s3dm0",
+      "s3dm1",
+      "dw5d2w115",
+      "dw9",
+      "dw_mult2",
+      "h225",
+      "tall64",
+      "tall65"
+    ],
+    "p7_total": 36
+  },
+  "models": {
+    "vww": {
+      "litert": {
+        "max_lsb": 1,
+        "top1_matches": 3,
+        "top1_differences": []
+      },
+      "tflite_ops": 31,
+      "vela_arena": "72.73 KiB",
+      "samples": 3,
+      "trials": 9,
+      "launches": 30,
+      "command_bytes": 920,
+      "histogram": {
+        "RGB": 1,
+        "DW": 13,
+        "PW": 13,
+        "GAP": 1,
+        "FC": 1,
+        "SOFTMAX": 1
+      },
+      "residual": 0
+    },
+    "resnet8": {
+      "litert": {
+        "max_lsb": 23,
+        "top1_matches": 3,
+        "top1_differences": []
+      },
+      "tflite_ops": 16,
+      "vela_arena": "63.69 KiB",
+      "samples": 3,
+      "trials": 9,
+      "launches": 14,
+      "command_bytes": 704,
+      "histogram": {
+        "RGB": 1,
+        "DENSE": 6,
+        "DW": 2,
+        "PW": 2,
+        "GAP": 1,
+        "FC": 1,
+        "SOFTMAX": 1
+      },
+      "residual": 3
+    },
+    "kws": {
+      "litert": {
+        "max_lsb": 1,
+        "top1_matches": 5,
+        "top1_differences": []
+      },
+      "tflite_ops": 13,
+      "vela_arena": "21.78 KiB",
+      "samples": 5,
+      "trials": 15,
+      "launches": 12,
+      "command_bytes": 380,
+      "histogram": {
+        "DENSE": 1,
+        "DW": 4,
+        "PW": 4,
+        "GAP": 1,
+        "FC": 1,
+        "SOFTMAX": 1
+      },
+      "residual": 0
+    },
+    "mbv2": {
+      "litert": {
+        "max_lsb": 5,
+        "top1_matches": 3,
+        "top1_differences": []
+      },
+      "tflite_ops": 68,
+      "vela_arena": "1474.22 KiB",
+      "samples": 3,
+      "trials": 9,
+      "launches": 63,
+      "command_bytes": 2992,
+      "histogram": {
+        "RGB": 1,
+        "DW": 17,
+        "PW": 34,
+        "ADD": 8,
+        "GAP": 1,
+        "FC": 1,
+        "SOFTMAX": 1
+      },
+      "residual": 3
+    },
+    "lite0": {
+      "litert": {
+        "max_lsb": 6,
+        "top1_matches": 2,
+        "top1_differences": [
+          "FudanPed00006"
+        ]
+      },
+      "tflite_ops": 64,
+      "vela_arena": "1474.22 KiB",
+      "samples": 3,
+      "trials": 9,
+      "launches": 59,
+      "command_bytes": 2772,
+      "histogram": {
+        "RGB": 1,
+        "DW": 7,
+        "PW": 32,
+        "DW5": 9,
+        "ADD": 7,
+        "GAP": 1,
+        "FC": 1,
+        "SOFTMAX": 1
+      },
+      "residual": 2
+    }
+  },
+  "ped035": {
+    "pipe_report_checked": true,
+    "pipe_samples": 3,
+    "pipe_board_bytes": 61740,
+    "original_board_mean": 8188115.333333333,
+    "pipe_board_mean": 6839485.666666667,
+    "validation_samples": 34,
+    "validation_board_bytes": 699720,
+    "validation_board_mean": 6839709.882352941,
+    "optimized_histogram": {
+      "CONV3": 1,
+      "DW": 17,
+      "PW": 59,
+      "MAX5": 3,
+      "CONCAT": 7,
+      "UP2": 2,
+      "DENSE3": 6
+    },
+    "base_launches": 128,
+    "optimized_launches": 95,
+    "optimized_samples": 3,
+    "head_bytes": 20580,
+    "parameters_B": 382448,
+    "macs": 57792560
+  }
+}

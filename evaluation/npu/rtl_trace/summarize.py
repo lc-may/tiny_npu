@@ -28,7 +28,7 @@ def table(name, directory=OUT):
 
 
 def rows(dw_pw=False):
-    sv = (ROOT/"rtl/npu/tn_engine.sv").read_text()
+    sv = (ROOT/"rtl/npu/v1/tn_engine.sv").read_text()
     ids = {name: int(index) for block in re.findall(r"localparam \[5:0\] ([^;]+);", sv)
            for name, index in re.findall(r"([A-Z0-9_]+)=(\d+)", block)}
     groups = {k: [ids[s] for s in g.split()] for k, g in GROUPS.items()}

@@ -6,8 +6,8 @@ import subprocess
 
 import numpy as np
 
-from dv.tn_model_vectors import A, BASE, DESC
-from tools.tinynpu.p7_input import mono_layout, mono_weights, pack_mono
+from dv.tn_model_vectors import A, BASE, DESC, RUNNER
+from tools.tinynpu.optimizations.mono_input import mono_layout, mono_weights, pack_mono
 
 SOURCE = Path("work/p6/kws")
 OUT = Path("work/p7/kws")
@@ -57,7 +57,7 @@ def main():
             for path, data in zip(paths, inputs):
                 path.write_bytes(data)
             trace = dst.with_suffix(".reference.tensors")
-            proc = subprocess.run(["work/tn_model_p6/reference_runner", *paths[:2], "-", paths[2], trace],
+            proc = subprocess.run([RUNNER, *paths[:2], "-", paths[2], trace],
                                   env=dict(os.environ, TN_MODEL_STATS="1"), capture_output=True, check=True)
             gold = src.with_suffix(".gold").read_bytes()
             if trace.read_bytes() != expected or proc.stdout[A-BASE:A-BASE+len(gold)] != gold:

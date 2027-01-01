@@ -4,6 +4,12 @@
  * The host supplies the image, packed weights and command list only. */
 #include "tiny_npu.h"
 #include "tiny_npu_hybrid.h"
+#ifdef TN_V2
+#include "tn2_submit.h"
+#define IMAGE_END TN_B  /* Full 1.25 MiB A slot, exclusive of B. */
+#else
+#define IMAGE_END (TN_A + 224u*224u*4u)
+#endif
 #include "board.h"
 #include "soc_map.h"
 #define NOW (*(volatile uint32_t *)TIMER_BASE)
@@ -43,7 +49,11 @@ void tn_board_test(void) {
         for (int j=0;j<8;j++) v=(v>>1)^((v&1) ? 0xedb88320u : 0u);
         lut[i]=v;
     }
+#ifdef TN_V2
+    uart_puts("TNV2\n");
+#else
     uart_puts("YOLO1\n");
+#endif
     unsigned sync=receive();
     if (sync=='F') { DIV=53; delay(); } // 27 MHz / (53+1) = 500 kbaud
     else if (sync!='S') board_panic();
@@ -54,6 +64,14 @@ void tn_board_test(void) {
             while (!TX_READY) {}
             DIV=234; delay(); return;
         }
+#ifdef TN_V2
+        if (cmd=='V') {
+            tn_report r={0};
+            unsigned words=get32();
+            unsigned start=NOW;
+            int rc=tn2_submit(TN_LIST,words);
+            if (!rc) rc=tn_wait(270000000u,&r);
+#else
         if (cmd=='P') {
             // Run the same list one descriptor at a time, retaining all
             // feature slots. UART and CPU waits are outside NPU cycles.
@@ -99,11 +117,17 @@ void tn_board_test(void) {
                 rc=tn_submit(TN_LIST,count);
                 if (!rc) rc=tn_wait(270000000u,&r);
             }
+#endif
             unsigned ticks=NOW-start;
             put32((uint32_t)rc); put32(r.status); put32(r.index);
             put32(r.clocks); put32(r.fetch_clocks); put32(r.exec_clocks);
             put32(r.read_words); put32(r.write_words); put32(r.clock_hz); put32(ticks);
+#ifdef TN_V2
+            // A rejected command is observable and leaves the next task usable.
+            if (rc && rc!=TN_FAILED) board_panic();
+#else
             if (rc) board_panic();
+#endif
             continue;
         }
         unsigned off=get32(), len=get32();
@@ -111,7 +135,7 @@ void tn_board_test(void) {
         volatile uint32_t *p=(volatile uint32_t *)(SDRAM_BASE+off);
         unsigned words=len/4;
         if (cmd=='W') {
-            if (off+len>TN_A-SDRAM_BASE+224*224*4 &&
+            if (off+len>IMAGE_END-SDRAM_BASE &&
                 !(off==TN_C-SDRAM_BASE && len<=TN_YOLO_SLOT_BYTES) &&
                 !(off>=TN_PARAM2-SDRAM_BASE && off+len<=TN_LIST-SDRAM_BASE) &&
                 !(off>=TN_LIST-SDRAM_BASE && off+len<=TN_YOLO_SCRATCH-SDRAM_BASE)) board_panic();

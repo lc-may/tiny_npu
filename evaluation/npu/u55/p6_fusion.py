@@ -1,4 +1,4 @@
-"""Inspect U55 compute starts for the 7x7 residuals in p6_selftest.
+"""Inspect U55 compute starts for the 7x7 residuals in conv_window_selftest.
 
 Run with the environment from evaluation/npu/u55/requirements.txt:
   "$U55_PY" -B evaluation/npu/u55/p6_fusion.py
@@ -46,7 +46,7 @@ def model(dw, length):
                "DepthwiseConv2DOptions" if dw else "Conv2DOptions", options)
     g = m.subgraphs[0]
     for i in range(1, length):
-        # Match p6_selftest.fixture: ADD(mid, x) for DW, ADD(x, mid) for Conv.
+        # Match conv_window_selftest.fixture: ADD(mid, x) for DW, ADD(x, mid) for Conv.
         stage = single("ADD", [t, t], "AddOptions") if i == 1 else single("RELU", [t])
         src = stage.subgraphs[0]
         out = src.tensors[src.outputs[0]]

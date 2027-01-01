@@ -1,0 +1,67 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=67E1A84EB8AE502F615EA9D06EA0D3B49F346D5CCFDCF9B9D6C52FDBCA398712 repeat=1
+firmware_sha256=7e36ce719baa32159376f8f0004c9964a709fe3f8de7c407faa9c4140a21b53a
+simulation_sha256=A4F0C1E62756D24F7A6A5E65BB90D2AC0984054AAD5FBE39A8CFA3EF8F7EAD34
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W split_set32.rgbx addr=0x30390000 bytes=4 crc=98D00893 PASS
+W split_set32.cmd addr=0x30750000 bytes=76 crc=E87B99A6 PASS
+split_set32-npu rc=0 status=2 index=0 cycles=99 fetch=71 exec=27 reads=1 writes=1 hz=54000000 cpu_ticks=281
+head stride=0 bytes=4 crc=8BE0B93E
+split_set32-npu matched=4 bytes PASS
+W fresh_registers.cmd addr=0x30750000 bytes=8 crc=21E3A3D4 PASS
+fresh_registers-npu rc=4294967293 status=772 index=0 cycles=12 fetch=11 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+fresh_registers-npu expected error PASS
+W max_stream.rgbx addr=0x30390000 bytes=4 crc=98D00893 PASS
+W max_stream.cmd addr=0x30750000 bytes=65536 crc=BAE08460 PASS
+max_stream-npu rc=0 status=2 index=1023 cycles=85481 fetch=56685 exec=27772 reads=1024 writes=1024 hz=54000000 cpu_ticks=42962
+head stride=0 bytes=4 crc=8BE0B93E
+max_stream-npu matched=4 bytes PASS
+W launch_limit.rgbx addr=0x30390000 bytes=4 crc=98D00893 PASS
+W launch_limit.cmd addr=0x30750000 bytes=4172 crc=0C57B31C PASS
+launch_limit-npu rc=4294967293 status=516 index=1024 cycles=32387 fetch=3593 exec=27770 reads=1024 writes=1024 hz=54000000 cpu_ticks=16391
+head stride=0 bytes=4 crc=8BE0B93E
+launch_limit-npu matched=4 bytes PASS
+launch_limit-npu expected error PASS
+W end_only.cmd addr=0x30750000 bytes=4 crc=9CF92D00 PASS
+end_only-npu rc=4294967293 status=516 index=0 cycles=10 fetch=10 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+end_only-npu expected error PASS
+W late_error.rgbx addr=0x30390000 bytes=4 crc=98D00893 PASS
+W late_error.cmd addr=0x30750000 bytes=80 crc=D99CD0CD PASS
+late_error-npu rc=4294967293 status=516 index=1 cycles=100 fetch=72 exec=27 reads=1 writes=1 hz=54000000 cpu_ticks=278
+head stride=0 bytes=4 crc=8BE0B93E
+late_error-npu matched=4 bytes PASS
+late_error-npu expected error PASS
+W missing_end.rgbx addr=0x30390000 bytes=4 crc=98D00893 PASS
+W missing_end.cmd addr=0x30750000 bytes=72 crc=DBC7CF4E PASS
+missing_end-npu rc=4294967293 status=516 index=1 cycles=97 fetch=69 exec=27 reads=1 writes=1 hz=54000000 cpu_ticks=278
+head stride=0 bytes=4 crc=8BE0B93E
+missing_end-npu matched=4 bytes PASS
+missing_end-npu expected error PASS
+W truncated_set32.cmd addr=0x30750000 bytes=4 crc=A121B8D7 PASS
+truncated_set32-npu rc=4294967293 status=516 index=0 cycles=11 fetch=11 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+truncated_set32-npu expected error PASS
+W reserved_register.cmd addr=0x30750000 bytes=8 crc=69799DE7 PASS
+reserved_register-npu rc=4294967293 status=516 index=0 cycles=11 fetch=11 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+reserved_register-npu expected error PASS
+W reserved_bits.cmd addr=0x30750000 bytes=12 crc=80232E61 PASS
+reserved_bits-npu rc=4294967293 status=516 index=0 cycles=12 fetch=12 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+reserved_bits-npu expected error PASS
+W bad_address.cmd addr=0x30750000 bytes=76 crc=66392898 PASS
+bad_address-npu rc=4294967293 status=772 index=0 cycles=70 fetch=69 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+bad_address-npu expected error PASS
+W in_place.cmd addr=0x30750000 bytes=80 crc=47C05DFD PASS
+in_place-npu rc=4294967293 status=1028 index=0 cycles=83 fetch=72 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+in_place-npu expected error PASS
+W wrong_abi.cmd addr=0x30750000 bytes=64 crc=60295F7B PASS
+wrong_abi-npu rc=4294967293 status=516 index=0 cycles=25 fetch=25 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+wrong_abi-npu expected error PASS
+W bad_opcode.cmd addr=0x30750000 bytes=76 crc=86D09124 PASS
+bad_opcode-npu rc=4294967293 status=516 index=0 cycles=70 fetch=69 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+bad_opcode-npu expected error PASS
+W recovered.rgbx addr=0x30390000 bytes=4 crc=98D00893 PASS
+W recovered.cmd addr=0x30750000 bytes=76 crc=E87B99A6 PASS
+recovered-npu rc=0 status=2 index=0 cycles=99 fetch=71 exec=27 reads=1 writes=1 hz=54000000 cpu_ticks=281
+head stride=0 bytes=4 crc=8BE0B93E
+recovered-npu matched=4 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

@@ -14,13 +14,14 @@ export TN_PACKED=1 TN_DUMP_TENSORS=1 TN_HYBRID=0 TN_DUMP_SDRAM=0
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 mkdir -p work/p7
 bash dv/run_tn_model.sh
-"$py" -B -m tools.tinynpu.p7_ew_selftest
-"$py" -B -m tools.tinynpu.p7_selftest
+"$py" -B -m tools.tinynpu.elementwise_selftest
+"$py" -B -m tools.tinynpu.window_rewrite_selftest
 "$py" -B -m dv.p7_cost
 graphs=$(mktemp -d work/p7/ptq-XXXXXXXX)
-"$py" -B -m tools.tinynpu.p7_graphs --out "$graphs/graphs"
+"$py" -B -m tools.tinynpu.graph_coverage --out "$graphs/graphs"
 echo "$graphs/graphs" >work/p7/latest_graphs.txt
-lists=(work/p7/{ew,windows,sched_probe}/*.cmd)
+compiler_lists=(work/compiler/{elementwise,window_rewrite}/*.cmd work/compiler/elementwise/guards/wide_add.cmd)
+lists=("${compiler_lists[@]}" work/p7/sched_probe/*.cmd)
 if [[ ${1:-} == --models ]]; then
     # Regenerate comparison programs from the same source weights and inputs.
     "$py" -B -m dv.p5_ped
@@ -45,7 +46,7 @@ PYTHON
 [[ ${#view_lists[@]} -gt 0 ]] || exit 1
 lists+=("${view_lists[@]}")
 bash dv/run_npu.sh "${lists[@]}" >work/p7/rtl.log 2>&1 || { tail -20 work/p7/rtl.log; exit 1; }
-for path in work/p7/{ew,windows}/*.cmd; do
+for path in "${compiler_lists[@]}"; do
     cmp "$path.tensors" "${path%.cmd}.reference.tensors"
 done
 "$py" -B -m dv.p7_cost --check

@@ -1,0 +1,56 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=3545C8296EDF347AC31A836E7940F6051F966E4D30DD4A278D7ECA319B818212 repeat=1
+firmware_sha256=7e36ce719baa32159376f8f0004c9964a709fe3f8de7c407faa9c4140a21b53a
+simulation_sha256=48F74BAF578874A7F6E147F55038C80776C26313B4F8BA5D2682FE6DA279634A
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W ped035.params addr=0x30000000 bytes=382448 crc=B345DDBA PASS
+C ped035.params addr=0x30000000 bytes=382448 crc=B345DDBA PASS
+W FudanPed00001.rgbx addr=0x30390000 bytes=200704 crc=D2F970FD PASS
+W ped035.cmd addr=0x30750000 bytes=3252 crc=557B6B62 PASS
+ped035__FudanPed00001-npu rc=0 status=2 index=94 cycles=8188202 fetch=2800 exec=8185307 reads=1118206 writes=756511 hz=54000000 cpu_ticks=4094295
+head stride=8 bytes=2048 crc=29A90FCB
+head stride=8 bytes=2048 crc=56A26D8A
+head stride=8 bytes=2048 crc=3D43832C
+head stride=8 bytes=2048 crc=1DB1C74B
+head stride=8 bytes=2048 crc=ACE1ECB1
+head stride=8 bytes=2048 crc=14692F2B
+head stride=8 bytes=2048 crc=86F604FF
+head stride=8 bytes=1344 crc=C48666C0
+head stride=16 bytes=2048 crc=9BC22E2B
+head stride=16 bytes=1872 crc=6901ADCC
+head stride=32 bytes=980 crc=DB5FA633
+ped035__FudanPed00001-npu matched=20580 bytes PASS
+C ped035.params addr=0x30000000 bytes=382448 crc=B345DDBA PASS
+W FudanPed00006.rgbx addr=0x30390000 bytes=200704 crc=3D0E81C4 PASS
+W ped035.cmd addr=0x30750000 bytes=3252 crc=557B6B62 PASS
+ped035__FudanPed00006-npu rc=0 status=2 index=94 cycles=8188194 fetch=2800 exec=8185299 reads=1118206 writes=756511 hz=54000000 cpu_ticks=4094295
+head stride=8 bytes=2048 crc=3E4B0294
+head stride=8 bytes=2048 crc=0D07AEBE
+head stride=8 bytes=2048 crc=23366878
+head stride=8 bytes=2048 crc=B39D9537
+head stride=8 bytes=2048 crc=760E6AD9
+head stride=8 bytes=2048 crc=9A047F1D
+head stride=8 bytes=2048 crc=F0917C55
+head stride=8 bytes=1344 crc=1726B55B
+head stride=16 bytes=2048 crc=FA15BD0D
+head stride=16 bytes=1872 crc=2316F7A3
+head stride=32 bytes=980 crc=0BE5B698
+ped035__FudanPed00006-npu matched=20580 bytes PASS
+C ped035.params addr=0x30000000 bytes=382448 crc=B345DDBA PASS
+W PennPed00002.rgbx addr=0x30390000 bytes=200704 crc=8053D1B3 PASS
+W ped035.cmd addr=0x30750000 bytes=3252 crc=557B6B62 PASS
+ped035__PennPed00002-npu rc=0 status=2 index=94 cycles=8187950 fetch=2800 exec=8185055 reads=1118206 writes=756511 hz=54000000 cpu_ticks=4094172
+head stride=8 bytes=2048 crc=588C2EC0
+head stride=8 bytes=2048 crc=6A95D794
+head stride=8 bytes=2048 crc=58FA0FD1
+head stride=8 bytes=2048 crc=D75E2330
+head stride=8 bytes=2048 crc=93A855C0
+head stride=8 bytes=2048 crc=9D139A06
+head stride=8 bytes=2048 crc=48F65E07
+head stride=8 bytes=1344 crc=A79F8CFF
+head stride=16 bytes=2048 crc=056164EC
+head stride=16 bytes=1872 crc=FF317068
+head stride=32 bytes=980 crc=C2BA2404
+ped035__PennPed00002-npu matched=20580 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

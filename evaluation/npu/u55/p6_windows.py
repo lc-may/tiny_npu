@@ -4,10 +4,10 @@ Run from the repository root, using separate ONNX and Vela Python environments:
   "$TN_PY" -B evaluation/npu/u55/p6_windows.py --vela-python "$U55_PY" --rtl --board work/p6/board/runs.csv
 
 CSV goes to stdout. Omit --rtl to run without the P6 BL4 traces and
-work/p6/stream.log. Use tools/tinynpu/requirements.txt for the ONNX
+work/p6/stream.log. Use tools/tinynpu/v1/requirements.txt for the ONNX
 environment and evaluation/npu/u55/requirements.txt for Vela.
-P5/P6 counts are ONNX lowering results, including any decomposition. The
-P6 WINDOW cycles and LiteRT deltas refer to explicit-window descriptors from
+The ONNX columns report the opcode selected by the current compiler.
+WINDOW cycles and LiteRT deltas refer to explicit-window descriptors from
 dv.p6_vectors. Their INT8 weights, scales and inputs are shared with TFLite,
 while ONNX uses the same source filters followed by independent PTQ.
 The optional board columns compare explicit and ONNX-selected paths at 54 MHz.
@@ -54,7 +54,9 @@ def fixtures():
 
 
 def tiny_rows(folder, rtl):
-    from tools.tinynpu import p6_selftest as test
+    from tools.tinynpu import conv_window_selftest as test
+    from tools.tinynpu.abi import F_WINDOW, OP_NAMES
+
     sample = np.random.default_rng(123).uniform(-6, 6, (1, 16, 16, 16)).astype(np.float32)
     # Include the C11 vs NumPy check of the ONNX-generated program for each row.
     with redirect_stdout(sys.stderr):
@@ -72,20 +74,13 @@ def tiny_rows(folder, rtl):
             raise ValueError(f"ONNX grid mismatch: {name}")
 
         path = folder / item["case"]
-        model = test.load_model(path.with_suffix(".onnx"))
-        ranges = test.calibrate(model, sample)
-        try:
-            legacy = test.compile_ir(*test.lower(model, ranges, window_fast=True))["commands"]
-        except ValueError:
-            legacy = b""
-        p5_ops = [test.OP_NAMES[d[0] & 255] for d in DESC.iter_unpack(legacy)]
-        p6 = DESC.unpack(path.read_bytes())
-        if (int(item["legacy"]) != bool(p5_ops) or test.OP_NAMES[p6[0] & 255] != item["p6"]
-                or f"{p6[10]}x{p6[11]}x{p6[9]}" != meta["output"]):
+        cmd = DESC.unpack(path.read_bytes())
+        if (OP_NAMES[cmd[0] & 255] != item["op"]
+                or bool(cmd[0] & F_WINDOW) != int(item["window"])
+                or f"{cmd[10]}x{cmd[11]}x{cmd[9]}" != meta["output"]):
             raise ValueError(f"Inconsistent lowering result: {name}")
-        row = dict(case=name, **meta, p5_supported=int(bool(p5_ops)), p5_commands=len(p5_ops),
-                   p5_ops="+".join(p5_ops), p6_supported=1, p6_commands=1, p6_op=item["p6"],
-                   p6_onnx_window=int(item["window"]), weights_sha256=sha256(weights.tobytes()).hexdigest())
+        row = dict(case=name, **meta, commands=1, op=item["op"], onnx_window=int(item["window"]),
+                   weights_sha256=sha256(weights.tobytes()).hexdigest())
         if rtl:
             for file, data in case.inputs():
                 if file.read_bytes() != data:
@@ -96,7 +91,7 @@ def tiny_rows(folder, rtl):
             if (n != 1 or size != len(case.trace[0]) or line not in stream_log
                     or cmd.with_suffix(".cmd.tensors").read_bytes() != case.trace[0]):
                 raise ValueError(f"BL4 replay mismatch: {name}")
-            row.update(p6_explicit_window_rtl_cycles=cycles)
+            row.update(explicit_window_rtl_cycles=cycles)
         yield row
 
 
@@ -148,7 +143,7 @@ def compile_vela(fixture, config):
 
 def board_cycles(path, rows):
     """Only accept a complete set of verified p6_board captures."""
-    suites = {"p6_onnx": "p6_onnx_board_cycles", "p6_p6": "p6_explicit_window_board_cycles"}
+    suites = {"p6_onnx": "onnx_board_cycles", "p6_p6": "explicit_window_board_cycles"}
     results = {}
     with path.open() as stream:
         for record in csv.DictReader(stream):

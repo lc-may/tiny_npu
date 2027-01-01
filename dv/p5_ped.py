@@ -10,9 +10,9 @@ from collections import defaultdict
 from pathlib import Path
 import struct
 
-from dv.tn_model_vectors import A, B, C, SCRATCH, SILU
+from dv.tn_model_vectors import A, B, C, FOLDER as MODEL_INPUTS, SCRATCH, SILU
 
-SOURCE = Path("work/p1/tn_model_p6/ped035.cmd")
+SOURCE = MODEL_INPUTS / "ped035.cmd"
 FOLDER = Path("work/p5/ped")
 DESC = struct.Struct("<16I")
 VIEW = 1 << 11

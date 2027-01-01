@@ -12,13 +12,12 @@ import struct
 import subprocess
 from zlib import crc32
 
-from dv.tn_model_vectors import A, B, BASE, DESC, LIST, packet
+from dv.tn_model_vectors import A, B, BASE, DESC, LIST, RUNNER, packet
 
 SOURCE = Path("work/p1/u55_32_npu")
 if not SOURCE.exists() and Path("work/p1/u55_32_p4").is_dir():
     SOURCE = Path("work/p1/u55_32_p4")  # Read-only fallback for archived fixtures.
 FOLDER = Path("work/p6/kws")
-RUNNER = Path("work/tn_model_p6/reference_runner")
 WINDOW = 1 << 12
 IM2COL_BYTES = 25 * 5 * 40
 

@@ -8,18 +8,18 @@ from pathlib import Path
 import subprocess
 
 from dv.p5_board import records, upload
-from dv.tn_model_vectors import A, BASE, DESC, LIST, P1_ROOT, capture_dir
+from dv.tn_model_vectors import A, BASE, DESC, LIST, P1_ROOT, RUNNER, capture_dir
 
 ROOT = Path("work/p7")
 MODELS = ("resnet8", "vww", "mbv2", "lite0")
 # Two passes on each of three photos. Short tests provide extra repeats.
 REPEATS = {**dict.fromkeys(MODELS, 2), "kws": 3, "view": 1, "ew": 1, "windows": 1}
-RUNNER = "work/tn_model_p6/reference_runner"
 
 
 def specs(group):
     """Yield name, source command, output regions (None = final contiguous result)."""
-    folder = ROOT / group
+    folder = {"ew": Path("work/compiler/elementwise"),
+              "windows": Path("work/compiler/window_rewrite")}.get(group, ROOT / group)
     if group in MODELS:
         for row in csv.DictReader((ROOT / "models/stats.csv").read_text().splitlines()):
             if row["model"] != group:
@@ -91,7 +91,7 @@ def collect(groups, tag=None):
     for group in groups:
         directory = P1_ROOT / ("p7_" + group)
         plan = json.loads((directory / "plan.json").read_text())
-        board = capture_dir(directory, tag)
+        board = capture_dir(directory, tag, archive="p2_p6")
         runs = list(records(directory, board, repeat=REPEATS[group]))
         log = (board / "uart.log").read_text()
         header = log.splitlines()

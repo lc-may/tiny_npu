@@ -15,7 +15,7 @@ from zlib import crc32
 from dv.p5_compare import ROOT, counters
 from dv.p5_ped import SOURCE
 from dv.p5_vectors import cases
-from dv.tn_model_vectors import A, BASE, C, DESC, LIST, P1_ROOT, capture_dir, packet
+from dv.tn_model_vectors import A, BASE, C, DESC, LIST, MODEL_DIR, P1_ROOT, RUNNER, capture_dir, packet
 
 PHOTOS = ("FudanPed00001", "FudanPed00006", "PennPed00002")
 LEGACY = SOURCE.parent
@@ -78,7 +78,7 @@ def detector(folder, photos):
         if file.stat().st_size != 224 * 224 * 4:
             raise ValueError(file)
         # Independent scalar implementation of the original 128 commands.
-        gold = subprocess.check_output(["work/tn_model_p6/ped_ref", SOURCE, params, *args, file])
+        gold = subprocess.check_output([MODEL_DIR / "ped_ref", SOURCE, params, *args, file])
         if sample == "synthetic" and gold != (LEGACY / "ped035.gold").read_bytes():
             raise ValueError("Detector scalar/C11 mismatch")
         image = upload(folder, sample + ".rgbx", file.read_bytes(), A)
@@ -106,7 +106,7 @@ def check_model(folder, plan, case, gold):
         part = case.get(key, plan.get(key))
         return folder / part["file"] if part else "-"
 
-    result = subprocess.run(["work/tn_model_p6/reference_runner", file("cmd"), file("params"),
+    result = subprocess.run([RUNNER, file("cmd"), file("params"),
                              file("params2"), file("image"), os.devnull],
                             env=dict(os.environ, TN_MODEL_STATS="1"), check=True, capture_output=True)
     heads = bytearray()

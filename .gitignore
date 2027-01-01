@@ -6,6 +6,7 @@
 /fpga/xip/
 /fpga/sdram/
 /fpga/npu/
+/fpga/npu_v2/
 /fpga/npu32/
 /fpga/yolo/
 /fpga/yolo32/

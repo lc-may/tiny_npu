@@ -11,7 +11,7 @@ if [[ -x "$rv" ]]; then
     echo "PASS RV32IMC descriptor layout"
 fi
 iverilog -g2012 -DTANG_NPU -s tb_dispatch -o "$out/tb.vvp" rtl/memory/tn_sdram_bl4.sv rtl/memory/ahb_sdram.sv \
-    rtl/npu/op_dispatch.sv "$op/tb_dispatch.sv"
+    rtl/npu/v1/op_dispatch.sv "$op/tb_dispatch.sv"
 for key in 224_a1.00_c1000 160_a0.50_c1000 128_a0.50_c1000 96_a0.35_c1000 96_a0.35_c10; do
     p="$out/vectors/$key"
     "$out/ref" "${p}_explicit.cmd" "${p}_clip.cmd" "${p}_fused.cmd"

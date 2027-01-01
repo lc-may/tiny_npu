@@ -1,0 +1,25 @@
+v2_pipe_full 247 trials 954444 output bytes
+v2_pipe_bench 51 trials 18360 output bytes
+v2_pipe_yolo 3 trials 61740 output bytes
+v2_yolo_all 34 trials 699720 output bytes
+v2_pruned 9 trials 36 output bytes
+v2_extensions 31 trials 8044 output bytes
+v2_math 66 trials 77672 output bytes
+v2_avgpool 70 trials 65764 output bytes
+Verified local packets, C/DV records, profiles and raw FPGA outputs
+Verified all 65536 signed INT8 averages, 3 ResNet8 pools and 3 graph variants
+vww  22/30 groups over Deep
+resnet8  7/12 groups over Deep
+mbv2  33/62 groups over Deep
+lite0  21/59 groups over Deep
+kws  10/12 groups over Deep
+Groups above Deep 93 / 175
+vww mean 669962.1111 max 669987 Deep 688201 High End 683885 ratio 0.973498
+resnet8 mean 693160.4444 max 693212 Deep 706123 High End 705230 ratio 0.981643
+mbv2 mean 20368081.2222 max 20368139 Deep 24603652 High End 22962140 ratio 0.827848
+lite0 mean 24155710.1111 max 24155742 Deep 30327896 High End 28644550 ratio 0.796485
+kws mean 249519.6 max 249603 Deep 251647 High End 250306 ratio 0.991546
+ped035 Deep 8827575 FPGA mean 6839709.8824 max 6839925
+ped035 High_End 8790603 FPGA mean 6839709.8824 max 6839925
+Verified 511 FPGA trials
+PASS five P7 models and matched-weight ped035 against Vela Deep and High End cycle estimates.

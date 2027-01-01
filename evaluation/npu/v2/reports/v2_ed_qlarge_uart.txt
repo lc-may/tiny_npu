@@ -1,0 +1,47 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=C3192D48D0833EFB7686DA720212D10934C2B44D813836F5F52D55E8D1CE4B9A repeat=1
+firmware_sha256=94985e395b41944c0778bb6e6f45e461afade2d85cefdf8bd9b43c95179e833b
+simulation_sha256=5DF27B51C8000ED455B4600C08D424486AB92043DCA92CFAB8910D6A9355D27B
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W p4_human_face_feat_mbf_s8_v1.params addr=0x30000000 bytes=3693504 crc=19836F98 PASS
+W p4_human_face_feat_mbf_s8_v1.params2 addr=0x30630000 bytes=404480 crc=B24C7525 PASS
+W p4_human_face_feat_mbf_s8_v1.image addr=0x30390000 bytes=50176 crc=874ECECD PASS
+W p4_human_face_feat_mbf_s8_v1.cmd addr=0x30750000 bytes=5468 crc=5460239E PASS
+p4_human_face_feat_mbf_s8_v1-npu rc=0 status=2 index=168 cycles=63199475 fetch=4703 exec=63194603 reads=8749844 writes=3684708 hz=54000000 cpu_ticks=31599965
+head stride=1 bytes=512 crc=7E4A65D6
+p4_human_face_feat_mbf_s8_v1-npu matched=512 bytes PASS
+W p4_human_face_feat_mfn_s8_v1.params addr=0x30000000 bytes=1392896 crc=220A8113 PASS
+W p4_human_face_feat_mfn_s8_v1.image addr=0x30390000 bytes=50176 crc=874ECECD PASS
+W p4_human_face_feat_mfn_s8_v1.cmd addr=0x30750000 bytes=5688 crc=BF95ED8A PASS
+p4_human_face_feat_mfn_s8_v1-npu rc=0 status=2 index=163 cycles=42222688 fetch=4895 exec=42217629 reads=4640992 writes=2888512 hz=54000000 cpu_ticks=21111550
+head stride=1 bytes=512 crc=EBFAB725
+p4_human_face_feat_mfn_s8_v1-npu matched=512 bytes PASS
+W s3_human_face_feat_mbf_s8_v1.params addr=0x30000000 bytes=3693504 crc=7BEA870B PASS
+W s3_human_face_feat_mbf_s8_v1.params2 addr=0x30630000 bytes=404480 crc=DE570625 PASS
+W s3_human_face_feat_mbf_s8_v1.image addr=0x30390000 bytes=50176 crc=874ECECD PASS
+W s3_human_face_feat_mbf_s8_v1.cmd addr=0x30750000 bytes=5468 crc=5460239E PASS
+s3_human_face_feat_mbf_s8_v1-npu rc=0 status=2 index=168 cycles=63199483 fetch=4703 exec=63194611 reads=8749844 writes=3684708 hz=54000000 cpu_ticks=31599965
+head stride=1 bytes=512 crc=FA1200B6
+s3_human_face_feat_mbf_s8_v1-npu matched=512 bytes PASS
+W s3_human_face_feat_mfn_s8_v1.params addr=0x30000000 bytes=1392896 crc=36F4356B PASS
+W s3_human_face_feat_mfn_s8_v1.image addr=0x30390000 bytes=50176 crc=874ECECD PASS
+W s3_human_face_feat_mfn_s8_v1.cmd addr=0x30750000 bytes=5688 crc=BF95ED8A PASS
+s3_human_face_feat_mfn_s8_v1-npu rc=0 status=2 index=163 cycles=42222686 fetch=4895 exec=42217627 reads=4640992 writes=2888512 hz=54000000 cpu_ticks=21111550
+head stride=1 bytes=512 crc=20B95676
+s3_human_face_feat_mfn_s8_v1-npu matched=512 bytes PASS
+W p4_imagenet_cls_mobilenetv2_s8_v1.params addr=0x30000000 bytes=3727520 crc=25EC550C PASS
+W p4_imagenet_cls_mobilenetv2_s8_v1.params2 addr=0x30630000 bytes=358528 crc=FABCBEBA PASS
+W p4_imagenet_cls_mobilenetv2_s8_v1.image addr=0x30390000 bytes=200704 crc=BC6A80C6 PASS
+W p4_imagenet_cls_mobilenetv2_s8_v1.cmd addr=0x30750000 bytes=2512 crc=85AE4056 PASS
+p4_imagenet_cls_mobilenetv2_s8_v1-npu rc=0 status=2 index=67 cycles=21581901 fetch=2165 exec=21579668 reads=4171416 writes=1739090 hz=54000000 cpu_ticks=10791153
+head stride=1 bytes=1000 crc=687713D2
+p4_imagenet_cls_mobilenetv2_s8_v1-npu matched=1000 bytes PASS
+W s3_imagenet_cls_mobilenetv2_s8_v1.params addr=0x30000000 bytes=3727776 crc=DC170EF3 PASS
+W s3_imagenet_cls_mobilenetv2_s8_v1.params2 addr=0x30630000 bytes=358528 crc=901A833E PASS
+W s3_imagenet_cls_mobilenetv2_s8_v1.image addr=0x30390000 bytes=200704 crc=BC6A80C6 PASS
+W s3_imagenet_cls_mobilenetv2_s8_v1.cmd addr=0x30750000 bytes=2540 crc=F4690BE3 PASS
+s3_imagenet_cls_mobilenetv2_s8_v1-npu rc=0 status=2 index=68 cycles=21692114 fetch=2185 exec=21689860 reads=4176184 writes=1743794 hz=54000000 cpu_ticks=10846257
+head stride=1 bytes=1000 crc=0A2FB093
+s3_imagenet_cls_mobilenetv2_s8_v1-npu matched=1000 bytes PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

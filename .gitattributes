@@ -4,3 +4,6 @@ third_party/** -text linguist-vendored
 # These run under Linux or WSL, and CRLF breaks them on a Windows checkout.
 *.sh text eol=lf
 sdk/Makefile text eol=lf
+
+# FPGA UART logs bind the exact SHA-256 of each simulation record.
+evaluation/npu/v2/reports/*_simulated.json text eol=lf
