@@ -39,7 +39,11 @@ module ibex_ahb_cpu (
         .RV32M   (ibex_pkg::RV32MSlow),
         .RV32B   (ibex_pkg::RV32BNone),
         .RV32ZC  (ibex_pkg::RV32Zca),
+`ifdef TN_V2_FPGA_RF
+        .RegFile (ibex_pkg::RegFileFPGA)
+`else
         .RegFile (ibex_pkg::RegFileFF)
+`endif
     ) u_ibex (
         .clk_i                   (clk_i),
         .rst_ni                  (rst_ni),

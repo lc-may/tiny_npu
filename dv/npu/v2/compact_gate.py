@@ -447,7 +447,8 @@ def check_resources(build):
         and 0 < blocks <= int(build["BSRAM"])
         and 0 < regs <= int(build["Register"])
         and min(counts.values()) >= 0
-        and 0 < ssram == n["npu_ssram_count"] == int(build["SSRAM"])
+        and 0 < ssram == n["npu_ssram_count"]
+        and int(build["SSRAM"]) - ssram in (0, 24)
         and n["npu_ssram_payload_bytes"] == payload
         and n["npu_ssram_upper_bytes"] == ssram * 8
         and n["npu_bsram_bytes"] == blocks * resources.BLOCK_BYTES

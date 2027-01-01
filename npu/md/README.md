@@ -1,5 +1,7 @@
 # TinyNPU v2 开发计划与 Arm Ethos-U55-32 ISA 对照
 
+> **ESP-DL 优化**　[P0 的 PReLU、张量视图与 LUT 融合](../../docs/npu/v2/espdl_p0_zh.md)。各阶段使用独立的编译包和测试记录。
+
 > **ESP-DL 移植**　[31 份通过 C、DV 和 FPGA 三端验证](../../docs/npu/v2/espdl_board_zh.md)，与 49 条官方计时关联。[55 份模型的转换与验证](../../docs/npu/v2/espdl_zh.md)包含 [DL 转 TinyNPU v2 工具](../../tools/tinynpu/v2/espdl/README.md)、[逐模型对照](../../evaluation/npu/v2/reports/espdl_compare.csv)及[受阻模型与 RTL 分析](../../docs/npu/v2/espdl_rtl_zh.md)。
 
 > **紧凑版进展**　[最新实现与验证](../../docs/npu/v2/compact_zh.md)已将 NPU 的片上存储保守上限降至 31,326 B。Q31、残差 Q16、RGB 双乘和 DW 行预取已接入 RTL 与 C 模型。[506 个用例通过 C、DV 和 FPGA 三端核对](../../evaluation/npu/v2/reports/v2_slim_gate.txt)，含重复运行共 546 次实板执行。[五网及 ped035 整网周期](../../evaluation/npu/v2/reports/v2_slim_summary.csv)低于 Vela 的 Deep 和 High End 估算。仍有 100/175 个[分类模型逐层对照组](../../evaluation/npu/v2/reports/v2_slim_dv_groups.csv)高于 Deep 估算。[逐层量化对照](../../docs/npu/v2/quant_exact_zh.md)覆盖两个模型各三份输入。

@@ -12,17 +12,19 @@ if {$npu} {
     set xip 1
     add_file ../../rtl/fpga/npu_config.sv
     add_file ../../rtl/npu/v1/tn_pool_mean.sv
-    add_file ../../rtl/npu/v1/tn_dense_rows.sv
     add_file ../../rtl/npu/v1/tn_window.sv
     add_file ../../rtl/npu/v1/tn_bridge.sv
     if {![info exists npu_version]} {set npu_version 1}
     if {$npu_version==2} {
+        add_file ../../rtl/fpga/ibex_register_file_fpga.sv
+        add_file ../../rtl/npu/v2/compute/tn_dense_rows.sv
         add_file ../../rtl/npu/v2/compute/tn_mem_dma.sv
         add_file ../../rtl/npu/v2/compute/tn_softmax.sv
         add_file ../../rtl/npu/v2/compute/tn_route.sv
         add_file ../../rtl/npu/v2/frontend/op_dispatch.sv
         add_file ../../rtl/npu/v2/top/apb_tiny_npu.sv
     } elseif {$npu_version==1} {
+        add_file ../../rtl/npu/v1/tn_dense_rows.sv
         add_file ../../rtl/npu/v1/tn_mem_dma.sv
         add_file ../../rtl/npu/v1/tn_softmax.sv
         add_file ../../rtl/npu/v1/tn_route.sv

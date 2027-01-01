@@ -124,9 +124,20 @@ module tn_engine (
     wire [10:0] patch_count;
     wire [20:0] row_addr;
     wire [31:0] row_data;
+    wire [7:0] post_act, packed_byte;
+    wire [9:0] table_addr;
+    wire load_lut;
+    reg fused_lut;
+    always @(posedge clk) if (state==LAUNCH)
+        fused_lut<=(op==PW || op==DW) && d[10] && !d[9] && !d[11] &&
+                   d[511:480]==32'h004c5554;
+    reg [1:0] lut_lane;
+    always @(posedge clk) lut_lane<=packed_byte[1:0];
     always @(posedge clk) if (state==LAUNCH)
         cached_patch<=dense && !flex && pitch_words<=17'd128;
     tn_dense_rows u_dense_rows(
+        .lookup(fused_lut), .load_lut(load_lut),
+        .lut_word(table_addr[5:0]), .lut_index(packed_byte[7:2]),
         .clk(clk), .start(state==ROUTE_START && cached_patch),
         .active(state==XWAIT && cached_patch), .ready(read_ready), .read_ack(read_ack),
         .d(d), .pitch(pitch_words[7:0]), .rdata(rdata), .req(row_req), .addr(row_addr),
@@ -135,7 +146,6 @@ module tn_engine (
     assign patch_pad=cached_patch ? row_pad && row_valid : route_pad;
     wire [20:0] route_addr;
     wire [31:0] route_data;
-    wire [7:0] post_act, packed_byte;
     // Capture the selection after pitch is available. Large and padded
     // pools retain the scalar path. Geometry rejects oversized BILINEAR2.
     reg window;
@@ -149,9 +159,9 @@ module tn_engine (
                  (op==16 && d[399:384]==16'h202)));
     end
     wire table_we;
-    wire [9:0] table_addr;
     wire [31:0] wreg;
     tn_route u_route(.clk(clk),.rst_n(rst_n),.start(state==ROUTE_START && !window && !cached_patch),
+        .fused_lut(fused_lut), .load_lut(load_lut),
         .table_we(table_we), .table_addr(table_addr), .lut_q(wreg),
         .active((state==ROUTE_WAIT && !window) || (dense && !cached_patch && state==XWAIT)),
         .patch_valid(route_valid),.patch_pad(route_pad),
@@ -421,6 +431,7 @@ module tn_engine (
     end
     wire [31:0] word_data;
     tn_post u_post(
+        .fused_lut(fused_lut), .lut_byte(row_data[lut_lane*8+:8]),
         .clk(clk), .rst_n(rst_n), .d(d), .issue_no(issue_no), .qi(qi), .og(og),
         .row(row), .last_row(last_row), .acc(acc), .rdata(rdata),
         .load_param(state==QWAIT && ack), .load_vector(state==VWAIT && ack),
@@ -519,8 +530,8 @@ module tn_engine (
                     state<=CHECK_SIZE;
                 end
                 CHECK_SIZE: begin
-                    if (rejected) state<=ERROR;
-                    else if (route || (dense && !wide_dense)) state<=ROUTE_START;
+                    if (rejected || (fused_lut && (d[95:64]>32'h3038ff00 || |d[65:64]))) state<=ERROR;
+                    else if (route || fused_lut || (dense && !wide_dense)) state<=ROUTE_START;
                     else if (vector) state<=VREQ;
                     else if (op==GAP) state<=GINIT;
                     else state<=TILE;
@@ -790,7 +801,7 @@ module tn_engine (
                 end
                 ROUTE_START: state<=dense ? TILE : ROUTE_WAIT;
                 ROUTE_WAIT:
-                    if (window ? win_done : route_finished) state<=DONE;
+                    if (window ? win_done : route_finished) state<=fused_lut ? TILE : DONE;
                 DONE, ERROR: if (retire) state<=IDLE;
                 default: state<=ERROR;
             endcase

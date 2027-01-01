@@ -62,11 +62,18 @@ def _storage(root, html, routed):
     blocks = _total(npu, "Bsram")
     ssrams = _total(npu, "Ssram")
     regs = _total(npu, "Register")
-    # The primitive breakdown is for the SoC. Attribute it to the NPU
-    # only if no other instance contains distributed RAM.
-    if ssrams != int(routed["SSRAM"]):
-        raise ValueError("Cannot attribute all RAM16 primitives to u_npu")
-    parts = _ram16(html, ssrams)
+    # Full-chip primitive counts include two independent 32x24 CPU
+    # register-file mirrors. Account for them separately, after checking
+    # the synthesized hierarchy, without relaxing the SoC budget.
+    parts = _ram16(html, int(routed["SSRAM"]))
+    external = int(routed["SSRAM"]) - ssrams
+    if external:
+        rf = [n for n in root.iter() if n.get("name") == "gen_regfile_fpga.register_file_i"]
+        if len(rf) != 1 or external != 24 or _total(rf[0], "Ssram") != external:
+            raise ValueError("Unexpected distributed RAM outside the NPU")
+        if parts["RAM16SDP4"] < external:
+            raise ValueError("Missing register file RAM16SDP4 cells")
+        parts["RAM16SDP4"] -= external
     payload = sum(parts[k] * 16 * width for k, width in RAM16_WIDTHS.items()) // 8
     bbytes = blocks * BLOCK_BYTES
     sbytes = ssrams * 8

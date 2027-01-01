@@ -76,7 +76,7 @@ typedef struct {
 } run_context;
 
 /* The bias adder wraps before the signed product, including INT32_MIN. */
-static int64_t product32(int64_t acc, uint32_t mul) {
+static int64_t product32(int64_t acc, int64_t mul) {
     int64_t biased = (uint32_t)acc;
     if (biased > INT32_MAX) biased -= INT64_C(1) << 32;
     return biased * mul;
@@ -85,34 +85,70 @@ static int64_t product32(int64_t acc, uint32_t mul) {
 /* The first round is floor((product + 2^30) / 2^31), including for
  * negative ties. Avoid implementation-defined shifts of negative values.
  * Only the second round breaks ties away from zero. */
-static int32_t q31(int64_t acc, uint32_t mul, unsigned shift) {
-    int64_t biased = product32(acc, mul) + (INT64_C(1) << 30);
+static int32_t q31_product(int64_t product, unsigned shift) {
+    int64_t biased = product + (INT64_C(1) << 30);
     int64_t high = biased >= 0 ? biased >> 31 : -1 - ((-1 - biased) >> 31);
     int64_t magnitude = high < 0 ? -high : high;
     int64_t rounded = (magnitude + ((INT64_C(1) << shift) / 2)) >> shift;
     return (int32_t)(high < 0 ? -rounded : rounded);
 }
 
+static int32_t q31(int64_t acc, uint32_t mul, unsigned shift) {
+    return q31_product(product32(acc, mul), shift);
+}
+
 enum { PW_BANK_WORDS = 1024 };
 static const tn_model_config config = {.bank_words = PW_BANK_WORDS, .dense_reuse_cin = 224, .q31 = q31};
 
-static int32_t pw_scale(int64_t acc, const tn_qparam *q) {
-    if (q->shift >= 32) return q31(acc, q->mul, q->shift & 31);
-    int64_t product = product32(acc, q->mul);
+static int32_t post_scale(int64_t acc, int64_t mul, unsigned shift) {
+    int64_t product = product32(acc, mul);
+    if (shift >= 32) return q31_product(product, shift & 31);
     int64_t magnitude = product < 0 ? -product : product;
-    int64_t scaled = magnitude >> q->shift;
-    if (q->shift) scaled += (magnitude >> (q->shift - 1)) & 1;
+    int64_t scaled = magnitude >> shift;
+    if (shift) scaled += (magnitude >> (shift - 1)) & 1;
     if (product < 0) scaled = -scaled;
     if (scaled < INT32_MIN) scaled = INT32_MIN;
     if (scaled > INT32_MAX) scaled = INT32_MAX;
     return (int32_t)scaled;
 }
 
-static int8_t pw_post(int32_t dot, const tn_qparam *q, const tn_op_desc *d) {
-    int64_t code = (int64_t)pw_scale((int64_t)dot + q->bias, q) + d->zm;
+static int8_t post(int32_t dot, int64_t mul, const tn_qparam *q, const tn_op_desc *d) {
+    int64_t code = (int64_t)post_scale((int64_t)dot + q->bias, mul, q->shift) + d->zm;
     int lo = d->cmd & TN_F_RELU6 ? d->clip_min : INT8_MIN;
     int hi = d->cmd & TN_F_RELU6 ? d->clip_max : INT8_MAX;
     return (int8_t)(code < lo ? lo : code > hi ? hi : code);
+}
+
+/* PReLU is a single 1x1 depthwise sweep. The sign test is on the MAC
+ * snapshot before the bias adder. The ordinary DW qparam checks still apply. */
+static int prelu(const tn_model *model, const tn_op_desc *d, tn_model_result *r) {
+    int err = tn_model_check(d);
+    if (err) return err;
+    const int8_t *x = (const int8_t *)(model->sdram + (d->x - TN_MODEL_BASE));
+    const int8_t *w = (const int8_t *)(model->sdram + (d->weights - TN_MODEL_BASE));
+    const uint8_t *params = model->sdram + (d->qparams - TN_MODEL_BASE);
+    int8_t *y = (int8_t *)(model->sdram + (d->y - TN_MODEL_BASE));
+    const unsigned pixels = (unsigned)d->hin * d->win;
+    for (unsigned oc = 0; oc < d->cout; oc += 4) {
+        tn_qparam q[4];
+        memcpy(q, params + oc * sizeof *q, sizeof q);
+        r->read_words += 13;  /* one OC4 weight word and four qparam records */
+        for (unsigned i = 0; i < 4; ++i)
+            if (q[i].mul > INT32_MAX || q[i].shift > 63) return TN_MODEL_EXEC;
+        r->read_words += pixels;
+        for (unsigned p = 0; p < pixels; ++p) {
+            for (unsigned i = 0; i < 4; ++i) {
+                unsigned pos = p * d->cin + oc + i;
+                int32_t dot = (x[pos] - d->zx) * w[oc + i];
+                int64_t neg = q[i].mul;
+                if (neg & (INT64_C(1) << 30)) neg -= INT64_C(1) << 31;
+                int64_t mul = dot < 0 ? neg : (d->lhs_mul & INT32_MAX);
+                y[pos] = post(dot, mul, &q[i], d);
+            }
+            ++r->write_words;
+        }
+    }
+    return TN_MODEL_OK;
 }
 
 /* Functional schedule, independent of DMA latency. Stripe successive pixels
@@ -162,7 +198,7 @@ static int pointwise(const tn_model *model, const tn_op_desc *d, tn_model_result
                 for (unsigned row = 0; row < 4 && p - 4 + row < count; ++row) {
                     int8_t *dest = y + (first + p - 4 + row) * d->cout + oc;
                     for (unsigned lane = 0; lane < 4; ++lane)
-                        dest[lane] = pw_post(sums[slot ^ 1][row][lane], &q[lane], d);
+                        dest[lane] = post(sums[slot ^ 1][row][lane], q[lane].mul, &q[lane], d);
                     ++r->write_words;
                 }
             }
@@ -180,7 +216,34 @@ static int execute_descriptor(void *context, uint32_t index, const tn_op_desc *d
 #else
     const int replay_p7 = 0;
 #endif
-    if (!replay_p7 && (desc->cmd & 255u) == TN_PW && !(desc->cmd & (TN_F_ADD | TN_F_VIEW | TN_F_SILU))) {
+    unsigned op = desc->cmd & 255u;
+    if (!replay_p7 && (op == TN_PW || op == TN_DW) && (desc->cmd & TN_F_SILU) &&
+        !(desc->cmd & (TN_F_ADD | TN_F_VIEW)) && desc->rhs_shift == 0x004c5554u) {
+        /* Quantize and clip first. The lookup uses the literal int8 bit pattern. */
+        tn_op_desc plain = *desc;
+        err = tn_model_check(desc);
+        if (err) return err;
+        if (desc->rhs < TN_MODEL_BASE || desc->rhs > TN_A - 256u || (desc->rhs & 3))
+            return TN_MODEL_EXEC;
+        plain.cmd &= ~TN_F_SILU;
+        if (op == TN_PW) {
+            err = pointwise(run->model, &plain, run->result);
+        } else {
+            tn_model_result step;
+            err = tn_model_step_config(run->model, &plain, &step, &config);
+            run->result->read_words += step.read_words;
+            run->result->write_words += step.write_words;
+        }
+        if (err) return err;
+        const uint8_t *table = run->model->sdram + (desc->rhs - TN_MODEL_BASE);
+        uint8_t *y = run->model->sdram + (desc->y - TN_MODEL_BASE);
+        for (unsigned i = 0; i < (unsigned)desc->hout * desc->wout * desc->cout; ++i)
+            y[i] = table[y[i]];
+        run->result->read_words += 64;
+    } else if (!replay_p7 && desc->cmd == (TN_ABI_V1 | (1u << TN_STEP_SHIFT) | TN_F_WINDOW | TN_DW) &&
+        desc->reserved == 0 && desc->rhs_shift == 0x0050524cu) {
+        err = prelu(run->model, desc, run->result);
+    } else if (!replay_p7 && (desc->cmd & 255u) == TN_PW && !(desc->cmd & (TN_F_ADD | TN_F_VIEW | TN_F_SILU))) {
         err = pointwise(run->model, desc, run->result);
     } else {
         tn_model_result step;

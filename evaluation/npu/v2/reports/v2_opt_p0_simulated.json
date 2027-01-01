@@ -1,0 +1,24 @@
+{
+  "sources": "511569adcb445fe4074d5d03de15160b3b0ac9ac5e5e2a8c7022cee94cf3d2e8",
+  "inputs": {
+    "p4_human_face_detect_mnp_s8_v1": "956d9e25b76241bb6f1b6a3f8ecefdbb3ba47f3dc7a834090cc5834b30f1a7a7",
+    "p4_pedestrian_detect_pico_s8_v1": "6a620007594374d38a1c53d17e6badc48112f0f69fdf2c19b472722444ec8aae",
+    "p4_espdet_pico_224_224_cat": "49f2d2a09bf31d7d554f4b63fc8a97526924f7756e904e6980096d59090f8d54",
+    "s3_human_face_detect_mnp_s8_v1": "14020a1f17fbe4aec36f646d40e5534faf3a429b155c4f805823fb66937dccad",
+    "p4_pp_ocr_v6_rec_s8": "4269f1117ba9ebadd6716232a9cbbc4370bba9650dd0f65125ab789fb987aa0b"
+  },
+  "results": {
+    "p4_human_face_detect_mnp_s8_v1": "821acb4dfc97f2c1cdcf3b4bd951e00fa2cb4e383c441a2611d1184f682b2188",
+    "p4_pedestrian_detect_pico_s8_v1": "3ebfe1e883ab379e91e144f777b317d12c340c1e16c362c499ee7854328deca4",
+    "p4_espdet_pico_224_224_cat": "7cdcaed2ac2f36899953a06ffba8da350a2d2178ee48a13d33c5d291ac414b65",
+    "s3_human_face_detect_mnp_s8_v1": "328f8053d7046b992b645af78c56f6d42452fc2cb5ccc2be72a5e3f0e6316d66",
+    "p4_pp_ocr_v6_rec_s8": "a0fde0270466c5eaa511377e4290a990d5d656a2861be82dccc520eaa111d2fd"
+  },
+  "profiles": {
+    "p4_human_face_detect_mnp_s8_v1": "2c71da52ad5accb1259f96bceb8409a2e5b44f1d08472e7087f4cb17f6b077ab",
+    "p4_pedestrian_detect_pico_s8_v1": "f780cbbc7c55787c97351f789705de31642ffbed02d07aff78922dc07234231c",
+    "p4_espdet_pico_224_224_cat": "dc6e43eacf8ba94d0692cd823bbfa9bcd40134225fbbbbb373203711bf335a3d",
+    "s3_human_face_detect_mnp_s8_v1": "470323dc2ba1be7782a23377f837ea1d65a8d5d3ad41ed21b5ae056d7e0ce7d4",
+    "p4_pp_ocr_v6_rec_s8": "e0fa9807faf83bcb60bcba1595f4eb94c4c96c5a1c65a3b024be5b28d75eb745"
+  }
+}

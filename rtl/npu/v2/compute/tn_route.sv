@@ -6,6 +6,8 @@
 // 和写回时本模块暂停，x/y、tap 和通道组计数器保持在下一次取数的位置。
 module tn_route (
     input wire clk, rst_n, start, active,
+    input wire fused_lut,
+    output wire load_lut,
     output wire patch_valid, patch_pad,
     input wire [7:0] post_byte,
     output wire [7:0] post_act,
@@ -90,13 +92,14 @@ module tn_route (
     // 避免读到上一次多表模式中其余 15 个通道的残留值。
     localparam LUT_BITS=10;
     wire [9:0] lut_addr={d[388] ? {g[1:0],lane} : 4'b0,route_data[7:2]};
-    wire [9:0] lut_last=d[388] ? 10'd1023 : 10'd63;
+    wire [9:0] lut_last=d[388] && !fused_lut ? 10'd1023 : 10'd63;
     reg [LUT_BITS-1:0] lut_word;
     // LUT and Softmax borrow the even weight bank while the MAC is idle.
     // Each loads its own table before the first lookup.
     wire sm_table_we;
     wire [7:0] sm_table_addr;
     assign table_we=op==20 ? sm_table_we : op==18 && active && state==LUT_WAIT && ack;
+    assign load_lut=fused_lut && active && state==LUT_WAIT && ack;
     assign table_addr=op==20 ? {2'b0,sm_table_addr} : state==LUT_WAIT ? lut_word : lut_addr;
     wire [7:0] shared_act=silu(op==SILU ? route_data[7:0] : post_byte);
     wire [7:0] act_byte=op==18 ? lut_q[route_data[1:0]*8+:8] : shared_act;
@@ -171,11 +174,11 @@ module tn_route (
                 if (op==20) state<=IDLE;
                 else
                 begin
-                    src<=d[130+:21]; lut_word<=0;
+                    src<=fused_lut ? d[66+:21] : d[130+:21]; lut_word<=0;
                     // Count padding once, outside the pixel loop. Offset
                     // accumulation uses a single adder, no extra multiplier.
                     kx<={1'b0,left_pad[2:0]}; ky<={1'b0,top_pad[2:0]};
-                    state<=op==18 ? LUT_REQ : PIXEL;
+                    state<=op==18 || fused_lut ? LUT_REQ : PIXEL;
                     if ((op==14 || op==COL3 || op==MAX5 || local_pool) &&
                         (left_pad!=0 || top_pad!=0)) state<=ORIGIN;
                 end
@@ -240,7 +243,7 @@ module tn_route (
             LUT_WAIT: if (ack) begin
                 lut_word<=lut_word+1'b1;
                 src<=src+1'b1;
-                state<=lut_word==lut_last ? PIXEL : LUT_REQ;
+                state<=lut_word==lut_last ? (fused_lut ? FINISH : PIXEL) : LUT_REQ;
             end
             LUT_INDEX: state<=ACT;
             ACT: begin

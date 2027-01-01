@@ -4,6 +4,8 @@
 // 输出 valid 与标签跟随量化流水线前进，不受同时进行的 SDRAM 写等待影响。
 module tn_post (
     input wire clk, rst_n,
+    input wire fused_lut,
+    input wire [7:0] lut_byte,
     input wire [511:0] d,
     input wire [3:0] issue_no, qi,
     input wire [9:0] og,
@@ -60,13 +62,16 @@ module tn_post (
     // Decode once, before any arithmetic. Keep the descriptor fanout
     // and opcode decode off the input-to-scale critical path.
     wire one_input=old_mul || (ew && |d[290:289]);
-    reg single_scale, broadcast_c, subtract;
+    reg single_scale, broadcast_c, subtract, prelu;
     reg signed [7:0] left_zero;
     always @(posedge clk) if (launch) begin
         single_scale<=one_input;
         broadcast_c<=(ew && d[293]) || (old_mul && d[449]);
         subtract<=ew && d[290:288]==3'd1;
         left_zero<=one_input ? d[327:320] : zm;
+        // DW, explicit 1x1, unit stride, no other flags. Decode the marker
+        // once, away from the accumulator-to-multiplier selection path.
+        prelu<=d[17:0]==18'h11003 && d[383:368]==0 && d[511:480]==32'h0050524c;
     end
     wire signed [8:0] lval=$signed({amid[7],amid})-left_zero;
     wire signed [8:0] rval=$signed({ar[7],ar})-zr;
@@ -97,10 +102,16 @@ module tn_post (
     // quantizer during YREQ/YWAIT. DMA progress never clocks the tags.
     reg tail_active;
     assign post_tail=tail_active;
+    // Positive PReLU shares JOIN's D12 input. Negative slopes use signed
+    // 31-bit channel multipliers. All existing scales remain unsigned.
+    wire use_descriptor=join_mode || (prelu && !acc[31]);
+    wire [30:0] channel_mul=params[pi+1][30:0];
+    wire [30:0] selected_mul=use_descriptor ?
+        (join_mode && right_scale ? d[478:448] : d[414:384]) : channel_mul;
     tn_quant u_scale(.clk(clk),.rst_n(rst_n),.issue(post_issue || issue_join || post_tail),
         .tag(scale_tag),.value(acc),.bias(params[pi]),
         .bypass_bias(join_mode),.vector_value(join_value),
-        .multiplier(join_mode ? (right_scale?d[478:448]:d[414:384]) : params[pi+1][30:0]),
+        .multiplier({prelu && acc[31] && channel_mul[30], selected_mul}),
         // Only per-channel MAC parameters may request Q31 double rounding.
         .shift(join_mode ? {1'b0,right_scale?d[484:480]:d[420:416]} : params[pi+2][5:0]),
         .valid(scale_valid),.out_tag(tag),.scaled(scaled));
@@ -135,7 +146,7 @@ module tn_post (
     wire activate=d[10] && (!residual || join_pipe[6] || join_pipe[7]);
     wire result_valid=activate ? act_valid : packed_valid;
     wire [3:0] result_tag=activate ? act_tag : packed_tag;
-    wire [7:0] result_byte=activate ? act_byte : packed_byte;
+    wire [7:0] result_byte=fused_lut ? lut_byte : activate ? act_byte : packed_byte;
     wire signed [7:0] zero_point=join_scale ? zy : zm;
     // SUB 先分别缩放并饱和到 INT32，再按 34 位计算 L + (~R) + (zy + 1)。
     // 不能在 INT32 上直接取负，否则 INT32_MIN 会溢出。

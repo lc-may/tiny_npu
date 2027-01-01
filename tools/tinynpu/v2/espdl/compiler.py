@@ -7,7 +7,7 @@ import numpy as np
 
 from ...v1 import abi
 from ..isa import encode
-from . import weights
+from . import activation, prelu, views, weights
 from .reader import Graph
 
 
@@ -54,6 +54,8 @@ class Step:
     w: int = 0
     q: int = 0
     view: tuple | None = None
+    x_offset: int = 0
+    table: int = 0
 
     def pack(self, addresses, shapes):
         h, w, ci = self.view or shapes[self.x]
@@ -62,8 +64,8 @@ class Step:
             ci = 3
         return abi.DESC_FIELDS.pack(
             abi.npu_header(self.op, self.stride, self.flags),
-            addresses[self.x],
-            addresses.get(self.rhs, 0),
+            addresses[self.x] + self.x_offset,
+            self.table or addresses.get(self.rhs, 0),
             addresses[self.y],
             self.w,
             self.q,
@@ -443,6 +445,8 @@ class Compiler:
             previous = out
 
     def prelu(self, n, x, y, d):
+        if prelu.lower(self, n, x, y, d):
+            return
         slope = weights.prelu(self.g, n)
         shape = self.shapes[x]
         alpha = self.exp(n.inputs[1])
@@ -801,6 +805,8 @@ class Compiler:
             except (ValueError, KeyError) as e:
                 raise Unsupported(f"node {i} {n.op} {n.name}: {e}") from e
         require(self.target in ("s3", "p4"), "expected ESP32-S3 or ESP32-P4")
+        views.optimize(self)
+        activation.optimize(self)
         addresses = self.allocate()
         params, params2 = self.banks(addresses)
         heads = [

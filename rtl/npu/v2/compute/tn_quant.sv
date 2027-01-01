@@ -7,7 +7,7 @@ module tn_quant (
     input wire signed [31:0] value, bias,
     input wire bypass_bias,
     input wire signed [31:0] vector_value,
-    input wire [30:0] multiplier,
+    input wire signed [31:0] multiplier,
     input wire [5:0] shift,
     output wire valid,
     output wire [3:0] out_tag,
@@ -41,7 +41,7 @@ module tn_quant (
     always @(posedge clk) begin
         tags<={tags[15:0],tag};
         a<=bypass_bias ? vector_value : value+bias;
-        b<={1'b0,multiplier};
+        b<=multiplier;
         s0<=shift;
         p<=a*b;
         s1<=s0;
