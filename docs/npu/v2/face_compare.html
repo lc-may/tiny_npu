@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ST 与 ESP-DL 人脸模型实测对照 · TinyNPU v2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#14263b;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1150px;margin:auto;padding:32px 22px 50px}header{margin:6px 0 26px}a{color:#12626b;text-underline-offset:4px}h1,h2,h3,p{margin:0 0 .6em}h1{font-size:clamp(25px,4vw,37px);line-height:1.28;letter-spacing:-.03em;margin-top:10px}h2{font-size:21px}h3{font-size:17px}.k{font-size:12px;letter-spacing:.13em;font-weight:750;color:#117367}section,.box{background:white;border:1px solid #dce3eb;border-radius:14px;padding:22px;margin-top:18px}section>:last-child,.box>:last-child{margin-bottom:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.estimate{background:#122941;color:#f7fbff;border:0}.estimate .sub{color:#c6d7e6}.result{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 28px;margin:8px 0}.result strong{font-size:clamp(25px,3.5vw,36px);font-weight:650}.bar{display:flex;border-radius:5px;overflow:hidden;height:14px;margin:13px 0}.controls{display:flex;align-items:center;flex-wrap:wrap;gap:15px 24px}.controls label{display:flex;align-items:center;gap:9px;font-size:14px}select{font:inherit;color:#122941;border:0;background:#fff;border-radius:6px;padding:5px 9px}input{accent-color:#50dbb1;max-width:126px}output{min-width:1.5em}.sub,small{color:#54667a;font-size:13px}#legend{font-size:14px;display:flex;gap:7px 20px;flex-wrap:wrap;margin-bottom:15px}#legend b:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:7px}.scroll{overflow-x:auto;margin:12px -2px 14px}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-size:14px}td,th{padding:10px 11px;border-bottom:1px solid #e4eaf0}th{background:#eef3f8;font-size:13px;color:#39506a}td:first-child,th:first-child{text-align:left}tr:hover{background:#f6f9fc}td:first-child{font-weight:600}td.em{color:#006b5c;font-weight:700;background:#edf9f5}.label{font-size:12px;border-radius:5px;background:#e6f5ef;color:#136450;padding:3px 7px;margin-right:8px;white-space:nowrap}.lab{background:#fbf0d6;color:#85520d}.row{display:grid;grid-template-columns:175px 1fr 90px;gap:16px;align-items:center;margin:10px 0;font-size:14px}.track{background:#eef3f8;border-radius:3px;height:12px}.track i{display:block;background:#0a8979;border-radius:3px;height:100%}.row b{text-align:right}footer{font-size:13px;color:#4f6072;margin-top:22px}footer a{margin-right:12px;display:inline-block}summary{cursor:pointer;font-weight:650}details{margin-top:15px}code{font-size:.9em}a:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ec9e28}
+@media(max-width:760px){main{padding:20px 12px}.grid{display:block}section,.box{padding:15px;margin-top:13px}.row{grid-template-columns:130px 1fr 75px;gap:8px;font-size:12px}.controls{gap:12px}.controls label{width:100%;justify-content:space-between}.result{gap:2px 16px}td,th{padding:8px}.row b{white-space:nowrap}}
+@media(max-width:440px){.k{font-size:11px;letter-spacing:.06em}}
+</style></head>
+<body><main><header>
+<div class="k">TANG NANO 20K　/　TINYNPU V2 A+B　/　54&nbsp;MHz</div>
+<h1>ST 与 ESP-DL 人脸模型对照</h1>
+<p>要认出身份，优先选 ESP-DL 的 MSR、MNP 和 MFN。ST 固定版本提供检测和关键点定位，缺少人脸身份特征网络。</p>
+<div class="sub">ESP-DL 6 款网络共 12 份导出有整图板测记录。ST 6 条路径对应 5 份文件，BlazeFace 另有量化核心实验。</div>
+</header>
+<section class="estimate">
+<h2>一帧需要多少网络计算时间？</h2>
+<div class="controls">
+<label>ESP-DL 导出<select id="target"><option value="p4">P4</option><option value="s3">S3</option></select></label>
+<label>特征网络<select id="feature"><option>MFN</option><option>MBF</option><option value="">只检测</option></select></label>
+<label>候选框数 <input type="range" id="candidates" min="0" max="20" value="1"><output for="candidates" id="nc"></output></label>
+<label>提取特征的人脸数 <input type="range" id="faces" min="0" max="1" value="1"><output for="faces" id="nf"></output></label>
+</div>
+<div aria-live="polite" class="result"><span><strong id="time"></strong> ms / 帧</span><span><strong id="fps"></strong> 帧 / 秒上限</span><span id="share"></span></div>
+<div class="bar" id="bar"></div><div id="legend"></div>
+<p class="sub">按板测单项串行相加。MSR 每帧一次，MNP 每个候选一次，特征网络每张选中的脸一次。上游示例有多张脸时仅比对最大脸，滑块也可模拟逐脸提取。未计采集、传输、换权重、框解码、NMS、五点对齐、归一化和查库。候选数由图像和阈值决定。</p>
+</section>
+<section><h2>检测网络在同一套 RTL 下的耗时</h2>
+<p class="sub">本次重新运行 BL4 仿真。按 54 MHz 折算，单位为毫秒。ESP 采用 P4 导出，双阶段示例按一个候选计算。</p>
+<div id="compare"></div>
+<p>只有一个候选时，BlazeFace 核心耗时约为 MSR + MNP 的 3.66 倍。MNP 每增加一个候选需约 6.90 ms。按串行计算，达到 15 个候选时，双阶段检测网络的总时间将超过 BlazeFace 量化核心。</p>
+<p class="sub">网络输入分辨率和输出能力不同。BlazeFace 量化核心保留 9 个主机接口节点。ESPDet 输出人脸框和分数，缺少后续五点对齐所需的关键点。条形长度仅表示网络计算耗时。</p></section>
+<div class="grid"><article class="box"><h3><span class="label lab">ST · 独立验证</span>BlazeFace Front 128</h3>
+<p>默认分段只下放首层卷积，耗时 27.05 ms，覆盖 23.97% 的逻辑乘加。专项实验用 11 层 PW 补齐通道，37 个加权层全部下放，67 条指令，172,980 字节参数。</p>
+<p class="sub">共 67 / 76 个节点在设备执行。主机负责输入量化和四组输出重排、反量化。8 组输入的核心与原图输出均与 LiteRT 一致。首次卷积与整个核心的时间不能相加。</p></article>
+<article class="box"><h3><span class="label">ESP · 整图板测</span>MFN 与 MBF</h3>
+<p>两者都从 112×112 的人脸生成 512 维特征。MFN 单脸少用约 232 ms，参数少约 2.32 MiB。上游 IJB-C 在 FAR 10⁻⁴ 时的通过率分别为 90.03% 和 93.94%。</p>
+<p class="sub">TinyNPU 未测 IJB-C。4 张样例中心裁剪后，S3 导出与 ESP 舍入参考的 4,096 个输出码全部一致。P4 逐样例余弦为 MFN 0.9804–0.9860、MBF 0.9567–0.9698，仅衡量同图数值一致性。</p></article></div>
+<section><h2>实板推理与芯片厂商公开时间</h2>
+<p class="sub">单位为毫秒。TinyNPU 两列是同一块 54 MHz FPGA 分别运行两种权重导出的存档实测。右侧三列为对应 ESP 芯片的官方模型时间。</p>
+<div class="scroll"><table><thead><tr><th>网络</th><th>输入 H×W</th><th>Tiny · P4 导出</th><th>Tiny · S3 导出</th><th>ESP32-P4</th><th>ESP32-S31</th><th>ESP32-S3</th></tr></thead><tbody id="board"></tbody></table></div>
+<p class="sub">同一网络每个导出各有一次板测。ESP32-P4 与 S31 使用 P4 导出。检测的上游自建验证集 mAP50–95 依次为 MSR + MNP 0.366、ESPDet 224 0.504、ESPDet 416 0.597，均取 P4 版本。各模型单独测试，不代表整条应用的耗时或准确率。</p>
+<details open><summary>展开每个设备包的计算量、参数和读写量</summary>
+<div class="scroll"><table><thead><tr><th>网络 / 导出</th><th>NPU 节点</th><th>逻辑 MMAC</th><th>发射数</th><th>参数 KiB</th><th>读写 MiB</th><th>本轮 RTL ms</th></tr></thead><tbody id="cost"></tbody></table></div>
+<p class="sub">读写量按 32 位字累计，包含重复访问。逻辑 MMAC 只计原图加权层，BlazeFace 量化核心的补零映射另外增加 13.62 MMAC。S3 导出本轮复核命令、参数和样本，保留原始板测数据。</p></details></section>
+<section><h2>ST 其他模型及原生平台参考</h2>
+<p>BlazeFace Front 128 检测框和 6 个关键点，YuNet N 320 检测框和 5 个关键点。两者在 STM32N6570-DK 上的官方推理时间分别为 4.48 与 6.84 ms。任务和口径不同，不能将这些数据套用到 TinyNPU。</p>
+<p>BlazeFace ONNX 的转置、YuNet FP32 的单指令空间限制以及 YuNet QDQ 和 FaceLandmarks 192 的反量化仍阻断整图。四个 ONNX 仅做了单卷积替换实验，均有输出差异。FaceLandmarks 输出 468 个二维点，模型实际输入是 192×192，上游 224×224 耗时不列入对比。</p>
+<p class="sub">ST 的两条 BlazeFace TFLite 路径内容相同。这里统计的是固定模型库导出，未涵盖厂商的其他产品或第三方模型。两边都仍需图外处理和设备提交。</p></section>
+<footer>数据与复核　<a href="../../../evaluation/npu/v2/reports/v2_face_performance.csv">逐包数据 CSV</a><a href="../../../evaluation/npu/v2/reports/v2_face_feature_check.csv">特征复核 CSV</a><a href="../../../evaluation/npu/v2/stm32_blazeface.py">BlazeFace 实验</a><a href="stm32_modelzoo.html">ST 全表</a><a href="espdl_ab_compare.html">ESP 全表</a><br>
+上游资料　<a href="https://github.com/STMicroelectronics/stm32ai-modelzoo/blob/1423c78953a830903485135febe1dd98ff31aed8/face_detection/facedetect_front/README.md">ST BlazeFace</a><a href="https://github.com/STMicroelectronics/stm32ai-modelzoo/blob/1423c78953a830903485135febe1dd98ff31aed8/face_detection/yunet/README.md">ST YuNet</a><a href="https://github.com/espressif/esp-dl/blob/11edaa0007937e5a5173cc5d16f1caf828111c52/models/human_face_detect/README.md">ESP 检测</a><a href="https://github.com/espressif/esp-dl/blob/11edaa0007937e5a5173cc5d16f1caf828111c52/models/human_face_recognition/README.md">ESP 特征</a><a href="https://github.com/espressif/esp-dl/blob/11edaa0007937e5a5173cc5d16f1caf828111c52/models/human_face_recognition/human_face_recognition.cpp#L82-L104">上游识别流程</a></footer>
+</main><script>
+const rows=[{"name":"BlazeFace 128","export":"st","scope":"first_conv_only","input_hwc":"128x128x3","mapped_nodes":1,"total_nodes":76,"logical_macs_mapped":7372800,"launches":1,"parameter_bytes":2688,"traffic_mib":0.5437,"board_ms_54":"","current_rtl_ms_54":27.054093,"esp_p4_ms":"","esp_s31_ms":"","esp_s3_ms":""},{"name":"BlazeFace 128","export":"st","scope":"experimental_int8_core","input_hwc":"128x128x3","mapped_nodes":67,"total_nodes":76,"logical_macs_mapped":30760960,"launches":67,"parameter_bytes":172980,"traffic_mib":4.7537,"board_ms_54":"","current_rtl_ms_54":127.004093,"esp_p4_ms":"","esp_s31_ms":"","esp_s3_ms":""},{"name":"MSR","export":"p4","scope":"whole_network","input_hwc":"120x160x3","mapped_nodes":41,"total_nodes":41,"logical_macs_mapped":8108568,"launches":43,"parameter_bytes":33888,"traffic_mib":1.1846,"board_ms_54":27.764667,"current_rtl_ms_54":27.766944,"esp_p4_ms":"12.4","esp_s31_ms":"19.0","esp_s3_ms":""},{"name":"MNP","export":"p4","scope":"whole_network","input_hwc":"48x48x3","mapped_nodes":23,"total_nodes":23,"logical_macs_mapped":2358512,"launches":23,"parameter_bytes":136320,"traffic_mib":0.3821,"board_ms_54":6.902111,"current_rtl_ms_54":6.900037,"esp_p4_ms":"2.3","esp_s31_ms":"3.5","esp_s3_ms":""},{"name":"ESPDet 224","export":"p4","scope":"whole_network","input_hwc":"224x224x3","mapped_nodes":135,"total_nodes":135,"logical_macs_mapped":85966384,"launches":137,"parameter_bytes":390144,"traffic_mib":7.4517,"board_ms_54":166.776741,"current_rtl_ms_54":166.772426,"esp_p4_ms":"47.2","esp_s31_ms":"85.0","esp_s3_ms":""},{"name":"ESPDet 416","export":"p4","scope":"whole_network","input_hwc":"416x416x3","mapped_nodes":130,"total_nodes":130,"logical_macs_mapped":269688848,"launches":144,"parameter_bytes":412256,"traffic_mib":24.685,"board_ms_54":610.577,"current_rtl_ms_54":610.576963,"esp_p4_ms":"176.9","esp_s31_ms":"281.2","esp_s3_ms":""},{"name":"MFN","export":"p4","scope":"whole_network","input_hwc":"112x112x3","mapped_nodes":103,"total_nodes":103,"logical_macs_mapped":221161984,"launches":91,"parameter_bytes":1392896,"traffic_mib":15.6832,"board_ms_54":341.916463,"current_rtl_ms_54":341.916796,"esp_p4_ms":"81.5","esp_s31_ms":"155.0","esp_s3_ms":""},{"name":"MBF","export":"p4","scope":"whole_network","input_hwc":"112x112x3","mapped_nodes":98,"total_nodes":98,"logical_macs_mapped":436832256,"launches":87,"parameter_bytes":3827648,"traffic_mib":30.0909,"board_ms_54":573.674056,"current_rtl_ms_54":573.657389,"esp_p4_ms":"146.2","esp_s31_ms":"277.1","esp_s3_ms":""},{"name":"MSR","export":"s3","scope":"whole_network","input_hwc":"120x160x3","mapped_nodes":41,"total_nodes":41,"logical_macs_mapped":8108568,"launches":43,"parameter_bytes":33888,"traffic_mib":1.1846,"board_ms_54":27.766889,"current_rtl_ms_54":"","esp_p4_ms":"","esp_s31_ms":"","esp_s3_ms":"32.5"},{"name":"MNP","export":"s3","scope":"whole_network","input_hwc":"48x48x3","mapped_nodes":23,"total_nodes":23,"logical_macs_mapped":2358512,"launches":23,"parameter_bytes":136320,"traffic_mib":0.3821,"board_ms_54":6.901667,"current_rtl_ms_54":"","esp_p4_ms":"","esp_s31_ms":"","esp_s3_ms":"5.9"},{"name":"ESPDet 224","export":"s3","scope":"whole_network","input_hwc":"224x224x3","mapped_nodes":135,"total_nodes":135,"logical_macs_mapped":85966384,"launches":137,"parameter_bytes":390144,"traffic_mib":7.4517,"board_ms_54":166.76613,"current_rtl_ms_54":"","esp_p4_ms":"","esp_s31_ms":"","esp_s3_ms":"129.4"},{"name":"ESPDet 416","export":"s3","scope":"whole_network","input_hwc":"416x416x3","mapped_nodes":131,"total_nodes":131,"logical_macs_mapped":269688848,"launches":145,"parameter_bytes":412512,"traffic_mib":24.7265,"board_ms_54":613.01213,"current_rtl_ms_54":"","esp_p4_ms":"","esp_s31_ms":"","esp_s3_ms":"422.1"},{"name":"MFN","export":"s3","scope":"whole_network","input_hwc":"112x112x3","mapped_nodes":103,"total_nodes":103,"logical_macs_mapped":221161984,"launches":91,"parameter_bytes":1392896,"traffic_mib":15.6832,"board_ms_54":341.892796,"current_rtl_ms_54":"","esp_p4_ms":"","esp_s31_ms":"","esp_s3_ms":"252.1"},{"name":"MBF","export":"s3","scope":"whole_network","input_hwc":"112x112x3","mapped_nodes":98,"total_nodes":98,"logical_macs_mapped":436832256,"launches":87,"parameter_bytes":3827648,"traffic_mib":30.0909,"board_ms_54":573.666611,"current_rtl_ms_54":"","esp_p4_ms":"","esp_s31_ms":"","esp_s3_ms":"464.7"}], $=id=>document.getElementById(id), f=(t,n)=>rows.find(r=>r.export===t&&r.name===n);
+function tr(parent,cols,hi=[]){const r=$(parent).insertRow();cols.forEach((v,i)=>{const c=r.insertCell();c.textContent=v;if(hi.includes(i))c.className='em'})}
+for(const a of rows){
+ if(a.export==='p4'){const b=f('s3',a.name);tr('board',[a.name,a.input_hwc.split('x').slice(0,2).join('×'),a.board_ms_54.toFixed(3),b.board_ms_54.toFixed(3),a.esp_p4_ms,a.esp_s31_ms,b.esp_s3_ms],[2,3])}
+ const detail=a.export==='st'?(a.scope==='first_conv_only'?'首层':'实验核心'):a.export.toUpperCase();
+ tr('cost',[a.name+' · '+detail,a.mapped_nodes+' / '+a.total_nodes,(a.logical_macs_mapped/1e6).toFixed(2),a.launches,(a.parameter_bytes/1024).toFixed(2),a.traffic_mib.toFixed(2),a.current_rtl_ms_54?a.current_rtl_ms_54.toFixed(3):'—'])
+}
+const rtl=n=>f('p4',n).current_rtl_ms_54;
+for(const [label,t,st] of [['MSR + MNP',rtl('MSR')+rtl('MNP')],['BlazeFace 核心',rows[1].current_rtl_ms_54,true],['ESPDet 224',rtl('ESPDet 224')],['ESPDet 416',rtl('ESPDet 416')]]){
+ const r=document.createElement('div');r.className='row';r.innerHTML='<span></span><div class="track"><i></i></div><b></b>';r.firstChild.textContent=label;r.lastChild.textContent=t.toFixed(2)+' ms';const b=r.querySelector('i');b.style.width=100*t/rtl('ESPDet 416')+'%';if(st)b.style.background='#bd7923';$('compare').append(r)
+}
+function render(){
+ const target=$('target').value,feat=$('feature').value,count=+$('candidates').value,num=$('faces');
+ num.max=count;num.disabled=!feat||!count;const nf=feat?Math.min(+num.value,count):0;
+ $('nc').textContent=count;$('nf').textContent=nf;
+ const data=[['MSR',1,'#68d2ca'],['MNP',count,'#ffca65'],[feat,nf,'#9faefc']].filter(([n])=>n).map(([n,k,c])=>[n,k,c,k*f(target,n).board_ms_54]);
+ const total=data.reduce((s,a)=>s+a[3],0);
+ $('time').textContent=total.toFixed(2);$('fps').textContent=(1000/total).toFixed(2);$('share').textContent=nf?'特征提取占 '+(100*data[2][3]/total).toFixed(1)+'%':'当前仅执行检测';
+ $('bar').replaceChildren();$('legend').replaceChildren();
+ for(const [n,k,c,t] of data){let i=document.createElement('i');i.style.background=c;i.style.width=100*t/total+'%';$('bar').append(i);let b=document.createElement('b');b.style.setProperty('--c',c);b.textContent=n+' × '+k+'　'+t.toFixed(2)+' ms';$('legend').append(b)}
+}
+for(const id of ['target','feature','candidates','faces'])$(id).addEventListener('input',render);render();
+</script></body></html>

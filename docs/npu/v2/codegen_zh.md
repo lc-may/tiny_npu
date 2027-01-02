@@ -8,6 +8,7 @@
 
 | 子命令 | 输入和处理 | 参考输出 |
 | --- | --- | --- |
+| [`tflite`](../../../tools/tinynpu/v2/tflite/README.md) | 已量化 TFLite。默认要求保留输入输出且整图下放。`--npu-io` 暴露量化核心，`--staged` 允许 PC 运行前后段 | v2 C 与 LiteRT `BUILTIN_REF` 的逐输出比较 |
 | `compile` | 静态 FP32 ONNX 与 `--calibration`。先处理[静态单元素轴](../../../tools/tinynpu/v2/graph/shapes.py)，再用 [v1 前端](../v1/npu_toolchain_zh.md)做图改写、INT8 校准量化、残差融合和布局优化 | v1 C 模型 |
 | `convert` | 已有纯 NPU 的 `tinynpu_v1` 包。保留参数、校准结果和样本，重编码所有命令。拒绝混合计划及重复转换 | 保留原包金标 |
 | `espdl` | 量化 `.espdl`，默认要求整图编译。用 `--target p4` 或 `s3` 指定舍入目标。输入取 `--input` 的 NumPy 文件或 `--example-root` 的示例，两者均省略时用零输入 | [整图打包](../../../tools/tinynpu/v2/espdl/package.py)逐项比较 v2 C 与 TinyNPU NumPy 参考可对照的中间量及全部输出，另列与 ESP 目标舍入的差异 |

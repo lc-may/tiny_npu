@@ -1,5 +1,18 @@
 # TinyNPU v2 回归数据索引
 
+## ST 与 ESP-DL 人脸模型
+
+[交互对比](../../../../docs/npu/v2/face_compare.html) · [设备包与计时](v2_face_performance.csv) · [四张图的特征复核](v2_face_feature_check.csv)
+
+表内 `board_*` 取自已有 A+B 归档。ESP-DL 的 12 个设备包按模型、指令、参数、输入和输出逐项核对。`current_rtl_*` 是同一工作树的 BL4 仿真，覆盖六个 P4 导出和两种 ST 映射。所有毫秒数按周期除以 54,000 计算，厂商公开时间沿用原始平台。`traffic_mib` 是累计读写字数乘 4 后折算，含重复访问。ST 两行是同一模型的不同执行范围。首层和量化核心不可相加。特征复核比较同图在 TinyNPU C 与 ESP 目标舍入参考下的数值差异，使用中心裁剪，未运行身份匹配。
+
+从仓库根目录运行，分别采用 [TFLite](../../../../tools/tinynpu/v2/tflite/README.md) 和 [ESP-DL](../../../../tools/tinynpu/v2/espdl/README.md) 的 Python 环境。第一条命令只接受固定摘要的模型。第二条读取含示例图片的 ESP-DL 工作树。
+
+```bash
+python -B -m evaluation.npu.v2.stm32_blazeface /path/to/blazeface_front_128_int8.tflite --out work/stm32/face_compare/blaze_core
+OPENBLAS_NUM_THREADS=1 python -B -m evaluation.npu.v2.espdl.face_check --upstream work/espdl/upstream --check
+```
+
 ## A+B 归档
 
 先在 [55 份导出文件清单](v2_ab_all_models.csv) 按 `path` 找模型，整图用 `suite` 和 `name` 定位实测记录，分段按包映射的 `prefix` 查找。完整验收流程见[三端验证](../../../../docs/npu/v2/verification_zh.md)。

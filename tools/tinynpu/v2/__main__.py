@@ -23,6 +23,19 @@ def main(argv=None) -> None:
     build.add_argument("--cc", default="cc")
     convert = commands.add_parser("convert", help="convert a pure v1 compiler package")
     convert.add_argument("package", type=Path)
+    tflite = commands.add_parser("tflite", help="convert a quantized .tflite model to a verified v2 package")
+    tflite.add_argument("model", type=Path)
+    tflite.add_argument(
+        "--input", type=Path, help="one .npy array in the selected input shape and dtype (default zeros)"
+    )
+    mode = tflite.add_mutually_exclusive_group()
+    mode.add_argument("--staged", action="store_true", help="allow host LiteRT outside one NPU region")
+    mode.add_argument(
+        "--npu-io", action="store_true", help="expose the quantized core, omitting only I/O transforms"
+    )
+    tflite.add_argument(
+        "--max-error", type=float, help="reject larger absolute output differences against LiteRT"
+    )
     espdl = commands.add_parser("espdl", help="lower a quantized ESP32-P4 or ESP32-S3 .espdl graph")
     espdl.add_argument("model", type=Path)
     espdl.add_argument(
@@ -40,7 +53,7 @@ def main(argv=None) -> None:
         "--input", type=Path, help="quantized NumPy .npy input in model layout (default zeros)"
     )
     inputs.add_argument("--example-root", type=Path, help="ESP-DL checkout containing the examples directory")
-    for command in (build, convert, espdl):
+    for command in (build, convert, espdl, tflite):
         command.add_argument("--out", required=True, type=Path, help="new output directory")
     inspect = commands.add_parser("inspect", help="check v2 package integrity and display stream sizes")
     inspect.add_argument("package", type=Path)
@@ -61,6 +74,17 @@ def main(argv=None) -> None:
             )
         elif args.action == "convert":
             info = convert_package(args.package, args.out)
+        elif args.action == "tflite":
+            from .tflite import package
+
+            info = package.compile_file(
+                args.model,
+                args.out,
+                args.input,
+                staged=args.staged,
+                npu_io=args.npu_io,
+                max_error=args.max_error,
+            )
         elif args.action == "espdl":
             from .espdl import package
 
@@ -68,12 +92,21 @@ def main(argv=None) -> None:
                 from .espdl import staged
 
                 info = staged.compile_file(
-                    args.model, args.out, args.target, args.input, args.example_root, args.staged.replace("-", "_")
+                    args.model,
+                    args.out,
+                    args.target,
+                    args.input,
+                    args.example_root,
+                    args.staged.replace("-", "_"),
                 )
             else:
                 info = package.compile_file(args.model, args.out, args.target, args.input, args.example_root)
         else:
-            if (args.package / "model.espdl").is_file():
+            if (args.package / "model.tflite").is_file():
+                from .tflite import package
+
+                info = package.inspect_package(args.package)
+            elif (args.package / "model.espdl").is_file():
                 from .espdl.staged import inspect_staged
 
                 info = inspect_staged(args.package)
@@ -89,6 +122,35 @@ def main(argv=None) -> None:
         subprocess.SubprocessError,
     ) as exc:
         parser.error(str(exc))
+    if "tflite" in info:
+        ref = info["tflite"]
+        region = ref["region"]
+        if ref.get("omitted_io"):
+            io = ref["omitted_io"]
+            print(
+                f"Quantized core only. Omitted input/output operators: {io['host_before']} / {io['host_after']}."
+            )
+        elif region and "host_indices" in region:
+            print(f"Host-assisted TFLite: host dequantizes outputs at nodes {region['host_indices']}.")
+        elif region:
+            print(
+                f"Host-assisted TFLite: NPU nodes [{region['start']}, {region['end']}), "
+                f"host before/after: {len(region['host_before'])}/{len(region['host_after'])}."
+            )
+        else:
+            print("Whole TFLite graph on the NPU. No host operators.")
+        print(f"{info['abi']}: {info['command_count']} launches, {info['command_words']} words.")
+        for label, specs in (("Input", [ref["input"]]), ("Output", ref["outputs"])):
+            for spec in specs:
+                quant = f", scale={spec['scale']:g}, zero={spec['zero']}" if "scale" in spec else ""
+                print(f"{label} {spec['id']}: {spec['dtype']} {spec['shape']}{quant}")
+        print(f"Board plan: {info['board_plan']}")
+        for key, output in ref["comparison"].items():
+            print(
+                f"v2 C vs LiteRT ({ref['sample']} sample), output {key}: "
+                f"{output['different']}/{output['elements']} differ, max abs {output['max_abs']:g}."
+            )
+        return
     if info.get("format") == "tinynpu_v2_staged":
         host = sum(n["kind"] == "host" for n in info["nodes"])
         print(

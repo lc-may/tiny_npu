@@ -87,6 +87,23 @@ def _plan(folder: Path, manifest: dict, model: str, *, version: int) -> dict:
     return plan
 
 
+def write_sample(stage, manifest, model, program, image, trace, heads):
+    """Write one native v2 sample into an empty staging directory."""
+    (stem,) = manifest["samples"]
+    (stage / "model.cmd").write_bytes(program.cmd)
+    (stage / (stem + ".cmd")).write_bytes(program.cmd)
+    for suffix, data in (".params", program.params), (".params2", program.params2):
+        (stage / ("model" + suffix)).write_bytes(data)
+        if suffix == ".params" or data:
+            (stage / (stem + ".cmd" + suffix)).write_bytes(data)
+    (stage / (stem + ".cmd.rgbx")).write_bytes(image)
+    (stage / (stem + ".gold")).write_bytes(b"".join(heads))
+    (stage / (stem + ".reference.tensors")).write_bytes(b"".join(trace))
+    _write_json(stage / "plan.json", _plan(stage, manifest, model, version=2))
+    manifest["artifact_sha256"] = {p.name: _sha256(p) for p in sorted(stage.iterdir())}
+    _write_json(stage / "manifest.json", manifest)
+
+
 def _check_artifacts(folder: Path, manifest: dict, version: int) -> None:
     samples = manifest["samples"]
     if (
@@ -247,7 +264,10 @@ def compile_model(model_path: Path, calibration_path: Path, output: Path, **opti
         normalized = Path(tmp) / "graph" / model_path.name
         normalized.parent.mkdir()
         operators = prepare_shapes(
-            model_path, normalized, options.get("validation_path") or calibration_path, options.get("samples", 3)
+            model_path,
+            normalized,
+            options.get("validation_path") or calibration_path,
+            options.get("samples", 3),
         )
         lower_onnx(normalized if operators else model_path, calibration_path, source, **options)
         if operators:

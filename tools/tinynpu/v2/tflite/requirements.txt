@@ -1,0 +1,5 @@
+# Same schema and reference kernels as the public model checks.
+ethos-u-vela==5.3.0
+ai-edge-litert==2.1.2
+flatbuffers==26.12.11
+numpy==2.5.5

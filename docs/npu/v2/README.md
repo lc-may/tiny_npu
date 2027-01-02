@@ -12,7 +12,10 @@
 | 如何编码、设置寄存器和定位错误码 | [命令流、22 个基础操作及扩展](isa_zh.md) |
 | C 模型如何解码、执行和记录中间张量 | [接口与执行原理](c_model_zh.md) · [单图示例](mobilenetv2_zh.md) |
 | 输出差一个量化码时查哪里 | [偏置、舍入、Q31 与残差](quant_exact_zh.md) |
-| 如何转换和检查模型包 | [ONNX 与 v1 包](codegen_zh.md) · [ESP-DL 命令行](../../../tools/tinynpu/v2/espdl/README.md) |
+| 如何转换和检查模型包 | [TFLite 转换](../../../tools/tinynpu/v2/tflite/README.md) · [ONNX 与 v1 包](codegen_zh.md) · [ESP-DL 命令行](../../../tools/tinynpu/v2/espdl/README.md) |
+| ST 模型库中哪些模型能运行 | [逐模型核验与 CPU 分工](stm32_modelzoo_zh.md) · [115 条 TFLite 清单](stm32_tflite_zh.md) · [离线筛选](stm32_modelzoo.html) |
+| 如何选人脸检测与身份特征网络 | [ST 与 ESP-DL 实测对照、候选框与人脸数计算器](face_compare.html) · [逐包数据](../../../evaluation/npu/v2/reports/v2_face_performance.csv) |
+| 怎样把 ST 分段模型改为整图 NPU | [编译器优化与约束](../../../tools/tinynpu/v2/tflite/README.md) · [优化前的 5 个专项实验和 62 条改造建议](stm32_full_npu_zh.md) |
 | 如何判断 C、DV 和实板是否通过 | [三端验收](verification_zh.md) · [报告与原始日志](../../../evaluation/npu/v2/reports/README.md) |
 
 ## ESP-DL 全库
