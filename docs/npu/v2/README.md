@@ -17,7 +17,7 @@
 
 ## ESP-DL 全库
 
-[运行方式](espdl_zh.md) · [55 份导出的分工和计时](espdl_ab_all_zh.md) · [离线交互表](espdl_ab_compare.html) · [公开指标来源](espdl_public_zh.md)
+[运行方式](espdl_zh.md) · [英文对比报告与复现步骤](espdl_comparison.md) · [55 份导出的分工和计时](espdl_ab_all_zh.md) · [离线交互表](espdl_ab_compare.html) · [公开指标来源](espdl_public_zh.md)
 
 | 范围 | 当前结论 | 继续查看 |
 |---|---|---|
