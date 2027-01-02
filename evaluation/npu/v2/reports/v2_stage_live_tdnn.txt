@@ -1,0 +1,2 @@
+Loading volatile SRAM, 5 program groups via COM27
+PASS 5 programs, 7009626 NPU cycles at 54 MHz {'embedding': '10c9b1bb1ac41eeff469af665984d56fcafff239800e7d44204b9ccf911da78f'}

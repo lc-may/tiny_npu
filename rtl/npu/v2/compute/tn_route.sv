@@ -14,7 +14,7 @@ module tn_route (
     output wire [10:0] patch_count,
     input wire [511:0] d,
     input wire [16:0] pitch,
-    output wire done, req, wr,
+    output wire done, req, wr, move_fault,
     output wire [20:0] addr,
     output wire [31:0] data,
     input wire ready, ack,
@@ -117,7 +117,7 @@ module tn_route (
     wire sm_req, sm_wr, sm_done;
     wire [20:0] sm_addr;
     wire [31:0] sm_data;
-    tn_softmax u_softmax(.clk(clk),.rst_n(rst_n),.start(start && op==20),
+    tn_softmax u_softmax(.move_fault(move_fault),.clk(clk),.rst_n(rst_n),.start(start && op==20),
         .table_we(sm_table_we),.table_addr(sm_table_addr),.table_q(lut_q),
         .active(active && use_softmax),.d(d),.req(sm_req),.wr(sm_wr),
         .done(sm_done),.addr(sm_addr),.data(sm_data),

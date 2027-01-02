@@ -1,4 +1,4 @@
-"""Check P0/P1 captures against their snapshots and P2 against the current source."""
+"""Check archived P0/P1/P2 captures. Local P2 checks require matching current sources."""
 
 import argparse
 from collections import defaultdict
@@ -13,6 +13,7 @@ REPORTS = suite.ROOT / "evaluation/npu/v2/reports"
 HISTORY = {
     "p0": "511569adcb445fe4074d5d03de15160b3b0ac9ac5e5e2a8c7022cee94cf3d2e8",
     "p1": "564ea126ac8ec5c136f31d7290586aeabfccd7652080a69e8c9fce26ae057eed",
+    "p2": "07355e2b36f1646d536838e114de7b35a2bff021d36e670116b97c7cc3536a10",
 }
 MODELS = {"qsmall": 10, "q224": 8, "q416": 6, "qocr": 1, "qlarge": 6, "320": 2}
 REJECTIONS = {
@@ -44,7 +45,7 @@ def check_phase(phase, groups, local=False):
     (build,) = read(f"v2_opt_{phase}_resources")
     compact_gate.check_resources(build)
     gate.check(int(build["SSRAM"]) == int(build["npu_ssram_count"]) + 24, "Missing CPU RAM16 cells")
-    digest = HISTORY[phase] if phase in HISTORY else suite.source_digest()
+    digest = suite.source_digest() if local else HISTORY[phase]
     records = {}
     for suffix, count in groups.items():
         name = "v2_opt_" + suffix

@@ -1,5 +1,15 @@
 # TinyNPU v2 开发与验证
 
+- [A+B 重新编译全部 55 份 ESP-DL 文件](espdl_ab_all_zh.md)和[交互表](espdl_ab_compare.html)列出整图、协同与浮点暂缓三种情况。19 份协同模型新增 412 个下放节点，分段周期单列。附[逐文件 CSV](../../../evaluation/npu/v2/reports/v2_ab_all_models.csv)及[全部 85 条公开配置](../../../evaluation/npu/v2/reports/v2_ab_all_compare.csv)。
+
+- [33 份纯 NPU 导出与 P4、S31 对比](espdl_ab_compare_zh.md)及[离线交互图表](espdl_ab_compare.html)按 ESP-DL 文件和官方运行模式匹配，列出 A+B 的 54 MHz 实板计时、RTL 仿真、P2 历史周期和 320 MHz 等周期推算。附 [33 份整图实测](../../../evaluation/npu/v2/reports/v2_ab_pure_models.csv)和 [35 条公开配置对照](../../../evaluation/npu/v2/reports/v2_ab_pure_compare.csv)。
+
+- [A+B 实现及 YOLO26 实板验证](espdl_native_zh.md)区分完整计算下放与串口实测，列出四份模型的逐节点分工、输出比对、资源和复现步骤。
+
+- [19 份协同模型改为纯 NPU 的硬件与面积评估](espdl_full_npu_area_zh.md)列出新增功能、LUT/FF 与片上存储预算、两路和四路独立试验的 Gowin 结果，以及当前 20K 器件的限制。
+
+- [ESP-DL 全库分工与实板验证](espdl_staged_zh.md)覆盖 33 份纯 NPU 图、19 份主机协同量化图，暂缓 3 份 DOAnet。附[逐模型结果](../../../evaluation/npu/v2/reports/v2_stage_models.csv)和[逐节点分工](../../../evaluation/npu/v2/reports/v2_stage_nodes.csv)。
+
 - [32 与 64 MAC、激活 SRAM 扩容对比](../../../evaluation/npu/v2/mac64/README.md)覆盖 17 份 P4 模型。两组原型完成 C 与 RTL 对照，尚未上板。另有[基于 32 MAC 实板周期的主频换算表](../../../evaluation/npu/v2/tinynpu-v2-frequency.html)。
 
 - ESP-DL 的 [P0 算子融合](espdl_p0_zh.md)、[P1 归约与预取](espdl_p1_zh.md)、[P2 动态矩阵、逐行 Softmax 与 UART 启动](espdl_p2_zh.md)均有独立实板报告。P2 完成 33 份整网三端验证，NPU 存储上限 31,337 B。v2 现为 UART 加载至 SRAM，构建时使用 `-Npu -NpuVersion 2`。

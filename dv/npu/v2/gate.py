@@ -21,7 +21,11 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def verify(suite, samples, repeats, builds, digest, require_local=False, *, errors=None):
+def verify(suite, samples, repeats, builds, digest, require_local=False, *, errors=None, partial_dma=None):
+    # MOVE checks every address at issue. Only explicitly listed faults
+    # may have completed DMA words, with exact read and write counts.
+    partial_dma = partial_dma or {}
+    check(partial_dma.keys() <= (errors or {}).keys(), f"{suite}: missing expected DMA fault")
     rows = read(REPORTS / (suite + ".csv"))
     stamp_file = REPORTS / (suite + "_simulated.json")
     stamp = json.loads(stamp_file.read_text())
@@ -96,7 +100,7 @@ def verify(suite, samples, repeats, builds, digest, require_local=False, *, erro
             check(
                 (int(r["status"]), int(r["index"])) == errors[name]
                 and int(r["launches"]) == 0
-                and int(r["read_words"]) == int(r["write_words"]) == 0,
+                and (int(r["read_words"]), int(r["write_words"])) == partial_dma.get(name, (0, 0)),
                 f"{name}: wrong rejection or unexpected tensor access",
             )
         elif suite not in ("v2_pipe_full", "v2_slim_full", "v2_q31"):

@@ -1,0 +1,99 @@
+COM27 SRAM npu_v2 BOOT=True
+fs_sha256=58C56E6B9EC403C10CFCB073B6D8DF02D739ADF7A3D275EE4D36617702780366 repeat=1
+firmware_sha256=94985e395b41944c0778bb6e6f45e461afade2d85cefdf8bd9b43c95179e833b
+simulation_sha256=CA4740195E096DAFD8DECC6B183C7D55E73D2D86BE18236B58CDCEC2B8209267
+firmware_target=tn2test
+TNV2 baud=500000 device=GW2AR-18C
+W dot_relu_flag.cmd addr=0x30750000 bytes=48 crc=05C21030 PASS
+dot_relu_flag-npu rc=4294967293 status=516 index=0 cycles=42 fetch=41 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_relu_flag-npu expected error PASS
+W dot_add_flag.cmd addr=0x30750000 bytes=48 crc=342A0AAD PASS
+dot_add_flag-npu rc=4294967293 status=516 index=0 cycles=42 fetch=41 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_add_flag-npu expected error PASS
+W dot_stride.cmd addr=0x30750000 bytes=48 crc=2521692A PASS
+dot_stride-npu rc=4294967293 status=516 index=0 cycles=42 fetch=41 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_stride-npu expected error PASS
+W dot_x_outside.cmd addr=0x30750000 bytes=48 crc=AD8EA236 PASS
+dot_x_outside-npu rc=4294967293 status=772 index=0 cycles=42 fetch=41 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_x_outside-npu expected error PASS
+W dot_weight_unaligned.cmd addr=0x30750000 bytes=48 crc=981BECAB PASS
+dot_weight_unaligned-npu rc=4294967293 status=772 index=0 cycles=42 fetch=41 exec=0 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_weight_unaligned-npu expected error PASS
+W move_src_list.cmd addr=0x30750000 bytes=44 crc=6905BBBB PASS
+move_src_list-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=38 exec=13 reads=0 writes=0 hz=54000000 cpu_ticks=237
+move_src_list-npu expected error PASS
+W move_dst_list_last.image addr=0x30390000 bytes=4 crc=4A090E98 PASS
+W move_dst_list_last.cmd addr=0x30750000 bytes=52 crc=3A041110 PASS
+move_dst_list_last-npu rc=4294967293 status=1028 index=0 cycles=66 fetch=44 exec=21 reads=1 writes=0 hz=54000000 cpu_ticks=237
+move_dst_list_last-npu expected error PASS
+W move_src_end.cmd addr=0x30750000 bytes=52 crc=7C01A4CA PASS
+move_src_end-npu rc=4294967293 status=1028 index=0 cycles=58 fetch=44 exec=13 reads=0 writes=0 hz=54000000 cpu_ticks=237
+move_src_end-npu expected error PASS
+W move_dst_end.image addr=0x30390000 bytes=4 crc=4A090E98 PASS
+W move_dst_end.cmd addr=0x30750000 bytes=52 crc=975652E6 PASS
+move_dst_end-npu rc=4294967293 status=1028 index=0 cycles=66 fetch=44 exec=21 reads=1 writes=0 hz=54000000 cpu_ticks=237
+move_dst_end-npu expected error PASS
+W move_src_negative.image addr=0x30390000 bytes=4 crc=4A090E98 PASS
+W move_src_negative.cmd addr=0x30750000 bytes=44 crc=E555C7E2 PASS
+move_src_negative-npu rc=4294967293 status=1028 index=0 cycles=68 fetch=38 exec=29 reads=1 writes=1 hz=54000000 cpu_ticks=237
+head stride=0 bytes=4 crc=4A090E98
+move_src_negative-npu matched=4 bytes PASS
+move_src_negative-npu expected error PASS
+W move_dst_negative.image addr=0x30390000 bytes=8 crc=A85A34A3 PASS
+W move_dst_negative.cmd addr=0x30750000 bytes=48 crc=E2204691 PASS
+move_dst_negative-npu rc=4294967293 status=1028 index=0 cycles=79 fetch=41 exec=37 reads=2 writes=1 hz=54000000 cpu_ticks=237
+head stride=0 bytes=4 crc=4A090E98
+move_dst_negative-npu matched=4 bytes PASS
+move_dst_negative-npu expected error PASS
+W move_reserved.cmd addr=0x30750000 bytes=44 crc=F9A5C5F2 PASS
+move_reserved-npu rc=4294967293 status=1028 index=0 cycles=49 fetch=38 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+move_reserved-npu expected error PASS
+W q22_8_channels.cmd addr=0x30750000 bytes=52 crc=7A07FE00 PASS
+q22_8_channels-npu rc=4294967293 status=1028 index=0 cycles=55 fetch=44 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+q22_8_channels-npu expected error PASS
+W q22_9_channels.cmd addr=0x30750000 bytes=52 crc=963C609F PASS
+q22_9_channels-npu rc=4294967293 status=1028 index=0 cycles=55 fetch=44 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+q22_9_channels-npu expected error PASS
+W q22_11_channels.cmd addr=0x30750000 bytes=52 crc=7901C57F PASS
+q22_11_channels-npu rc=4294967293 status=1028 index=0 cycles=55 fetch=44 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+q22_11_channels-npu expected error PASS
+W q22_zero_point.cmd addr=0x30750000 bytes=56 crc=16F02AAB PASS
+q22_zero_point-npu rc=4294967293 status=1028 index=0 cycles=58 fetch=47 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+q22_zero_point-npu expected error PASS
+W q22_reserved.cmd addr=0x30750000 bytes=52 crc=A008024C PASS
+q22_reserved-npu rc=4294967293 status=1028 index=0 cycles=55 fetch=44 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+q22_reserved-npu expected error PASS
+W dot_k_zero.cmd addr=0x30750000 bytes=40 crc=0DEDA1E1 PASS
+dot_k_zero-npu rc=4294967293 status=1028 index=0 cycles=46 fetch=35 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_k_zero-npu expected error PASS
+W dot_shift_lo.cmd addr=0x30750000 bytes=48 crc=EE5D1BE3 PASS
+dot_shift_lo-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=41 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_shift_lo-npu expected error PASS
+W dot_shift_hi.cmd addr=0x30750000 bytes=48 crc=B52D545C PASS
+dot_shift_hi-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=41 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_shift_hi-npu expected error PASS
+W dot_reserved_26.cmd addr=0x30750000 bytes=48 crc=CDE64D3B PASS
+dot_reserved_26-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=41 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_reserved_26-npu expected error PASS
+W dot_reserved_31.cmd addr=0x30750000 bytes=48 crc=04B5F2EE PASS
+dot_reserved_31-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=41 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_reserved_31-npu expected error PASS
+W dot_zero_point.cmd addr=0x30750000 bytes=52 crc=374CEC75 PASS
+dot_zero_point-npu rc=4294967293 status=1028 index=0 cycles=55 fetch=44 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_zero_point-npu expected error PASS
+W dot_x_slot.cmd addr=0x30750000 bytes=48 crc=52A3E1B9 PASS
+dot_x_slot-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=41 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_x_slot-npu expected error PASS
+W dot_y_slot.cmd addr=0x30750000 bytes=48 crc=85B3E3EB PASS
+dot_y_slot-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=41 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_y_slot-npu expected error PASS
+W dot_weight_span.cmd addr=0x30750000 bytes=48 crc=20B9DB90 PASS
+dot_weight_span-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=41 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_weight_span-npu expected error PASS
+W dot_channels.cmd addr=0x30750000 bytes=48 crc=6C7A5F65 PASS
+dot_channels-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=41 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_channels-npu expected error PASS
+W dot_rows.cmd addr=0x30750000 bytes=48 crc=A1278B84 PASS
+dot_rows-npu rc=4294967293 status=1028 index=0 cycles=52 fetch=41 exec=10 reads=0 writes=0 hz=54000000 cpu_ticks=237
+dot_rows-npu expected error PASS
+FreeRTOS V11.3.3 sram+tn2 tick PASS

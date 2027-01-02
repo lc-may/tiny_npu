@@ -1,0 +1,9 @@
+top,syn_Lut,syn_Alu,syn_Register,syn_Bsram,syn_Ssram,syn_MULTADDALU18X18,syn_ALU54D,pnr_Logic,pnr_Register,pnr_CLS,pnr_DSP,pnr_LUT,pnr_ALU
+address_walk,191,100,89,0,0,0,0,,,,,,
+byte_merge,132,0,32,0,0,0,0,,,,,,
+wide_dot,289,0,192,0,0,4,0,,,,,,
+narrow,402,0,122,0,0,0,1,,,,,,
+rank_pair,61,46,60,0,0,0,0,,,,,,
+scalar_lane,616,0,48,0,0,0,1,,,,,,
+area_two,1411,146,1148,0,0,2,2,1571,1148,1262,4,1410,161
+area_harness,1804,146,1199,0,0,4,2,1964,1199,1456,6,1803,161

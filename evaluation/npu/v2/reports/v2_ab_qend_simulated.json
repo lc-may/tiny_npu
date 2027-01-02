@@ -1,0 +1,33 @@
+{
+  "sources": "c09debd3436782a6398cc492d6207e2b53b9e52b9adbc9ad27219378860b04df",
+  "inputs": {
+    "v2_opt_q416__p4_espdet_pico_416_416_cat": "7794fc0232feb658fe5ee1f17adf8436ee23438bd8b8f13196464837ee15be92",
+    "v2_opt_q416__s3_espdet_pico_416_416_cat": "1c5b827b494d722ec980b130366fce0e6bffea569623a08231e6e377f4e4b4e4",
+    "v2_opt_q416__p4_espdet_pico_416_416_dog": "9aff5f3e44690f582d3e73c3c8b97d5ac6413b50ec62b75bc19f2180303b894e",
+    "v2_opt_q416__s3_espdet_pico_416_416_dog": "92818b7b478c3e841cb7da5acbda3a9f479995a7c6d61c2c662363bd0541c156",
+    "v2_opt_q416__p4_espdet_pico_416_416_face": "51cb32fd77a5dc005034534d97e625c6fedc6ce9c78adbe5139f041da51507f9",
+    "v2_opt_q416__s3_espdet_pico_416_416_face": "6ae19c71210a1fe2864672e2fe057763f35327a45db2a7ee495fa20a510642de",
+    "v2_opt_320__p4_coco_detect_yolo11n_320_s8_v1": "8a2e9bbf88693fc56977cf57afadc7e209200e1b21ef6f10d88ff72e8f4fd6a3",
+    "v2_opt_320__s3_coco_detect_yolo11n_320_s8_v1": "3c064b6ec0a6393fe4ccba1c255ea3307ff7228df5ef382a396cd4e7d6ae5753"
+  },
+  "results": {
+    "v2_opt_q416__p4_espdet_pico_416_416_cat": "fa9adf38c7f89c35cee795ee4cbb48675f487ef1cb816f0af15f5e90d967dc50",
+    "v2_opt_q416__s3_espdet_pico_416_416_cat": "7705bba7605a91aab02e4b911e3b005715f9ab7c4195fd3d049cb64722a5d958",
+    "v2_opt_q416__p4_espdet_pico_416_416_dog": "b2b8867a1ee8b03b185caacc8eec019eccbc904a0fe9cd41b805ed4197059325",
+    "v2_opt_q416__s3_espdet_pico_416_416_dog": "9b4305b6b856ae2c2ae92a141b52a04fa5469b53a3e9a52ba5dc56f4efee0f31",
+    "v2_opt_q416__p4_espdet_pico_416_416_face": "6a1b99f27d734bcc65b5cfe168d90037ea06cb83de0d3b840892cf545928bb1f",
+    "v2_opt_q416__s3_espdet_pico_416_416_face": "2ea0e9b3d6659f3677c3b0b9f10aa759b242f999600470daf939798e625ade1f",
+    "v2_opt_320__p4_coco_detect_yolo11n_320_s8_v1": "0b13a2c2c77e02db55ec070f3637a844163e3ec3b278125fbf277d8f826e193d",
+    "v2_opt_320__s3_coco_detect_yolo11n_320_s8_v1": "6461b6c2d44496aa33e6878a8d84533a38018713d90e2be0ee941fe2b5b1bf5b"
+  },
+  "profiles": {
+    "v2_opt_q416__p4_espdet_pico_416_416_cat": "3dc9cf7b7d1fb3dcdedac2b1162232654b608367c3778d534f9473783845dac5",
+    "v2_opt_q416__s3_espdet_pico_416_416_cat": "f6ba6a10889d58214a9e39efc3e80eb91d0f71cf03f6ab96e3c62c7f7b8ef675",
+    "v2_opt_q416__p4_espdet_pico_416_416_dog": "1bcbd1ed572ccefb28c76ec190b54ff9908edff56b38a1c2a7c34e43e58c1113",
+    "v2_opt_q416__s3_espdet_pico_416_416_dog": "c90afe90d60f045a3b0f5f912ab18b87a768293e2233a05bd4cee89733586a0f",
+    "v2_opt_q416__p4_espdet_pico_416_416_face": "d60fcdc1a0f888c5c9c00503cf0a641e8dc033f56fe0368ca2f5c10aa79215bd",
+    "v2_opt_q416__s3_espdet_pico_416_416_face": "8d6cf49ea209f8bcf449d7f51c2ba00f2b150ad9e4edef1eed77d304a4271a4f",
+    "v2_opt_320__p4_coco_detect_yolo11n_320_s8_v1": "dc4237b6860b1006104786660b9e4f1b080cc04b82d4413a110ed1cce0fec34e",
+    "v2_opt_320__s3_coco_detect_yolo11n_320_s8_v1": "3482c90c6c6787f201bfdec32a7e06dc09ec9dd5c17fc0bf0d477e3a89cebe0f"
+  }
+}

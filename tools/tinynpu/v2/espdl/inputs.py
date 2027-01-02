@@ -10,8 +10,8 @@ from io import BytesIO
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, __version__ as pillow_version
-
+from PIL import Image
+from PIL import __version__ as pillow_version
 
 SAMPLES = {
     "coco_detect": "yolo11_detect/main/bus.jpg",
@@ -27,11 +27,12 @@ SAMPLES = {
     "pp_ocr_v6": "pp_ocr_v6/main/pp_ocr_v6.jpg",
 }
 
+OCR_CROP = (456, 418, 600, 456)
 
-def _ocr_line(rgb, h, w, exp):
-    """Mirror pp_ocr_v6_image_preprocessor.cpp resize_norm_img_impl on one text crop."""
+
+def _ocr_pixels(rgb, h, rw):
+    """Half-pixel bilinear sampling and BGR ordering for PP-OCR."""
     sh, sw = rgb.shape[:2]
-    rw = max(1, min(w, int(np.ceil(np.float32(h) * np.float32(sw / sh)))))
 
     def samples(size, target):
         src = (np.arange(target, dtype=np.float32) + np.float32(0.5)) * np.float32(
@@ -44,15 +45,22 @@ def _ocr_line(rgb, h, w, exp):
     y0, y1, wy = samples(sh, h)
     wx, wy = wx[None, :, None], wy[:, None, None]
     bgr = rgb[..., ::-1]
-    values = (
+    return (
         (1 - wx) * (1 - wy) * bgr[y0[:, None], x0]
         + wx * (1 - wy) * bgr[y0[:, None], x1]
         + (1 - wx) * wy * bgr[y1[:, None], x0]
         + wx * wy * bgr[y1[:, None], x1]
     )
-    normalized = (values.clip(0, 255) / 255 - 0.5) / 0.5
-    out = np.zeros((1, h, w, 3), np.int8)
-    out[0, :, :rw] = np.rint(normalized * np.float32(2.0**-exp)).clip(-128, 127).astype(np.int8)
+
+
+def _ocr_line(rgb, h, w, exp, dtype=np.int8):
+    """Mirror pp_ocr_v6_image_preprocessor.cpp resize_norm_img_impl on one text crop."""
+    sh, sw = rgb.shape[:2]
+    rw = max(1, min(w, int(np.ceil(np.float32(h) * np.float32(sw / sh)))))
+    normalized = (_ocr_pixels(rgb, h, rw).clip(0, 255) / 255 - 0.5) / 0.5
+    out = np.zeros((1, h, w, 3), dtype)
+    limits = np.iinfo(dtype)
+    out[0, :, :rw] = np.rint(normalized * np.float32(2.0**-exp)).clip(limits.min, limits.max)
     return out, rw
 
 
@@ -74,6 +82,17 @@ def _resize(rgb, h, w, letterbox):
     dst = np.full((h, w, 3), 114, np.uint8)
     dst[top : top + rh, left : left + rw] = rgb[y[:, None], x]
     return dst, [top, h - rh - top, left, w - rw - left]
+
+
+def _norm_quant(pixels, mean, std, exp, target):
+    # NormQuant's per-channel FP32 lookup table, then dl::quantize.
+    levels = np.arange(256, dtype=np.float32)[:, None]
+    values = (levels - np.asarray(mean, np.float32)) * (np.float32(1) / np.asarray(std, np.float32))
+    values *= np.float32(2.0**-exp)
+    # dl_define_private.hpp selects ties-to-even on P4 and floor(x+.5) on S3.
+    rounded = np.rint(values) if target == "p4" else np.floor(values + np.float32(0.5))
+    lut = rounded.clip(-128, 127).astype(np.int8)
+    return np.ascontiguousarray(lut[pixels, np.arange(3)][None])
 
 
 def example(path: Path, g, root: Path) -> tuple[np.ndarray, dict]:
@@ -98,23 +117,23 @@ def example(path: Path, g, root: Path) -> tuple[np.ndarray, dict]:
                 "Only the 48x320 INT8 recognizer and original shipping-label image are supported"
             )
         # Axis-aligned crop of the printed line 示例分区B, without the text detector.
-        x0, y0, x1, y1 = 456, 418, 600, 456
+        x0, y0, x1, y1 = OCR_CROP
         result, rw = _ocr_line(rgb[y0:y1, x0:x1], h, w, exp)
-        return result, dict(
-            source=source,
-            sha256=sha256(jpeg).hexdigest(),
-            decoder="Pillow " + pillow_version,
-            input_sha256=sha256(result.tobytes()).hexdigest(),
-            source_hw=[sh, sw],
-            shape=list(result.shape),
-            crop_xyxy=[x0, y0, x1, y1],
-            crop_note="manual single-line crop, no detector or perspective warp",
-            preprocess="half-pixel bilinear, (v/255-0.5)/0.5, quantize, right-pad with code zero",
-            channels="BGR",
-            exponent=int(exp),
-            rounding="ties_to_even",
-            border_tblr=[0, 0, 0, w - rw],
-        )
+        return result, {
+            "source": source,
+            "sha256": sha256(jpeg).hexdigest(),
+            "decoder": "Pillow " + pillow_version,
+            "input_sha256": sha256(result.tobytes()).hexdigest(),
+            "source_hw": [sh, sw],
+            "shape": list(result.shape),
+            "crop_xyxy": [x0, y0, x1, y1],
+            "crop_note": "manual single-line crop, no detector or perspective warp",
+            "preprocess": "half-pixel bilinear, (v/255-0.5)/0.5, quantize, right-pad with code zero",
+            "channels": "BGR",
+            "exponent": int(exp),
+            "rounding": "ties_to_even",
+            "border_tblr": [0, 0, 0, w - rw],
+        }
     mean, std = [0.0] * 3, [1.0] * 3
     letterbox = component == "coco_detect" or path.stem.startswith("espdet_pico_")
     bgr = False
@@ -146,30 +165,23 @@ def example(path: Path, g, root: Path) -> tuple[np.ndarray, dict]:
     pixels, border = _resize(rgb, h, w, letterbox)
     if bgr:
         pixels = pixels[..., ::-1]
-    # NormQuant's per-channel FP32 lookup table, then dl::quantize.
-    levels = np.arange(256, dtype=np.float32)[:, None]
-    values = (levels - np.asarray(mean, np.float32)) * (np.float32(1) / np.asarray(std, np.float32))
-    values *= np.float32(2.0**-exp)
-    # dl_define_private.hpp selects ties-to-even on P4 / S31 and floor(x+.5) on S3.
-    rounded = np.rint(values) if target == "p4" else np.floor(values + np.float32(0.5))
-    lut = rounded.clip(-128, 127).astype(np.int8)
-    result = np.ascontiguousarray(lut[pixels, np.arange(3)][None])
-    return result, dict(
-        source=source,
-        sha256=sha256(jpeg).hexdigest(),
-        decoder="Pillow " + pillow_version,
-        input_sha256=sha256(result.tobytes()).hexdigest(),
-        source_hw=[sh, sw],
-        shape=list(result.shape),
-        crop_xyxy=crop,
-        crop_note=f"standalone center crop replacing {crop_for}" if crop_for else "full image",
-        preprocess="nearest top-left, float32 normalization and exponent quantization",
-        letterbox=letterbox,
-        pad_value=114 if letterbox else None,
-        border_tblr=border,
-        channels="BGR" if bgr else "RGB",
-        mean=mean,
-        std=std,
-        exponent=int(exp),
-        rounding="ties_to_even" if target == "p4" else "floor(x+0.5)",
-    )
+    result = _norm_quant(pixels, mean, std, exp, target)
+    return result, {
+        "source": source,
+        "sha256": sha256(jpeg).hexdigest(),
+        "decoder": "Pillow " + pillow_version,
+        "input_sha256": sha256(result.tobytes()).hexdigest(),
+        "source_hw": [sh, sw],
+        "shape": list(result.shape),
+        "crop_xyxy": crop,
+        "crop_note": f"standalone center crop replacing {crop_for}" if crop_for else "full image",
+        "preprocess": "nearest top-left, float32 normalization and exponent quantization",
+        "letterbox": letterbox,
+        "pad_value": 114 if letterbox else None,
+        "border_tblr": border,
+        "channels": "BGR" if bgr else "RGB",
+        "mean": mean,
+        "std": std,
+        "exponent": int(exp),
+        "rounding": "ties_to_even" if target == "p4" else "floor(x+0.5)",
+    }

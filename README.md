@@ -2,13 +2,15 @@
 
 [![Base SoC regression](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml/badge.svg?branch=feature%2Fnpu-v2)](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml?query=branch%3Afeature%2Fnpu-v2)
 
-This branch pairs a **27 MHz Ibex RV32IMC** CPU with a **54 MHz, 32-lane INT8 accelerator** on the Sipeed Tang Nano 20K. The compiler, C11 model, SystemVerilog RTL and board firmware all use the TinyNPU v2.0 command stream. The [P2 FPGA build](fpga/build_npu_v2.tcl) boots from UART into SRAM with Flash XIP disabled. The CPU and NPU share 8 MiB of SDRAM.
+This branch pairs a **27 MHz Ibex RV32IMC** CPU with a **54 MHz accelerator** on the Sipeed Tang Nano 20K. The FPGA has 32 INT8 MAC lanes and a separate pair of INT16 dot-product lanes. The compiler, C11 model, SystemVerilog RTL and board firmware use the TinyNPU v2.0 command stream. The [A+B FPGA build](fpga/build_npu_v2.tcl) boots from UART into SRAM with Flash XIP disabled. The CPU and NPU share 8 MiB of SDRAM.
 
-**33 of 55 ESP-DL files** ran as complete graphs on the C model, BL4 RTL simulation and FPGA. The NPU's on-chip storage is bounded at **31,337 bytes**, including registers. Compared with the [original 31-file baseline](docs/npu/v2/espdl_board_zh.md), the same inputs now take **22.93% fewer FPGA cycles** in total, with identical outputs.
+The [A+B evaluation of all 55 ESP-DL exports](docs/npu/v2/espdl_ab_all_zh.md) recompiled every source file. **33 run entirely on the NPU** and **19 use a host CPU and NPU segments**. A+B moved 412 more graph nodes to the NPU across the 19 assisted exports. All 19 still need host operations. Three streaming DOAnet exports are deferred.
+
+**[YOLO26n on A+B](docs/npu/v2/espdl_native_zh.md)** supports the P4 and S3 exports at 512 and 640 with host assistance. The `native` schedule maps all 102 convolutions and four matrix products per graph to NPU instructions. The separate `native-uart` schedule limits repeated transfers on the board. The NPU uses at most **31,356 bytes** of on-chip storage including registers. The same A+B build also ran all 33 full graphs below.
 
 [Architecture](#architecture) · [ESP-DL comparison](#esp-dl-comparison) · [Quick start](#quick-start) · [FPGA implementation](#fpga-implementation) · [Memory map](#memory-map) · [U55-32 estimates](#tinynpu-vs-arm-ethos-u55-32) · [Verification](#verification) · [Documentation](#documentation)
 
-中文资料 · [v2 架构与验证](docs/npu/v2/README.md) · [指令集](docs/npu/v2/isa_zh.md) · [ESP-DL 转换工具](tools/tinynpu/v2/espdl/README.md) · [逐模型实板对照](docs/npu/v2/espdl_p2_board_zh.md) · [优化与未支持模型](docs/npu/v2/espdl_p2_zh.md)
+中文资料 · [v2 架构与验证](docs/npu/v2/README.md) · [指令集](docs/npu/v2/isa_zh.md) · [ESP-DL 转换工具](tools/tinynpu/v2/espdl/README.md) · [A+B 全部 55 份文件复核](docs/npu/v2/espdl_ab_all_zh.md) · [整图实板对照](docs/npu/v2/espdl_ab_compare_zh.md)
 
 ## Architecture
 
@@ -27,6 +29,8 @@ flowchart TB
     subgraph NPU_DOMAIN["TinyNPU v2 and memory controller · 54 MHz"]
         CSR["Control and counters"] --> DIS["Command fetch and dispatch"]
         DIS -->|LAUNCH| ENG["Compute engine · 32 INT8 MAC lanes"]
+        ENG --> EXT["Row Softmax · 2D moves · 2 INT16 MAC lanes"]
+        EXT <--> DMA
         ENG <--> BUF["Banked operands and row buffers"]
         DIS -->|Command reads| DMA["Shared NPU DMA"]
         ENG <-->|Tensor and parameter traffic| DMA
@@ -56,72 +60,78 @@ The CPU loads a package, submits the stream and polls for completion. All 33 ver
 | Pooling and reduction | `GAP`, `MAX5`, `MAXPOOL`, `AVGPOOL`, `SOFTMAX` | Scaled spatial sum and mean, row-wise Softmax |
 | Layout and resize | `UP2`, `CONCAT`, `SLICE`, `IM2COL3`, `BILINEAR2` | Channel views, packed matrix rearrangement, 2× resize |
 
-The [v2 ISA](docs/npu/v2/isa_zh.md) uses operation-specific fields for these extensions. Use the compiler, firmware and RTL from the same revision. Earlier bitstreams also report ABI `0x544e0200` but lack the P0–P2 extensions. [Bounded W8A16 projections](tools/tinynpu/v2/graph/w8a16.py) use ten INT8 operations. Native INT16 MACs and general INT16 graph execution are unsupported.
+The [v2 ISA](docs/npu/v2/isa_zh.md) uses operation-specific fields for these extensions. Use matching compiler, firmware and RTL revisions. The ABI value `0x544e0200` also appears on older builds. [Bounded W8A16 projections](tools/tinynpu/v2/graph/w8a16.py) can use ten INT8 operations. The [A+B path](tools/tinynpu/v2/espdl/native.py) uses two signed INT16 lanes with independent 48-bit accumulators, biases, rounding and saturation. The host still handles tensor packing and unsupported operations such as wide activation tables.
 
 ### On-chip memory
 
 The [operand cache](rtl/npu/v2/compute/tn_operand_cache.sv) holds **16 KiB of activations and 8 KiB of weights**. A [2 KiB row buffer](rtl/npu/v2/compute/tn_dense_rows.sv) supports dense convolution. Standalone lookup and Softmax operations reuse a weight bank. Fused lookups reuse the row buffer.
 
-The **26 KiB** above describes the three main buffers. The [routed P2 storage bound](evaluation/npu/v2/reports/v2_opt_p2_resources.csv) counts whole memory primitives and all NPU registers, including control and pipeline state.
+The **26 KiB** above describes the three main buffers. The [routed A+B storage bound](evaluation/npu/v2/reports/v2_ab_resources.csv) counts whole memory primitives and all NPU registers, including control and pipeline state.
 
 | NPU resources | Accounting | Upper bound |
 | --- | ---: | ---: |
 | Block RAM | 13 × 2,304 B | 29,952 B |
 | Distributed RAM | 102 × 8 B | 816 B |
-| Registers | 4,551 bits, rounded up | 569 B |
-| **Total** | **663 B below 32,000 B** | **31,337 B** |
+| Registers | 4,704 bits | 588 B |
+| **Total** | **644 B below 32,000 B** | **31,356 B** |
 
 The CPU ROM, CPU SRAM, Ibex register file and shared SDRAM are outside this NPU budget.
 
 ## ESP-DL comparison
 
-The [converter](tools/tinynpu/v2/espdl/README.md) reads quantized `.espdl` and `.dl` files directly. Of the 55 files in the [pinned ESP-DL source tree](https://github.com/espressif/esp-dl/tree/11edaa0007937e5a5173cc5d16f1caf828111c52/models), **17 P4 and 16 S3 exports** passed all three stages. Each file ran once with one sample. All 1,215,560 output bytes read back from the FPGA matched the C model. The largest difference between RTL and FPGA cycle counts for any one file was **0.01167%**.
+**[All 55 files on A+B](docs/npu/v2/espdl_ab_all_zh.md)** · [Interactive table](docs/npu/v2/espdl_ab_compare.html) · [Execution and host operations](evaluation/npu/v2/reports/v2_ab_all_models.csv) · [All 85 ESP settings](evaluation/npu/v2/reports/v2_ab_all_compare.csv)
+
+For the 19 assisted files, the C model verified 3,040 of 5,807 nodes on the NPU with the `native` schedule, up from 2,628 with P2 `compute`. This covers all explicit convolution and matrix-product MACs. The host still performs 2,767 nodes as well as packing some operands. The board runs the smaller `native-uart` schedule. Its counters measure the NPU segments alone. Only complete NPU graphs receive a latency ratio against ESP.
+
+**[A+B full-graph comparison with ESP32-P4 and ESP32-S31](docs/npu/v2/espdl_ab_compare_zh.md)** · [Interactive frequency chart](docs/npu/v2/espdl_ab_compare.html) · [33 FPGA measurements](evaluation/npu/v2/reports/v2_ab_pure_models.csv) · [35 P4 and S31 reference settings](evaluation/npu/v2/reports/v2_ab_pure_compare.csv)
+
+The [converter](tools/tinynpu/v2/espdl/README.md) reads quantized `.espdl` and `.dl` files directly. In the [pinned ESP-DL model tree](https://github.com/espressif/esp-dl/tree/11edaa0007937e5a5173cc5d16f1caf828111c52/models), **17 P4 exports and 16 S3 exports** ran entirely on the A+B NPU. Each file ran once with one sample. All 1,215,560 output bytes matched across the C model, BL4 RTL simulation and FPGA. The largest per-file cycle difference between simulation and hardware was **0.04818%**.
 
 ### Latency by model
 
-**All times are in milliseconds.** The two TinyNPU columns use the actual P4 and S3 export files on the same 54 MHz FPGA. Each ESP column shows Espressif's published `model(ms)` followed by **TinyNPU time ÷ ESP time**. A ratio below 1 means TinyNPU took less time and is shown in bold. S31 uses the P4 file. ImageNet lists multi-core first and single-core second. A dash means no matching measurement.
+All times are in milliseconds. **54 MHz is measured on the FPGA.** The 320 MHz projection keeps the same cycle counts, including memory stalls. It assumes no extra bandwidth penalty and does not establish achievable clock speed. ESP32-P4 and ESP32-S31 both use the P4 file. The S3 columns refer to a separate export. Each ESP entry shows published `model(ms)` and the ratio of TinyNPU time at 54 MHz to ESP time. Bold indicates a ratio below 1. ImageNet lists multi-core first and single-core second. A dash indicates missing data.
 
-| Model | TinyNPU on P4 file | ESP32-P4 (ratio) | ESP32-S31 (ratio) | TinyNPU on S3 file | ESP32-S3 (ratio) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| MobileNetV2 0.5 · gesture | 56.056 | 23.8 (2.355×) | 43 (1.304×) | 55.586 | **69.2 (0.803×)** |
-| MobileNetV2 · ImageNet | 387.124 | 125.1 (3.095×)<br>164.6 (2.352×) | 302.1 (1.281×)<br>292.2 (1.325×) | 389.320 | **389.7 (0.999×)**<br>**437.9 (0.889×)** |
-| YOLO11n 320 · COCO | 1343.668 | 312.5 (4.300×) | 529.9 (2.536×) | 1343.669 | 961.5 (1.397×) |
-| Pico · pedestrian | 122.155 | 45.9 (2.661×) | 75.8 (1.612×) | 122.155 | 113.3 (1.078×) |
-| OSNet · person ReID | 169.607 | 36.9 (4.596×) | 63.6 (2.667×) | 169.607 | 102.5 (1.655×) |
-| PP-OCRv6 · recognition | 234.872 | 77.6 (3.027×) | — | — | — |
-| MSR · face proposals | 27.765 | 12.4 (2.239×) | 19 (1.461×) | 27.765 | **32.5 (0.854×)** |
-| MNP · face refinement | 6.900 | 2.3 (3.000×) | 3.5 (1.971×) | 6.904 | 5.9 (1.170×) |
-| MBF · face features | 573.674 | 146.2 (3.924×) | 277.1 (2.070×) | 573.667 | 464.7 (1.234×) |
-| MFN · face features | 341.917 | 81.5 (4.195×) | 155 (2.206×) | 341.893 | 252.1 (1.356×) |
-| ESPDet 224 · cat | 143.179 | 45.4 (3.154×) | 79.4 (1.803×) | 141.773 | 120.3 (1.178×) |
-| ESPDet 416 · cat | 559.388 | 174.1 (3.213×) | 277 (2.019×) | 553.407 | 418.4 (1.323×) |
-| ESPDet 224 · dog | 143.215 | 45.4 (3.155×) | 79.8 (1.795×) | 144.650 | 121 (1.195×) |
-| ESPDet 416 · dog | 559.387 | 177.2 (3.157×) | 280.7 (1.993×) | 601.764 | 422.7 (1.424×) |
-| ESPDet 224 · face | 162.646 | 47.2 (3.446×) | 85 (1.913×) | 162.646 | 129.4 (1.257×) |
-| ESPDet 416 · face | 596.337 | 176.9 (3.371×) | 281.2 (2.121×) | 598.747 | 422.1 (1.418×) |
-| ESPDet 224 · hand | 139.205 | 45.3 (3.073×) | 79.2 (1.758×) | 139.205 | 120.1 (1.159×) |
+| Model | P4 file at 54 MHz | P4 file at 320 MHz (est.) | ESP32-P4 (ratio) | ESP32-S31 (ratio) | S3 file at 54 MHz | ESP32-S3 (ratio) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| MobileNetV2 0.5 · gesture | 56.056 | 9.459 | 23.8 (2.355×) | 43 (1.304×) | 55.585 | **69.2 (0.803×)** |
+| MobileNetV2 · ImageNet | 387.124 | 65.327 | 125.1 (3.095×)<br>164.6 (2.352×) | 302.1 (1.281×)<br>292.2 (1.325×) | 389.316 | **389.7 (0.999×)**<br>**437.9 (0.889×)** |
+| YOLO11n 320 · COCO | 1360.522 | 229.588 | 312.5 (4.354×) | 529.9 (2.568×) | 1360.524 | 961.5 (1.415×) |
+| Pico · pedestrian | 125.085 | 21.108 | 45.9 (2.725×) | 75.8 (1.650×) | 125.080 | 113.3 (1.104×) |
+| OSNet · person ReID | 178.892 | 30.188 | 36.9 (4.848×) | 63.6 (2.813×) | 178.892 | 102.5 (1.745×) |
+| PP-OCRv6 · recognition | 234.759 | 39.616 | 77.6 (3.025×) | — | — | — |
+| MSR · face proposals | 27.765 | 4.685 | 12.4 (2.239×) | 19 (1.461×) | 27.767 | **32.5 (0.854×)** |
+| MNP · face refinement | 6.902 | 1.165 | 2.3 (3.001×) | 3.5 (1.972×) | 6.902 | 5.9 (1.170×) |
+| MBF · face features | 573.674 | 96.807 | 146.2 (3.924×) | 277.1 (2.070×) | 573.667 | 464.7 (1.234×) |
+| MFN · face features | 341.916 | 57.698 | 81.5 (4.195×) | 155 (2.206×) | 341.893 | 252.1 (1.356×) |
+| ESPDet 224 · cat | 147.292 | 24.856 | 45.4 (3.244×) | 79.4 (1.855×) | 145.894 | 120.3 (1.213×) |
+| ESPDet 416 · cat | 573.626 | 96.799 | 174.1 (3.295×) | 277 (2.071×) | 567.645 | 418.4 (1.357×) |
+| ESPDet 224 · dog | 147.346 | 24.865 | 45.4 (3.246×) | 79.8 (1.846×) | 148.777 | 121 (1.230×) |
+| ESPDet 416 · dog | 573.627 | 96.800 | 177.2 (3.237×) | 280.7 (2.044×) | 616.005 | 422.7 (1.457×) |
+| ESPDet 224 · face | 166.777 | 28.144 | 47.2 (3.533×) | 85 (1.962×) | 166.766 | 129.4 (1.289×) |
+| ESPDet 416 · face | 610.577 | 103.035 | 176.9 (3.452×) | 281.2 (2.171×) | 613.012 | 422.1 (1.452×) |
+| ESPDet 224 · hand | 143.335 | 24.188 | 45.3 (3.164×) | 79.2 (1.810×) | 143.329 | 120.1 (1.193×) |
 
 TinyNPU time is the FPGA cycle counter divided by 54,000 cycles/ms. It covers command fetch and execution. It excludes host preprocessing, UART transfer, readback, box decoding and NMS. MSR generates face proposals and MNP runs once per candidate. The OCR measurement covers one cropped text line.
 
 ### What the measurements show
 
-The 33 FPGA runs match **52 of 85 published settings**. TinyNPU took less time in four settings, all on S3. Each setting has equal weight in its platform median. S31 and the two ImageNet modes reuse existing FPGA measurements.
+The 33 FPGA runs match **52 of 85 published settings**. The summary counts each model once per chip using its fastest published mode. This selects multi-core for ImageNet on P4 and S3, and single-core on S31. Ratios below 1 favor TinyNPU.
 
-| ESP target | ESP CPU | Matched settings | Median TinyNPU / ESP | TinyNPU faster |
-| --- | ---: | ---: | ---: | ---: |
-| ESP32-P4 | 400 MHz | 18 | 3.154× | 0 |
-| ESP32-S31 | 320 MHz | 17 | 1.913× | 0 |
-| ESP32-S3 | 240 MHz | 17 | 1.195× | 4 |
+| ESP target | ESP CPU | Models | Median at 54 MHz | TinyNPU faster | Median at 320 MHz (est.) | TinyNPU faster (est.) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ESP32-P4 | 400 MHz | 17 | 3.244× | 0 | 0.547× | 17 |
+| ESP32-S31 | 320 MHz | 16 | 1.967× | 0 | 0.332× | 16 |
+| ESP32-S3 | 240 MHz | 16 | 1.232× | 3 | 0.208× | 16 |
 
-- **MobileNetV2.** The S3 gesture model took 55.586 ms on TinyNPU and 69.2 ms on ESP32-S3. ImageNet was within 0.1% of the S3 multi-core time. A single run cannot establish a repeatable lead at that margin.
-- **YOLO11n 320.** In the P4 [RTL instruction profile](evaluation/npu/v2/reports/v2_opt_dv_profile.csv), dense 3×3 convolutions account for 40.33% of cycles, concatenation and slicing for 19.24%, and standalone LUTs for 17.39%. The four dynamic PW launches and two row-wise Softmax launches together account for 0.72%. Matrix rearrangement is counted under the operations that perform it.
+- **A+B versus P2.** Total FPGA cycles on the same 33 inputs changed from 590,752,183 to 600,281,724 (+1.61%). Output hashes matched. The P4 OSNet file used 5.47% more cycles. The two average-pooling instructions account for almost the entire increase in the [RTL comparison](docs/npu/v2/espdl_ab_compare_zh.md).
+- **YOLO11n 320 at P2.** In the P4 [RTL instruction profile](evaluation/npu/v2/reports/v2_opt_dv_profile.csv), dense 3×3 convolutions account for 40.33% of cycles, concatenation and slicing for 19.24%, and standalone LUTs for 17.39%. The four dynamic PW launches and two row-wise Softmax launches together account for 0.72%. Matrix rearrangement is counted under the operations that perform it.
 - **Progress on the same inputs.** Across the 31 files supported before [P0](docs/npu/v2/espdl_p0_zh.md), [P1](docs/npu/v2/espdl_p1_zh.md) and [P2](docs/npu/v2/espdl_p2_zh.md), total FPGA cycles fell from 578,215,835 to 445,635,954 (**22.93%**). Output hashes stayed identical. The two new YOLO11n exports are excluded from this comparison.
 
 **Numerical scope.** The C model, RTL and FPGA implement TinyNPU rounding. Against a separate NumPy model of ESP rounding, all 16 S3 samples matched exactly. All 17 P4 samples had some differing codes. P4 rounds ties to even where some TinyNPU operations round them away from zero. For example, P4 YOLO11n 320 differed at 163,430 of 302,400 codes, with a highest-score box IoU of 0.922436. Both ImageNet samples preserved the top class and OCR preserved the decoded text. These sample checks do not establish accuracy or mAP on a dataset. The ESP times come from published results on different hardware and memory systems.
 
-**Coverage limits.** The [22 rejected exports](docs/npu/v2/espdl_p2_zh.md#还未转换的-22-份文件) include eight larger YOLO11 graphs, four YOLO26 graphs, three OCR graphs, two TDNNs, three DOAnet graphs and two LT-DETRv2 graphs. Major gaps include spatial tiling, wider activations, recurrent state and dynamic sampling. Unsupported graphs fail conversion explicitly.
+**Host-assisted execution.** Eight larger YOLO11 graphs, four YOLO26 graphs, three OCR graphs, two TDNNs and two LT-DETRv2 graphs can run with `espdl --staged native`. The [A+B scan](evaluation/npu/v2/reports/v2_ab_scan.csv) records the first compiler rejection and remaining host operations. The [per-node schedule](evaluation/npu/v2/reports/v2_ab_native_nodes.csv) lists the selected execution path for every assisted node.
 
-[FPGA cycles and logs](docs/npu/v2/espdl_p2_board_zh.md) · [55 conversion results](evaluation/npu/v2/reports/v2_opt_results.csv) · [52 matched settings and original sources](evaluation/npu/v2/reports/v2_opt_compare.csv) · [Sample outputs](evaluation/npu/v2/reports/v2_opt_semantics.csv) · [Published metrics and methodology](docs/npu/v2/espdl_public_zh.md)
+[P2 FPGA cycles and logs](docs/npu/v2/espdl_p2_board_zh.md) · [55 conversion results](evaluation/npu/v2/reports/v2_opt_results.csv) · [52 P2 settings and original sources](evaluation/npu/v2/reports/v2_opt_compare.csv) · [Sample outputs](evaluation/npu/v2/reports/v2_opt_semantics.csv) · [Published metrics and methodology](docs/npu/v2/espdl_public_zh.md)
 
 ### 32 and 64 MAC at the same clock
 
@@ -200,14 +210,15 @@ After simulating the MNP example, close other serial and JTAG clients, replace `
 
 [The board script](dv/npu/v2/regression.ps1) verifies the simulation signature, loads `fpga/npu_v2/impl/pnr/tangnano20k_npu_v2.fs` into volatile FPGA SRAM over JTAG, transfers the `tn2test` firmware over UART and runs the same package. It replaces the running FPGA configuration and test buffers, leaving Flash unchanged. Omitting `-ResumeAfterDV` runs C/RTL simulation first. Use a new suite name for experiments because a successful run writes [reports](evaluation/npu/v2/reports/) under that name.
 
-### Routed P2 resources
+### Routed FPGA resources
 
 | Whole SoC | Logic | Registers | CLS | BSRAM | RAM16 | DSP | Setup | Hold |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [A+B UART](evaluation/npu/v2/reports/v2_ab_resources.csv) | 20,519 | 6,831 | 10,350 / 10,368 | 30 / 46 | 126 / 128 | 20.75 / 24 | +0.004 ns | +0.227 ns |
 | [P2 UART](evaluation/npu/v2/reports/v2_opt_p2_resources.csv) | 19,767 | 6,678 | 10,204 / 10,368 | 30 / 46 | 126 / 128 | 18.75 / 24 | +0.030 ns | +0.256 ns |
 | [P2 XIP experiment](evaluation/npu/v2/reports/v2_opt_p2_xip_resources.csv) | 19,680 | 6,721 | 10,192 / 10,368 | 30 / 46 | 126 / 128 | 18.75 / 24 | +0.229 ns | +0.074 ns |
 
-Removing Flash XIP freed six pins and 43 registers. The new placement used 12 more CLS, leaving 164 free. Both clocks met their constraints. Setup margin is small and Gowin warns about general routing for `clk_27m_d` (PR1014). Rerun [timing and resource checks](sdk/fpga-build.ps1) after design changes. These checks cover internal clocks only.
+The A+B build has **18 CLS free**. Both clocks met their constraints. Setup margin is small and Gowin warns about general routing for `clk_27m_d` (PR1014). Rerun [timing and resource checks](sdk/fpga-build.ps1) after design changes. These checks cover internal clocks only. A+B reserves the window buffer for bilinear resize. Nearest-neighbor resize and pooling share the scalar path, which increases read traffic for nearest-neighbor and overlapping max pooling.
 
 ## Firmware and boot
 
@@ -236,7 +247,7 @@ The [SDRAM layout](tools/tinynpu/v1/abi.py) reserves three 1,310,720-byte tensor
 
 ## TinyNPU vs. Arm Ethos-U55-32
 
-These are **earlier v2 compact-build results** from a separate benchmark. They compare mean FPGA cycles at 54 MHz with Arm Vela 5.3.0 estimates for the same source models. The ESP-DL P2 measurements above use different packages and a newer bitstream. The U55 columns come exclusively from the Vela cost model.
+These are **earlier v2 compact-build results** from a separate benchmark. They compare mean FPGA cycles at 54 MHz with Arm Vela 5.3.0 estimates for the same source models. The ESP-DL A+B measurements above use different packages and a newer bitstream. The U55 columns come exclusively from the Vela cost model.
 
 | Model | Runs | TinyNPU mean cycles | U55-32 Deep | U55-32 High End |
 | --- | ---: | ---: | ---: | ---: |
@@ -253,10 +264,12 @@ All six whole-graph means fell below both estimates. In [layer-level BL4 simulat
 
 ## Verification
 
-To audit the **checked-in records** without a board or `work/`, run the command below. It checks 5 P0, 18 P1 and 70 P2 captures, including 13 expected error responses. P2 covers 33 full graphs and 37 targeted cases. The audit checks saved UART counters, simulation signatures, output hashes and instruction profiles. For a fresh hardware run, follow [the FPGA steps](#run-the-tinynpu-board-suite).
+To audit the **archived records** without a board or `work/`, run the following commands with the [Python dependencies](tools/tinynpu/v2/espdl/requirements.txt). The checks cover 33 A+B full graphs alongside 5 P0, 18 P1 and 70 P2 captures, including 13 expected error responses. The audit checks saved UART counters, simulation signatures, output hashes and instruction profiles. For a fresh hardware run, follow [the FPGA steps](#run-the-tinynpu-board-suite).
 
 ```bash
-python3 -B -m dv.npu.v2.optimization_gate
+python3 -B -m evaluation.npu.v2.espdl.pure --check
+python3 -B -m evaluation.npu.v2.espdl.ab_coverage --check
+python3 -B -m evaluation.npu.v2.espdl_ab_chart --check
 ```
 
 | Command | What it checks |

@@ -67,8 +67,9 @@ def _runner():
         return run
 
 
-def _replay(program, image):
-    ram = ct.create_string_buffer(abi.SDRAM_SIZE)
+def _replay(program, image, *, ram=None):
+    if ram is None:
+        ram = ct.create_string_buffer(abi.SDRAM_SIZE)
     for start, end, data in (
         (abi.BASE, abi.A, program.params),
         (abi.PARAM2, abi.LIST, program.params2),

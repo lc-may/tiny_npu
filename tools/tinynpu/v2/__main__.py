@@ -1,4 +1,4 @@
-"""Compile, convert and inspect TinyNPU v2.0 pure-NPU packages."""
+"""Compile, convert and inspect TinyNPU v2.0 packages."""
 
 import argparse
 import subprocess
@@ -26,12 +26,19 @@ def main(argv=None) -> None:
     espdl = commands.add_parser("espdl", help="lower a quantized ESP32-P4 or ESP32-S3 .espdl graph")
     espdl.add_argument("model", type=Path)
     espdl.add_argument(
+        "--staged",
+        choices=("compute", "uart", "wide", "native", "native-uart"),
+        help="allow host-assisted execution. native and native-uart require the A+B FPGA image",
+    )
+    espdl.add_argument(
         "--target",
         choices=("p4", "s3"),
         help="ESP target for lowering and comparison (default from folder or p4)",
     )
     inputs = espdl.add_mutually_exclusive_group()
-    inputs.add_argument("--input", type=Path, help="INT8 NumPy .npy input in model layout (default zeros)")
+    inputs.add_argument(
+        "--input", type=Path, help="quantized NumPy .npy input in model layout (default zeros)"
+    )
     inputs.add_argument("--example-root", type=Path, help="ESP-DL checkout containing the examples directory")
     for command in (build, convert, espdl):
         command.add_argument("--out", required=True, type=Path, help="new output directory")
@@ -55,11 +62,23 @@ def main(argv=None) -> None:
         elif args.action == "convert":
             info = convert_package(args.package, args.out)
         elif args.action == "espdl":
-            from .espdl.package import compile_file
+            from .espdl import package
 
-            info = compile_file(args.model, args.out, args.target, args.input, args.example_root)
+            if args.staged:
+                from .espdl import staged
+
+                info = staged.compile_file(
+                    args.model, args.out, args.target, args.input, args.example_root, args.staged.replace("-", "_")
+                )
+            else:
+                info = package.compile_file(args.model, args.out, args.target, args.input, args.example_root)
         else:
-            info = inspect_package(args.package)
+            if (args.package / "model.espdl").is_file():
+                from .espdl.staged import inspect_staged
+
+                info = inspect_staged(args.package)
+            else:
+                info = inspect_package(args.package)
     except (
         ValueError,
         KeyError,
@@ -70,6 +89,13 @@ def main(argv=None) -> None:
         subprocess.SubprocessError,
     ) as exc:
         parser.error(str(exc))
+    if info.get("format") == "tinynpu_v2_staged":
+        host = sum(n["kind"] == "host" for n in info["nodes"])
+        print(
+            f"Host-assisted v2 ({info['policy']}), {info['count']} packets, "
+            f"{host}/{len(info['nodes'])} nodes on host, {len(info['outputs'])} outputs."
+        )
+        return
     print(
         f"{info['target']} ABI {info['abi']}: {info['command_count']} launches, "
         f"{info['command_words']} words ({info['command_bytes']} bytes), {len(info['samples'])} samples"

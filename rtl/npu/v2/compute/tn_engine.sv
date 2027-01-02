@@ -103,18 +103,31 @@ module tn_engine (
     // Present a 64 KiB window at the end of constant bank 0 to the existing
     // bounds multiplier. DMA always uses the real SCRATCH pointer in D4.
     wire dynamic_pw=op==PW && d[511:480]==32'h4d4d;
-    wire row_softmax=op==20 && d[511:480]==32'h534d;
+    // The descriptor is stable from go through retirement. Predecode before
+    // geometry starts so the wide bias is never treated as a tensor stride.
+    reg row_softmax, wide_dot;
+    always @(posedge clk) begin
+        wide_dot<=op==20 && d[511:480]==32'h5359;
+        row_softmax<=op==20 && (d[511:480]==32'h534d ||
+            (d[511:484]==28'h535 && d[480] && !d[483]) || d[511:480]==32'h5359);
+    end
     wire [20:0] checked_wb=dynamic_pw ? 21'he0000 : wb;
     // The LUT validator already checks the row tensor spans, channels,
     // alignment and table pointers. Row Softmax has a larger 1 KiB table.
     wire [7:0] checked_op=row_softmax ? 8'd18 : op;
-    wire [511:0] geometry_d={d[511:486],d[485] && !add_mode,d[484:151],checked_wb,d[129:8],checked_op};
+    wire [511:0] geometry_d={d[511:486],d[485] && !add_mode,d[484:416],
+        wide_dot ? 32'd0 : d[415:384],d[383:151],checked_wb,d[129:8],checked_op};
     reg extension_error;
     always @(posedge clk) begin
         extension_error<=
             (dynamic_pw && (|d[12:8] || wb<21'h1d8000 || |wb[13:0] ||
                             wb[20:14]==xb[20:14] || wb[20:14]==yb[20:14])) ||
-            (row_softmax && (hi!=1 || zy!=0 || wb>21'he3f00 || |d[479:384]));
+            (row_softmax && (hi!=1 || zy!=0 || wb>21'he3f00 || |d[12:8])) ||
+            (row_softmax && !wide_dot && (|d[415:384] || (d[487:480]!=8'h57 &&
+                (|d[479:416] || (d[487:484]==4'h5 && d[239:224]>400))))) ||
+            (wide_dot && (xb!=21'he4000 || yb!=21'h134000 || wb>21'he3000 ||
+                d[239:224]!=4 || |d[351:320] || |d[95:90] || ~|d[75:64] ||
+                d[81:76]>47 || d[87:82]>47));
     end
     tn_geometry u_geometry(
         .calc_kernel(state==KAREA), .calc_dot(state==KDOT), .calc_init(state==INIT),
@@ -131,6 +144,7 @@ module tn_engine (
     wire dense=op==14;
     wire route=op>=8 && !dense && !dw5 && !binary_op;
     wire route_req,route_wr,route_done;
+    wire move_fault;
     reg route_finished;
     always @(posedge clk)
         route_finished<=state==ROUTE_WAIT && route_done;
@@ -162,17 +176,13 @@ module tn_engine (
     assign patch_pad=cached_patch ? row_pad && row_valid : route_pad;
     wire [20:0] route_addr;
     wire [31:0] route_data;
-    // Capture the selection after pitch is available. Large and padded
-    // pools retain the scalar path. Geometry rejects oversized BILINEAR2.
+    // Share the scalar route for pools and nearest-neighbour upsampling
+    // to leave placement space for the two wide lanes on the 20K.
     reg window;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) window<=0;
         else if (state==LAUNCH)
-            window<=op==21 ||
-                (op==8 && pitch_words[16:11]==0) ||
-                (step2 && d[319:288]==0 && pitch_words[16:11]==0 &&
-                ((op==15 && pitch_words<=1024 && d[399:384]==16'h303) ||
-                 (op==16 && d[399:384]==16'h202)));
+            window<=op==21;
     end
     wire table_we;
     wire [31:0] wreg;
@@ -183,7 +193,7 @@ module tn_engine (
         .patch_valid(route_valid),.patch_pad(route_pad),
         .patch_count(patch_count),
         .post_byte(packed_byte),.post_act(post_act),
-        .d(d),.pitch(pitch_words),.done(route_done),.req(route_req),
+        .d(d),.pitch(pitch_words),.move_fault(move_fault),.done(route_done),.req(route_req),
         .wr(route_wr),.addr(route_addr),.data(route_data),
         .ready(route_wr ? write_ready : read_ready),
         .ack(ack),.rdata(rdata));
@@ -382,7 +392,7 @@ module tn_engine (
     tn_window u_window(.clk(clk),.rst_n(rst_n),.start(state==ROUTE_START && window),
         .active(state==ROUTE_WAIT && window),.read_ack(read_ack),
         .ready(win_wr ? write_ready : read_ready),
-        .d(d),.pitch(pitch_words[10:0]),.pixels(pixels),.req(win_req),.wr(win_wr),
+        .d({d[511:8],8'd21}),.pitch(pitch_words[10:0]),.pixels(pixels),.req(win_req),.wr(win_wr),
         .done(win_done),.addr(win_addr),.length(win_length),.data(win_data),
         .fill(win_fill),.bank(win_bank),.index(win_index));
     tn_operand_cache u_operands(
@@ -828,7 +838,7 @@ module tn_engine (
                 end
                 ROUTE_START: state<=dense ? TILE : ROUTE_WAIT;
                 ROUTE_WAIT:
-                    if (window ? win_done : route_finished) state<=fused_lut ? TILE : DONE;
+                    if (op==20 && move_fault) state<=ERROR; else if (window ? win_done : route_finished) state<=fused_lut ? TILE : DONE;
                 DONE, ERROR: if (retire) state<=IDLE;
                 default: state<=ERROR;
             endcase

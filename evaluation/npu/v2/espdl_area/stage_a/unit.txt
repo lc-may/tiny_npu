@@ -1,0 +1,10 @@
+PASS transpose, phase writes, fill and guard
+model=0 bits=9 even=1 q22_diffs=0 fp_diffs=4 max_lsb=1
+model=1 bits=9 even=0 q22_diffs=0 fp_diffs=1 max_lsb=1
+model=2 bits=9 even=1 q22_diffs=0 fp_diffs=0 max_lsb=0
+model=3 bits=11 even=1 q22_diffs=0 fp_diffs=0 max_lsb=0
+model=4 bits=11 even=0 q22_diffs=0 fp_diffs=0 max_lsb=0
+model=5 bits=11 even=0 q22_diffs=0 fp_diffs=0 max_lsb=0
+model=6 bits=8 even=1 q22_diffs=0 fp_diffs=0 max_lsb=0
+model=7 bits=9 even=0 q22_diffs=0 fp_diffs=0 max_lsb=0
+PASS RTL vs integer Q22 on 2560000 output codes

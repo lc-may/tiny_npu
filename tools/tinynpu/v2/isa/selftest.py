@@ -28,6 +28,7 @@ from ...v1.abi import (
     PW,
     SCRATCH,
     SDRAM_SIZE,
+    UP2,
     npu_header,
 )
 from . import END, LAUNCH, MAX_LAUNCHES, MAX_WORDS, SET24, SET32, decode, disassemble, encode
@@ -361,12 +362,18 @@ class StreamTest(unittest.TestCase):
             fields = *([1] * 4), *([0] * 4), -128, 127, *([0] * 5)
             desc = DESC_FIELDS.pack(npu_header(DENSE3), A, 0, B, BASE, BASE + 9 * ci * co, *shape, *fields)
             self.assertEqual(self.run_descriptor(ram, desc).read_words, reads)
-        # The three-row MAXPOOL cache accepts pitch <= 1024 words.
-        for width, reads in ((16, 3 * 15 * 64), (17, 8 * 9 * 64)):
+        # A+B uses scalar VALID max pooling on both sides of the previous
+        # 1024-word cache boundary. Every window now reads all nine taps.
+        for width, reads in ((16, 7 * 9 * 64), (17, 8 * 9 * 64)):
             shape = 3, width, 256, 256, 1, (width - 1) // 2
             fields = *([0] * 8), -128, 127, 0, 0x303, 0, 0, 0
             desc = DESC_FIELDS.pack(npu_header(MAXPOOL, 2), A, 0, B, 0, 0, *shape, *fields)
             self.assertEqual(self.run_descriptor(ram, desc).read_words, reads)
+        # Nearest neighbour now reads one source word for every output word.
+        fields = *([0] * 8), -128, 127, 0, 0, 0, 0, 0
+        desc = DESC_FIELDS.pack(npu_header(UP2), A, 0, B, 0, 0, 3, 5, 8, 8, 6, 10, *fields)
+        out = self.run_descriptor(ram, desc)
+        self.assertEqual((out.read_words, out.write_words), (120, 120))
 
 
 if __name__ == "__main__":
