@@ -1,6 +1,6 @@
 # TinyNPU v2 on Tang Nano 20K
 
-[![Base SoC regression](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml/badge.svg?branch=feature%2Fnpu-v2)](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml?query=branch%3Afeature%2Fnpu-v2)
+[![Base SoC regression](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml/badge.svg?branch=main)](https://github.com/lc-may/tiny_npu/actions/workflows/regression.yml?query=branch%3Amain)
 
 This branch pairs a **27 MHz Ibex RV32IMC** CPU with a **54 MHz accelerator** on the Sipeed Tang Nano 20K. The FPGA has 32 INT8 MAC lanes and a separate pair of INT16 dot-product lanes. The compiler, C11 model, SystemVerilog RTL and board firmware use the TinyNPU v2.0 command stream. The [A+B FPGA build](fpga/build_npu_v2.tcl) boots from UART into SRAM with Flash XIP disabled. The CPU and NPU share 8 MiB of SDRAM.
 
@@ -10,7 +10,7 @@ The [A+B evaluation of all 55 ESP-DL exports](docs/npu/v2/espdl_ab_all_zh.md) re
 
 [Architecture](#architecture) · [ESP-DL comparison](#esp-dl-comparison) · [Quick start](#quick-start) · [FPGA implementation](#fpga-implementation) · [Memory map](#memory-map) · [U55-32 estimates](#tinynpu-vs-arm-ethos-u55-32) · [Verification](#verification) · [Documentation](#documentation)
 
-中文资料 · [v2 架构与验证](docs/npu/v2/README.md) · [指令集](docs/npu/v2/isa_zh.md) · [ESP-DL 转换工具](tools/tinynpu/v2/espdl/README.md) · [A+B 全部 55 份文件复核](docs/npu/v2/espdl_ab_all_zh.md) · [整图实板对照](docs/npu/v2/espdl_ab_compare_zh.md)
+中文资料 · [v2 文档](docs/npu/v2/README.md) · [RTL 架构](docs/npu/v2/architecture_zh.md) · [指令集](docs/npu/v2/isa_zh.md) · [C 模型原理](docs/npu/v2/c_model_zh.md) · [逐步运行 MobileNetV2](docs/npu/v2/mobilenetv2_zh.md) · [ESP-DL 全库对照](docs/npu/v2/espdl_ab_all_zh.md)
 
 ## Architecture
 
@@ -144,11 +144,13 @@ Download and open the standalone HTML files locally to explore [clock scaling fr
 Use the repository root in Linux or WSL. A checkout includes [Ibex](third_party/ibex/VENDORED.md), [FreeRTOS](third_party/FreeRTOS-Kernel/) and the archived measurements. Generated packages, downloaded models and local captures go under `work/`.
 
 ```bash
-git clone --branch feature/npu-v2 https://github.com/lc-may/tiny_npu.git
+git clone https://github.com/lc-may/tiny_npu.git
 cd tiny_npu
 ```
 
 ### Check the C model and simulate the RTL
+
+For a single image, follow the [MobileNetV2 walkthrough](docs/npu/v2/mobilenetv2_zh.md). The [C11 example](tools/tinynpu/v2/cmodel/examples/mbv2_trace.c) checks each tensor before its storage is reused and writes a [62-step trace](evaluation/npu/v2/reports/v2_mbv2_trace.csv). See the [C model guide](docs/npu/v2/c_model_zh.md) for DMA accounting, callback lifetime and error handling.
 
 Use Python 3.10 or later, a C11 compiler named `cc`, G++, GNU Make and Verilator 5. These checks run without an FPGA or external models.
 

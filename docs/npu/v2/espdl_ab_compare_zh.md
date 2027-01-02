@@ -2,7 +2,7 @@
 
 [A+B 全部 55 份复核](espdl_ab_all_zh.md) · [交互图表](espdl_ab_compare.html) · [33 份整图实测](../../../evaluation/npu/v2/reports/v2_ab_pure_models.csv) · [35 条公开配置逐项对照](../../../evaluation/npu/v2/reports/v2_ab_pure_compare.csv) · [ESP-DL 来源](espdl_public_zh.md)
 
-固定版本的 55 份 ESP-DL 导出中，33 份可一次提交给 TinyNPU 执行整图，覆盖 17 款模型。其中有 17 份 P4 导出和 16 份 S3 导出。ESP32-P4 与 ESP32-S31 均采用 P4 文件，所以两列对比都使用同一份 P4 文件在 TinyNPU 上的计时。S3 文件的实测时间单列。重新编译后另有 19 份需要主机协同，包括 [YOLO26](espdl_native_zh.md)，还有 3 份浮点流式模型暂缓。详见[全部候选文件的实测范围、分段周期与未下放算子](espdl_ab_all_zh.md)。
+可整图提交的 33 份导出覆盖 17 款模型。P4 和 S31 使用同一份 P4 导出，16 份 S3 导出单列。以 [MobileNetV2 逐步跟踪](mobilenetv2_zh.md)为例，可核对同一输入的 C、DV 和实板数据。
 
 ## 结论
 
@@ -77,7 +77,7 @@ OSNet 的 P4 文件实板周期变化 +5.47%。对照新旧 RTL 的逐指令记�
 
 使用 [A+B 位流资源记录](../../../evaluation/npu/v2/reports/v2_ab_resources.csv)，Tang Nano 20K GW2AR-18C，54 MHz。33 份文件各运行一个固定样本，共回读 1,215,560 B，C 模型、BL4 RTL 仿真和实板输出逐字节一致，单个文件实板与仿真周期的最大相对差为 0.04818%。NPU 周期包含指令获取、执行和存储等待，排除主机预处理、串口上传、回读、解码与 NMS。
 
-对照数据来自 [ESP-DL 11edaa0](https://github.com/espressif/esp-dl/tree/11edaa0007937e5a5173cc5d16f1caf828111c52/models)。ESP32-P4 的 CPU 为 400 MHz，ESP32-S31 为 320 MHz，公开配置中 PSRAM 均为 250 MHz。ESP 侧为官方模型运行时间，不能据此推导独立加速器周期、同频 IPC 或数据集精度。三端一致性验证的是 TinyNPU 数值路径。官方的输入样本可能不同。P4 量化规则与 TinyNPU 存在舍入差异，详见[样本语义核对](espdl_p2_board_zh.md)。CSV 中的 accuracy 和 accuracy2 沿用 ESP-DL 公布的精度及其适用范围，TinyNPU 仅做了固定样本的一致性测试。
+对照数据来自 [ESP-DL 11edaa0](https://github.com/espressif/esp-dl/tree/11edaa0007937e5a5173cc5d16f1caf828111c52/models)。ESP32-P4 的 CPU 为 400 MHz，ESP32-S31 为 320 MHz，公开配置中 PSRAM 均为 250 MHz。官方计时和 CSV 精度仅适用于 ESP 公开配置，不能由此推断独立加速器周期或 TinyNPU 精度。样本与舍入规则可能不同，见[逐文件输出差异](../../../evaluation/npu/v2/reports/v2_ab_pure_models.csv)。
 
 ## 复核
 

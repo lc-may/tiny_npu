@@ -1,9 +1,27 @@
-# TinyNPU v2 回归数据
+# TinyNPU v2 回归数据索引
 
-[板测分析与复现命令](../../../../docs/npu/v2/overlap_zh.md) · [算子覆盖](../../../../docs/npu/v2/coverage_zh.md) · [首版记录](../../../../docs/npu/v2/verification_zh.md)
+## A+B 归档
+
+先在 [55 份导出文件清单](v2_ab_all_models.csv) 按 `path` 找模型，整图用 `suite` 和 `name` 定位实测记录，分段按包映射的 `prefix` 查找。完整验收流程见[三端验证](../../../../docs/npu/v2/verification_zh.md)。
+
+| 要查的内容 | 数据 |
+|---|---|
+| 整机资源、NPU 存储上限、位流摘要 | [v2_ab_resources.csv](v2_ab_resources.csv) |
+| 完整图与分段的边界、公开耗时 | [全量汇总](v2_ab_all_models.csv)、[公开配置](v2_ab_all_compare.csv) |
+| 33 份纯 NPU | [模型](v2_ab_pure_models.csv)、[对照](v2_ab_pure_compare.csv)、`v2_ab_q*` |
+| P4 MobileNetV2 逐步核对 | [62 次发射的 C 记录](v2_mbv2_trace.csv)、[DV 周期](v2_ab_qlarge_profile.csv)、[FPGA 计数](v2_ab_qlarge.csv)、[复现步骤](../../../../docs/npu/v2/mobilenetv2_zh.md) |
+| 19 份主机协同 | [串口包与节点分工](v2_ab_uart_map.csv)、`v2_ab_{y26,y11,vision,tdnn}` |
+| 其中 4 份 YOLO26 | [模型](v2_ab_models.csv)、[逐节点](v2_ab_nodes.csv)，比较优先下放和串口方案 |
+| 优先下放的 C 仿真 | [模型](v2_ab_native_c.csv)、[逐节点](v2_ab_native_nodes.csv)，只用于评估可下放范围 |
+| 定向、兼容与异常 | [扩展用例](v2_native.csv)、 [兼容用例](v2_ab_compat.csv)、[非法命令](v2_ab_invalid.csv) |
+
+`full_ms` 为整图实测，`npu_segment_ms` 只累计 FPGA 分段，排除主机计算、装包和串口传输。两者均按 54 MHz 计，`*_at_320` 固定周期换算。`deferred_float` 无实测值。仓库根目录执行 `python -B -m evaluation.npu.v2.espdl.ab_coverage --check` 可复核归档。
+
+## 历史记录
 
 | 前缀 | 数据 |
 |---|---|
+| `v2_stage_*`、`v2_opt_*`、`espdl_*` | 早期分段、P0–P2 优化和首版 ESP-DL 基线 |
 | [v2_slim_resources.csv](v2_slim_resources.csv) | [紧凑版](../../../../docs/npu/v2/compact_zh.md)资源核算、时序和位流 SHA-256 |
 | [v2_slim_gate.txt](v2_slim_gate.txt)、[v2_slim_summary.csv](v2_slim_summary.csv) | 同一位流的 11 套三端回归，506 个用例、546 次实板执行和模型周期 |
 | [v2_slim_equivalence.csv](v2_slim_equivalence.csv)、[v2_slim_layers.csv](v2_slim_layers.csv) | 历史输入及输出核对、DMA 读量变化、逐条 LAUNCH 平均仿真周期 |
@@ -22,7 +40,9 @@
 | `v2_rounding_study` | Lite0 和 ResNet8 的主机舍入诊断，未上板 |
 | `v2_avgpool` | 全部有序 INT8 输入对、ResNet8 池化层及单改池化的整网三端测试 |
 
-同一前缀的 CSV 主表每次上板一行。重复上板会复用同一输入的 DV 结果。统计 DV 均值要按 case 去重。输入摘要包含命令、参数、偏移、模型输入、输出金标和用例定义。正常完成状态为 2，异常用例核对预期错误码和已经退休的命令数。计数器单位为 NPU 时钟周期，读写量单位为 32 位字。
+## 字段和单位
+
+三端套件的 CSV 主表每次上板一行。重复上板会复用同一输入的 DV 结果。统计 DV 均值要按 case 去重。输入摘要包含命令、参数、偏移、模型输入、输出金标和用例定义。正常完成状态为 2，异常用例核对预期错误码和已经退休的命令数。计数器单位为 NPU 时钟周期，读写量单位为 32 位字。
 
 - `_dv.txt`、`_simulated.json`、`_uart.txt` 分别保留仿真日志、源码与逐例摘要、实板串口记录。
 - `_profile.csv` 是仿真启动边界采样。索引 −1 记录末尾等待或错误退出。计数器的语义见[测试台](../../../../dv/npu/v2/tb_stream.cpp)。
@@ -30,4 +50,4 @@
 - `_summary.csv` 对照 P7 和 Vela。`_delta.csv` 对照流水改造前的 v2.0，负值表示周期缩短。
 - `_fpga.csv` 保留布局布线后的资源、时序与完整 .fs 标识。`_detections.csv` 从实板原始检测头恢复预测框并核对留出集。
 
-在项目根目录运行 `python3 -B -m dv.npu.v2.gate --archive-only` 可按阶段 B 的固定源码摘要复核[当时的实板结果](v2_pipe_gate.txt)。当前版本的仿真回放检查用 `python3 -B -m dv.npu.v2.compact_dv`，需要本地测试包与仿真结果。完成三端回归后使用 `python3 -B -m dv.npu.v2.compact_gate --current-build --require-local` 检查当前源码、输入包、板测和时序。
+历史流水版用 `python -B -m dv.npu.v2.gate --archive-only` 检查[当时的实板结果](v2_pipe_gate.txt)。[紧凑版](../../../../docs/npu/v2/compact_zh.md) 的源码摘要与当前 RTL 不同。

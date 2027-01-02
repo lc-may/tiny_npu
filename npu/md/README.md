@@ -1,16 +1,8 @@
-# TinyNPU v2 开发计划与 Arm Ethos-U55-32 ISA 对照
+# TinyNPU v2 开发目标与 ISA 决策
 
-> **ESP-DL 优化**　[P0 的 PReLU、张量视图与 LUT 融合](../../docs/npu/v2/espdl_p0_zh.md) · [P1 的归约、残差与数据预取](../../docs/npu/v2/espdl_p1_zh.md) · [P2 的 YOLO11n、W8A16 与 UART 启动](../../docs/npu/v2/espdl_p2_zh.md)。P2 新增两份 COCO-320，合计 33 份整网完成三端验证。v2 已移除 Flash XIP，NPU 存储上限为 31,337 B。以下为各阶段历史数据。
+[现行 A+B 文档](../../docs/npu/v2/README.md) · [Deep 逐层设计](deep/README.md) · [原始开发计划与完整 ISA 对照](https://github.com/lc-may/tiny_npu/blob/0bc486284e8045c13e5d91812794e02a1ef3037f/npu/md/README.md)
 
-> **ESP-DL 移植**　[31 份通过 C、DV 和 FPGA 三端验证](../../docs/npu/v2/espdl_board_zh.md)，与 49 条官方计时关联。[55 份模型的转换与验证](../../docs/npu/v2/espdl_zh.md)包含 [DL 转 TinyNPU v2 工具](../../tools/tinynpu/v2/espdl/README.md)、[逐模型对照](../../evaluation/npu/v2/reports/espdl_compare.csv)及[受阻模型与 RTL 分析](../../docs/npu/v2/espdl_rtl_zh.md)。
-
-> **紧凑版进展**　[最新实现与验证](../../docs/npu/v2/compact_zh.md)已将 NPU 的片上存储保守上限降至 31,326 B。Q31、残差 Q16、RGB 双乘和 DW 行预取已接入 RTL 与 C 模型。[506 个用例通过 C、DV 和 FPGA 三端核对](../../evaluation/npu/v2/reports/v2_slim_gate.txt)，含重复运行共 546 次实板执行。[五网及 ped035 整网周期](../../evaluation/npu/v2/reports/v2_slim_summary.csv)低于 Vela 的 Deep 和 High End 估算。仍有 100/175 个[分类模型逐层对照组](../../evaluation/npu/v2/reports/v2_slim_dv_groups.csv)高于 Deep 估算。[逐层量化对照](../../docs/npu/v2/quant_exact_zh.md)覆盖两个模型各三份输入。
-
-> **开发已启动**　目标平台为 Tang Nano 20K。基线采用 TinyNPU v1 的 P6 RTL、P7 编译器和已归档的板测结果。本文中的 v2 指令名、参数上限、存储预算和性能指标仍为设计目标。每个用例都须通过 C Model、DV 和 FPGA 实板三重验证。详见 [v2 开发与验证](../../docs/npu/v2/README.md)。
-
-> **首版进展**　[已实现的 v2.0 ISA](../../docs/npu/v2/isa_zh.md)使用 SET24、SET32、LAUNCH 和 END 驱动 v1 执行核心。[首批 247 组用例](../../docs/npu/v2/verification_zh.md)通过三端核对。[27 KiB 候选架构](../../docs/npu/v2/performance_zh.md)处于建模阶段，后文的周期和 SRAM 目标仍待硬件验证。
-
-> **流水实现进展**　[511 次三端验收记录](../../evaluation/npu/v2/reports/v2_pipe_gate.txt)涵盖原图五网、ped035 行人检测和算子回归。[实板测试](../../docs/npu/v2/overlap_zh.md)已通过五网及同权重检测器的 Deep 与 High End 整网估算门槛。[逐层设计](deep/README.md)的 175 个分类网络语义组中仍有 93 个在 BL4 DV 中超过 Vela 对应估算。27 KiB 分库和 TILE 属于后续设计。另见 [55 类受限映射及框架数值差异](../../docs/npu/v2/coverage_zh.md)。
+这里保留设计目标、选择依据和未实现项。实现以 [RTL 架构](../../docs/npu/v2/architecture_zh.md)和 [ISA 字段](../../docs/npu/v2/isa_zh.md)为准。历史流水优化的“阶段 A、B”早于本轮 ESP-DL A+B，比较数据时先核对位流摘要。
 
 [目标与基线](#goals) · [性能瓶颈](#performance) · [ISA 对照](#isa) · [RTL 架构](#rtl) · [SRAM 预算](#sram) · [C Model 与编译器](#compiler) · [版本管理](#versions) · [开发阶段与验收](#delivery)
 
@@ -18,422 +10,83 @@
 
 ## 1. 目标与基线
 
-V2 保留 32 路 INT8 MAC 和现有 SoC 接口。通过分块、数据复用、访存与计算重叠，提高整网有效吞吐。ISA 用独立的张量、窗口、量化和调度配置表达算子变形，编译器根据片上存储容量选择执行方案。
-
-| 指标 | TinyNPU v1 基线 | TinyNPU v2 目标 |
+| 初始目标 | 已验证的结果 | 适用范围 |
 |---|---|---|
-| INT8 普通卷积峰值 | 32 MAC/周期 | 保持 32 MAC/周期 |
-| 五模型整网周期 | U55-32 Vela 估算的 1.12～1.38 倍 | 逐模型达到或优于 U55-32 |
-| NPU 内部存储 | 主要数组 55,968 B，另有队列等 | 硬上限小于 32,000 B，设计预算 27 KiB |
-| 指令 | 22 个操作码，固定 64 B 描述符 | 32/64 位命令，支持状态复用与分块 |
-| 算子形状 | 固定路径与显式窗口并存 | 通用卷积、分组、独立各轴参数、尾通道掩码 |
-| 张量寻址 | NHWC4、固定槽位、有限视图 | 基址、范围、偏移、步长和逻辑形状分离 |
-| 调度 | 主要由硬件状态机决定 | 编译器选择分块与依赖，硬件执行和检查 |
-| C Model | 整数计算和 DMA 字数统计 | 独立算子参考、位准确 ISA 模型和周期模型 |
-| 编译入口 | ONNX 与公开模型 TFLite 转换路径分开 | 共享图表示、调度器和 ISA 后端 |
-| FPGA | NPU/SDRAM 54 MHz，CPU 27 MHz | 保持时钟目标，满足布局布线时序 |
-
-**计量约定**　按较严格的十进制解释执行 32 KB 上限。1 KiB = 1,024 B，27 KiB = 27,648 B。NPU 内部的存储预算、FPGA 映射资源和外部模型工作区分别核算，详见[第 5 节](#sram)。
+| 保持 32 路 INT8 MAC | A+B 保留 32 路，另有两路 INT16 点积 | 峰值取决于操作路径与有效通道 |
+| 五网逐个达到 U55-32 周期目标 | 早期流水版和紧凑版均达到两档估算 | P7 固定输入，当前 A+B 未沿用该结果验收 |
+| NPU 内部存储 <32,000 B | A+B 保守上限 31,356 B | 包含整块 BSRAM、RAM16 和全部 NPU 寄存器 |
+| Tang Nano 20K 时序 | NPU / SDRAM 54 MHz、Ibex 27 MHz | [A+B 时序和资源](../../evaluation/npu/v2/reports/v2_ab_resources.csv) |
+| 算子参数化与端到端验证 | 变长命令、显式窗口、视图、量化和 D15 扩展 | [55 份 ESP-DL 文件](../../docs/npu/v2/espdl_ab_all_zh.md) 中 33 份纯 NPU，19 份主机协同，3 份浮点暂缓 |
 
 <a id="performance"></a>
 
 ## 2. 周期目标与瓶颈
 
-### 2.1 五个公开模型
+对每个模型分别比较。基本目标为 Deep Embedded，进阶目标为 High End Embedded。固定[模型和量化版本](../../evaluation/npu/reports/npu_u55_public_vela_summary.csv)，Vela 5.3.0 使用 `ethos-u55-32`、`Shared_Sram`、`Performance`。[Vela 估算](../../evaluation/npu/reports/npu_u55_32_efficiency.csv)没有采集 U55 芯片计数器。
 
-TinyNPU 数据取自 [P7 板测汇总](../../evaluation/npu/reports/npu_p7_summary.csv)，按样本和重复试验求均值，表中周期四舍五入到整数。U55-32 数据取自 [Vela 双配置报告](../../evaluation/npu/reports/npu_u55_32_efficiency.csv)。两侧使用同源量化模型，分别生成自己的指令和权重包。
+| 模型 | [v1 P7 实板均值](../../evaluation/npu/reports/npu_p7_summary.csv) | Deep 估算 | High End 估算 | [v2 slim02 实板最大值](../../evaluation/npu/v2/reports/v2_slim_summary.csv) |
+|---|---:|---:|---:|---:|
+| VWW | 945,732 | 688,201 | 683,885 | 661,557 |
+| ResNet8 | 883,310 | 706,123 | 705,230 | 703,634 |
+| MobileNetV2 | 29,970,216 | 24,603,652 | 22,962,140 | 20,688,748 |
+| EfficientNet-Lite0 | 33,899,647 | 30,327,896 | 28,644,550 | 25,864,532 |
+| DS-CNN KWS | 332,787 | 251,647 | 250,306 | 249,563 |
 
-| 模型 | v1 实测周期 | U55-32 Deep 估算 | U55-32 High End 估算 | 达到 Deep 需减少 | 达到 High End 需减少 |
-|---|---:|---:|---:|---:|---:|
-| VWW | 945,732 | 688,201 | 683,885 | 27.2% | 27.7% |
-| ResNet8 | 883,310 | 706,123 | 705,230 | 20.1% | 20.2% |
-| MobileNetV2 | 29,970,216 | 24,603,652 | 22,962,140 | 17.9% | 23.4% |
-| EfficientNet-Lite0 | 33,899,647 | 30,327,896 | 28,644,550 | 10.5% | 15.5% |
-| DS-CNN KWS | 332,787 | 251,647 | 250,306 | 24.4% | 24.8% |
-
-**基本目标**为五个模型分别达到 Deep Embedded，**最终目标**为逐个达到 High End Embedded。周期降幅按 `1 − 目标周期 / v1 实测周期` 计算。每个模型单独判定，汇总另报几何平均值。
-
-| 模型 | v1 有效 MAC/周期 | v1 峰值利用率 | 达到 High End 所需有效 MAC/周期 |
-|---|---:|---:|---:|
-| VWW | 7.92 | 24.7% | 10.95 |
-| ResNet8 | 14.15 | 44.2% | 17.73 |
-| MobileNetV2 | 10.04 | 31.4% | 13.10 |
-| EfficientNet-Lite0 | 11.36 | 35.5% | 13.45 |
-| DS-CNN KWS | 7.98 | 24.9% | 10.61 |
-
-### 2.2 对标方法
-
-- 固定[模型来源与哈希](../../evaluation/npu/reports/npu_u55_public_vela_summary.csv)、输入、量化参数、原始有效 MAC 数、Vela 5.3.0、`ethos-u55-32`、`Shared_Sram` 和 `Performance`。分别保留 Deep Embedded 与 High End Embedded 的系统配置。
-- TinyNPU 从任务启动计到最终写回及 DMA 排空，包含取指、配置、计算、等待、后处理和 Softmax。主机上传、模型外预处理及 CPU 提交开销另列。五个模型均要求完整计算图在 NPU 上执行。
-- 把外部输入重排、临时张量、重复读权重和边界补齐产生的开销列入报告。禁止把原本属于计算图的工作移到计时边界外。
-- 整网有效 MAC/周期采用原图 Conv、DW 和 FC 的有效 MAC 总数除以任务周期。填充和软件扩权产生的额外乘法不计入有效工作量。
-- 分列 v2 周期预测、BL4 RTL 仿真、FPGA 实测与 U55-32 Vela 估算。片外带宽、权重编码及存储系统有差异，达到 Vela 基准只能说明达到该估算口径。若获得 U55-32 硬件，再以相同模型和计时边界进行 PMU 实测。
-
-参见 [Arm Vela 估算说明](https://arm-software.github.io/CMSIS-Ethos-U/main/vela/index.html)和仓库的[性能口径](../../docs/npu/v1/npu_vs_u55_32_zh.md)。
-
-### 2.3 优先验证的瓶颈
-
-| 优先级 | v1 行为 | v2 候选改动 | 观察指标 |
-|---|---|---|---|
-| 高 | 空间卷积将相同行复制到四个 bank | 交错分库、滑动窗口、局部转发 | SRAM 容量、冲突停顿、重复读 |
-| 高 | 点积排空后进入后处理与写回 | 双缓冲，下一块计算与上一块量化重叠 | MAC 等待、输出阻塞 |
-| 高 | DW→PW 中间张量写回再读入 | 跨层保留局部 tile | SDRAM 字节数、额外重算 |
-| 高 | 残差融合占用读通路，影响权重预取 | 区分请求来源并按依赖仲裁 | 残差等待、预取命中、总周期 |
-| 中 | RGB、DW 每拍只推进一个 K 项 | 评估跨 tap 配对和数据复用 | 有效 lane 数、读端口压力 |
-| 中 | 大 K 卷积重复加载数据 | K 分块，部分和驻留 | 重读次数、部分和容量 |
-| 中 | 算子排空后才取下一条指令 | 提前取指和配置，启动时锁存状态 | 取指阻塞、命令流字节数 |
-
-[残差融合实测样例](../../evaluation/npu/reports/npu_p7_cost.csv)说明了调度选择的重要性。56×56、144→24 的 PW 融合 ADD 后节省 66,907 周期。7×7、1152→192 的 PW 融合后虽然少搬运 18,816 B，却增加 100,308 周期。调度器应同时评估带宽、预取机会和计算重叠，并以这两组方向相反的样例做回归。
+单位为 NPU 周期。计时从任务启动到最终 Softmax 写回并排空，含取指、等待和后处理。上传、CPU 打包和 KWS 输入重排另列。有效 MAC/拍以原图 Conv、DW 和 FC 工作量计算，排除填充产生的额外乘法。历史[流水版](../../docs/npu/v2/overlap_zh.md)和[紧凑版](../../docs/npu/v2/compact_zh.md)各测 17 份输入、每份三次，整网结果不能外推到每一层或其他位流。
 
 <a id="isa"></a>
 
 ## 3. ISA 设计及 U55 详细对照
 
-### 3.1 执行模型
+[v1](../../docs/npu/v1/npu_isa_zh.md) 每次装入完整 64 B 描述符。v2 在前端用可复用的配置字重建 16 字描述符，保留执行器的 22 个基础操作码。以下比较命令语义，编码与 Arm 不兼容。U55 依据 [TRM r2p0 第 4.6 节](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18#page=80)和[仓库中的 Vela 探针](../../evaluation/npu/reports/npu_isa_u55_32.csv)。
 
-V1 每个 `tn_op_desc` 由 16 个小端 32 位字组成。描述符自包含，部分字按操作码重复解释。例如通道视图和融合残差争用 D12～D15，无法同时启用。指令流还受固定地址槽与列表容量限制。详见 [v1 ISA](../../docs/npu/v1/npu_isa_zh.md)和 [SDK 定义](../../sdk/include/tiny_npu_ops.h)。
-
-U55 用 `NPU_SET_*` 写入可复用状态，再由 `NPU_OP_*` 启动计算或搬运。一个算子可以拆成多个条带。命令编码、计算启动与模型节点分别计数。依据为 [Arm Ethos-U55 TRM r2p0 第 4.6 节](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18#page=80)。
-
-| 维度 | TinyNPU v1 | Arm Ethos-U55 | TinyNPU v2 提案 |
-|---|---|---|---|
-| 命令单位 | 固定 64 B | `cmd0` 一个 32 位字，`cmd1` 追加一个 32 位载荷 | 常用配置和启动 32 位，地址等长参数用 64 位 |
-| 配置生命周期 | 每条完整装载 | 设置后持续生效，直至被改写 | 任务开始时清空有效位，任务内增量配置，启动时锁存 |
-| 计算类别 | 22 个操作码 | CONV、DEPTHWISE、POOL、ELEMENTWISE | CONV、DWCONV、REDUCE、EW，另设搬运与扩展操作 |
-| 地址组织 | NHWC4 固定槽位 | 区域基址、分块基址、X/Y/C 步长，NHWC 或 NHCWB16 | 基址与长度、偏移、逻辑尺寸、物理步长分离，首版优先 NHWC4 |
-| 分块控制 | 硬件选择路径和块大小 | 命令流配置输出块和共享缓冲边界 | 编译器选择分块与遍历，硬件检查并执行内层循环 |
-| DMA | 算子内部隐式发起 | 支持显式异步 DMA 和等待 | 保留常规自动搬运，显式 DMA 用于预取、装表和重排 |
-| 同步 | 每条操作排空后前进 | DMA 等待、计算等待、块依赖 | 事件依赖、缓冲所有权和最终排空 |
-| ABI | TinyNPU v1 | Arm 命令流及权重格式 | 独立 ABI v2，SDK 按版本和能力拒绝不兼容包 |
-
-### 3.2 配置与控制指令映射
-
-下表为语义映射。v2 的助记符代表一组字段或命令，最终编码、复位值、保留位和异常优先级在 P1 验证后确定。
-
-| U55 命令或字段组 | v2 拟议名称 | v2 需表达的内容 |
+| 能力 | Arm Ethos-U55 | TinyNPU v2 A+B 实现 |
 |---|---|---|
-| `NPU_SET_IFM_*` | `SET_SRC0` | 输入基址、跨度、形状、布局、步长、零点 |
-| `NPU_SET_IFM2_*` | `SET_SRC1` | 第二输入、H/W/C 广播、标量、输入交换 |
-| `NPU_SET_OFM_*` | `SET_DST` | 输出基址、逻辑通道、有效尾部与父张量步长 |
-| `NPU_SET_WEIGHT_*` | `SET_WEIGHT` | 权重地址、长度、排列、分组及遍历 |
-| `NPU_SET_SCALE_*`、`NPU_SET_OFM_SCALE` | `SET_QUANT` | bias、乘数、移位、逐通道或逐张量缩放 |
-| `NPU_SET_KERNEL_*` | `SET_WINDOW` | 原始核高宽、各轴步长与膨胀率 |
-| `NPU_SET_IFM_PAD_*` | `SET_PAD` | 上下左右独立补齐，边界样本规则 |
-| `NPU_SET_IFM_UPSCALE` | `SET_SAMPLE` | 普通采样、近邻复制、插零 |
-| `NPU_SET_OFM_BLK_*`、共享缓冲边界 | `SET_TILE` | 空间块、IC/OC 块、缓冲区及遍历次序 |
-| `NPU_SET_ACC_FORMAT` | `SET_ACC` | 累加格式，分块初始化、续算和最终输出 |
-| `NPU_SET_ACTIVATION*` | `SET_POST` | 裁剪、查表，另行配置可选残差及其量化 |
-| `NPU_SET_BLOCKDEP` | `SET_DEP` | 输入何时可读、输出何时可覆盖 |
-| `NPU_OP_DMA_START` | `DMA` | 发起搬运，记录完成事件 |
-| `NPU_OP_DMA_WAIT`、`NPU_OP_KERNEL_WAIT` | `WAIT` | 等待指定搬运或计算完成 |
-| `NPU_OP_STOP` | `END` | 停止下发，最终写回应答后报告完成 |
+| 编码与状态 | `cmd0` 一字，`cmd1` 追加一字，`NPU_SET_*` 更新持久配置 | 每次提交清零 D0～D15，SET24 一字、SET32 两字更新 D1～D15，LAUNCH 写 D0 并执行 |
+| 输入、第二输入、输出 | `NPU_SET_IFM_*`、`IFM2_*`、`OFM_*`，区域基址与独立步长 | D1～D3 地址、D6～D8 尺寸，主路径为 NHWC4 和固定槽位，部分操作支持通道视图 |
+| 权重、缩放与激活 | `WEIGHT_*`、`SCALE_*`、`ACTIVATION*` 分组配置 | D4/D5 指向权重与量化记录，D10 零点、D11 裁剪。RELU6、SILU、LUT 可独立执行 |
+| 卷积与采样 | `NPU_OP_CONV`、`DEPTHWISE` 配合核、补边和上采样配置 | CONV3、PW、DENSE3、FC、DW、DW5。DW 和 DENSE3 可启用 F_WINDOW。另有 IM2COL3、UP2、BILINEAR2 |
+| 池化和归约 | `NPU_OP_POOL` 等组合 | MAX5、MAXPOOL、AVGPOOL、GAP。SOFTMAX 有独立路径，含行模式 |
+| 逐元素 | `NPU_OP_ELEMENTWISE` 配合广播等配置 | ADD、MUL、EW。EW 提供 ADD、SUB、MUL、MIN、MAX，支持右支 H/W/C 广播 |
+| 重排和搬运 | 张量寻址及显式 DMA 启动与等待 | CONCAT、SLICE 处理通道。MOVE 属操作码 20 扩展，只搬运或填零对齐整字 |
+| 分块和同步 | 输出块、共享缓冲边界、块依赖、DMA / kernel 等待 | 执行器内部选块、预取和重叠计算。LAUNCH 完成才继续译码。END 为末字 |
 
-### 3.3 启动命令与 v1 全部 22 个操作码
+显式窗口的各轴步长和膨胀率为 1 或 2，四侧补边各 0～7 且小于有效核长。DENSE3 核各轴 ≤16 且 `Kh × Kw × Ci ≤ 2044`，DW 核各轴 ≤8、Ci=Co，有效高度超过 8 时输入宽 ≤114。[边界用例](../../evaluation/npu/reports/npu_p7_boundaries.csv)和[算子组合](../../docs/npu/v2/coverage_zh.md)分别记录编译器接受条件及限制。
 
-| U55 计算启动 | v2 计算族 | 对应 v1 操作码和变形 |
-|---|---|---|
-| `NPU_OP_CONV`，0x002 | `CONV` | `TN_CONV3`、`TN_PW`、`TN_DENSE3`、`TN_FC`，由窗口、分组和遍历控制 |
-| `NPU_OP_DEPTHWISE`，0x003 | `DWCONV` | `TN_DW`、`TN_DW5`，共用窗口配置 |
-| `NPU_OP_POOL`，0x005 | `REDUCE` | `TN_MAX5`、`TN_MAXPOOL`、`TN_AVGPOOL`、`TN_GAP`，扩展 SUM |
-| `NPU_OP_ELEMENTWISE`，0x006 | `EW` | `TN_ADD`、`TN_MUL`、`TN_EW`，使用子模式和广播 |
-| 激活配置或多步组合 | `SET_POST`、`EW` | `TN_RELU6`、`TN_SILU`、`TN_LUT`，可独立运行或融合 |
-| 采样配置配合池化等操作 | `SET_SAMPLE`、`REDUCE` | `TN_UP2`、`TN_BILINEAR2`，核对坐标变换和边界舍入 |
-| 基址、步长或传递操作 | 张量视图或 `MOVE` | `TN_CONCAT`、`TN_SLICE`，满足别名和生命周期要求时消除复制 |
-| 显式展开可用选择权重卷积表达 | 窗口生成或 `MOVE` | `TN_IM2COL3`，若后继直接消费窗口则消除中间张量 |
-| 池化、逐元素和 LUT 组合 | `SPECIAL.SOFTMAX` | `TN_SOFTMAX`，保留专用归约和定点归一化路径 |
+样例中 U55 的 PW 16→32 有 2 次计算启动、72 条命令、98 个字。10 类 Softmax 有 27 次计算启动、339 条命令、519 个字。TinyNPU 分别可用一次 PW、SOFTMAX 启动。启动次数不能直接换算成性能。
 
-优先由硬件完成 tile 内循环。P1 根据命令流长度、取指开销和解码资源评估是否需要 `LOOP`。所有启动都要求相关配置有效且地址范围合法。对在途任务保留独立的配置快照，防止下一组配置改写其参数。
-
-### 3.4 参数化卷积
-
-U55 的窗口限制按 [TRM 第 4.7 节表 4-122、4-123](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18#page=102)解释。硬件可表达范围、Vela 接受的框架算子组合和单条命令实际可执行的范围要分别核查。
-
-| 能力 | v1 | U55 | v2 设计目标 |
-|---|---|---|---|
-| 1×1、RGB、普通卷积、FC | 多条专用路径 | 共用 CONV | 共用 CONV，允许小通道与矩阵遍历 |
-| 矩形核 | 显式普通窗口各轴 1～16，DW 另有限制 | 膨胀后有效面积 ≤4,096，高 ≤64 | 原始核各轴 1～31，超出单块容量时拆分 |
-| 步长 X/Y | 1、2 | 1～3 | 1～4，独立配置 |
-| 膨胀率 X/Y | 1、2 | 1、2 | 1～4，独立配置 |
-| Padding | 显式窗口每边 ≤7，且小于对应有效核长 | 四边独立，合法范围随操作变化 | 四边独立，首期 0～31 |
-| Group Conv | 受限时可能扩权改写 | 无独立通用 GROUP 启动命令，依赖编译器映射 | 显式分组，逐组计算，不展开为稠密零权重 |
-| DW 通道倍率 | 原生 1 | 原生 1 | 首期评估 1、2、4 |
-| 通道尾部 | 多数路径要求 4 对齐 | 逻辑深度与物理布局分离 | 独立有效通道掩码，屏蔽无效读写和乘法 |
-| 大 K | 显式普通卷积 K ≤2,044，固定 3×3 有其他路径 | 分块执行 | 跨 K 块累加，末块统一量化 |
-| 输入放大 | 专用 UP2 等 | 支持 2×近邻或插零，有步长约束 | 采样配置，后续扩展转置卷积 |
-
-拟配置 `KH/KW`、`SH/SW`、`DH/DW`、`PT/PB/PL/PR`、`IC/OC/GROUP`、`TILE_H/W/IC/OC` 和输入、权重遍历模式。普通分组卷积取 `K = KH × KW × (IC / GROUP)`。每轴有效核长为 `E = 1 + (k − 1) × dilation`，输出长度为 `1 + floor((in + pad_before + pad_after − E) / stride)`。编译器和硬件都要检查分组整除、形状、地址跨度与累加上界。
-
-**大 K 示例**　3×3、Cin=256、groups=1 的普通卷积有 K=2,304。v1 固定 SAME 路径可运行，但显式 VALID 或 dilation=2 路径超过 2,044 限制。v2 可按输入通道把 K 拆成两个 1,152 项的块，也可根据权重双缓冲容量选择更小的块。第一块清零，后续块延续部分和。全部 K 完成后只加一次 bias、只执行一次最终量化。分块前后必须逐元素一致。
-
-首批回归沿用 [P7 边界用例](../../evaluation/npu/reports/npu_p7_boundaries.csv)。
-
-| 用例 | v1 行为 | v2 验收重点 |
-|---|---|---|
-| 3×3 Cin=256 VALID、dilation=2，5×5 Cin=84 | 显式 K 超限 | K 分块，保持完整累加精度 |
-| 1×17、3×3 stride=3 | 核宽或步长超限 | 原生配置，测非对称轴 |
-| DW 5×5、dilation=2、输入宽 114 和 115 | 宽度跨过行缓存限制 | 空间分块，核对重叠区域 |
-| DW multiplier=2 | 需要扩权或拒绝 | 分组映射，检查权重字节数 |
-| Cin=5 或 Cout=17 | 编译器补齐 | 尾通道掩码及相邻张量保护 |
-| KWS 10×4、Cin=1 | 需要特殊输入处理 | 通用矩形窗口，统计重排开销 |
-
-### 3.5 逐元素、归约与特殊算子
-
-| 操作 | U55 能力或典型编译路径 | v2 建议 |
-|---|---|---|
-| ADD、SUB、MUL、MIN、MAX | ELEMENTWISE 子模式 | 统一 EW，支持两路零点、缩放及反向操作数 |
-| ABS、LeakyReLU、SHR、SHL、CLZ | ELEMENTWISE 子模式 | 优先实现 ABS、移位和 LeakyReLU，按归约算法评估 CLZ |
-| 广播 | IFM2 支持 H/W/C 广播、标量与交换 | 覆盖 8 种三轴广播组合和标量立即数 |
-| MaxPool、AvgPool、GAP、ReduceSum | POOL.MAX、AVG、REDUCE_SUM，具体路径取决于图 | REDUCE 指定窗口和归约模式，明确平均池化是否计入补齐 |
-| ReLU、ReLU6、Sigmoid、HardSwish | 裁剪、激活配置或 LUT | POST.CLAMP 或 POST.LUT |
-| SiLU | 可用 Sigmoid 查表后乘输入 | 若 256 项映射完全等价则单表执行，否则保留中间量化 |
-| Slice、Concat | 地址视图，必要时分段输出 | 首选零复制，冲突或布局不符时 MOVE |
-| Resize | 输入放大与池化组合可表达部分模式 | 区分坐标规则、边界及舍入，逐模式验收 |
-| Softmax | 多次池化、逐元素、查表和归一化 | 保留专用加速路径并与通用组合对照 |
-
-[仓库的 Vela 5.3.0 命令流样例](../../evaluation/npu/reports/npu_isa_u55_32.csv)提供了下列实证。这里的命令总数覆盖设置、计算、DMA、等待和终止。v2 列为上层计算任务规划，任务内部仍可能执行多个 tile。
-
-| 样例 | U55 计算启动 | U55 命令总数 | U55 32 位字数 | v2 拟议映射 |
-|---|---:|---:|---:|---|
-| RGB 3×3 stride=2 | 1 | 56 | 74 | 1 个 CONV 任务 |
-| PW 16→32 | 2 | 72 | 98 | 1 个 CONV 任务，内部 OC 分块 |
-| DW3 | 1 | 63 | 84 | 1 个 DWCONV 任务 |
-| PW＋ADD | 3 | 105 | 147 | 比较融合与拆分的成本 |
-| SiLU | 2 | 83 | 111 | 单表或 EW 组合 |
-| Softmax，10 类 | 27 | 339 | 519 | 1 个专用任务 |
-| Concat | 2 | 55 | 72 | 满足视图条件时无独立搬运 |
-
-这些计数只适用于对应样例。用命令流字节数评估取指带宽，用实测总周期评估运行性能。
-
-### 3.6 量化、累加与后处理
-
-| 能力 | v1 | U55 | v2 设计目标 |
-|---|---|---|---|
-| 激活与权重 | INT8 激活、对称 INT8 权重 | 支持 8 位和受约束的 16 位激活组合、8 位权重 | INT8 优先，处理 UINT8 输入输出边界 |
-| 累加与偏置 | 30 位部分和，扩展到 INT32 后加 bias | 含 INT32、INT40 等配置 | INT32 为基础，按最坏值验证，必要时加宽或拒绝 |
-| 缩放 | MAC 每输出通道 12 B 参数，含 bias、乘数、移位 | 逐通道 scale/bias 或全局缩放 | 保留逐通道及逐张量选择，区分两路输入缩放 |
-| 舍入 | 固定定点规则 | 支持多种舍入模式 | 明确负值、半值、移位、饱和和 TFLite 语义 |
-| 残差与视图 | 部分描述符字段互斥 | 残差常经 EW 组合 | 地址视图、残差、激活独立配置 |
-| 权重 | OC4 排列 | 编译器支持重排和无损压缩 | 首期紧凑打包，按带宽收益评估硬件解码 |
-
-建议的后处理次序为 **完整累加 → bias → 重新量化 → 可选残差 → 裁剪 → 可选 LUT → 写回**。中间零点、饱和点及舍入位置由图的量化语义确定。分 K 只能减少单块存储需求，跨块累加仍需容纳完整结果。对可能溢出的形状，编译器必须证明累加范围安全、选择宽累加路径或给出明确错误。
+**尚未实施的提案**包括通用分组卷积指令、任意张量步长、可编程 TILE、显式异步 DMA 和 WAIT、跨层事件依赖。早期拟议助记符不属于当前 ABI `0x544e0200`。
 
 <a id="rtl"></a>
 
 ## 4. RTL 微架构
 
-### 4.1 模块和数据流
-
-```mermaid
-flowchart TD
-    CPU[Ibex / APB] --> CSR[任务寄存器与状态]
-    CSR --> FE[取指、解码与配置预取]
-    FE --> SCH[分块调度与依赖检查]
-    SCH --> AG[地址与窗口生成]
-    SCH --> DMA[DMA 请求队列与仲裁]
-    DMA <--> MEM[共享 8 MiB SDRAM / BL4]
-    DMA <--> BUF[分库激活、权重及部分和 SRAM]
-    AG --> BUF
-    BUF --> MAC[32 路 MAC 阵列]
-    BUF --> VEC[逐元素与归约单元]
-    MAC --> POST[累加、量化、残差及激活]
-    VEC --> POST
-    POST --> BUF
-    POST --> WB[写回 FIFO]
-    WB --> DMA
-```
-
-以现有 [指令前端](../../rtl/npu/v1/op_dispatch.sv)、[计算引擎](../../rtl/npu/v1/tn_engine.sv)、[操作数缓存](../../rtl/npu/v1/tn_operand_cache.sv)和 [DMA](../../rtl/npu/v1/tn_mem_dma.sv)为对照，分别验证控制、地址生成、计算和写回。共享单端口 SDRAM 的读写仍由同一仲裁器处理，周期模型必须计入页切换、刷新、读写切换、尾拍和反压。
-
-### 4.2 计算阵列候选映射
-
-| 模式 | 映射策略 | 目标有效峰值 |
-|---|---|---:|
-| 普通卷积、PW | 4 个空间位置 × 4 个输出通道 × 2 个 K 项 | 32 MAC/周期 |
-| RGB | 跨核采样点配对，屏蔽奇数 K 尾项 | 接近 32 MAC/周期 |
-| DW | 4 个位置 × 4 个通道 × 1～2 个采样点 | 16～32 MAC/周期 |
-| FC | 增加 K 并行度并评估权重供给 | 16～32 MAC/周期 |
-| 小通道卷积 | 在空间和通道方向重新分配并行度 | 降低无效 lane 占比 |
-
-以上峰值需要提供足够的 SRAM 读端口、乘法器输入和归约带宽。尤其是 DW 双采样与 FC 高并行模式，先验证数据供给，再决定是否保留额外选择网络。
-
-[Arm TRM 表 4-134、4-135](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18#page=108)给出的 U55-32 INT8 普通卷积峰值为 32 MAC/周期。深度优先遍历要求输入深度按 32 对齐、输出深度按 4 对齐。核优先遍历要求输入深度按 8 对齐、核面积按 4 对齐、输出深度按 4 对齐。DW 峰值为 4 MAC/周期，FC 受权重供给影响。对比时分别报告按算子分类的有效吞吐和整网周期。
+[取指器](../../rtl/npu/v2/frontend/op_dispatch.sv) 每块取至多 16 字，一次提交至多 16,384 字、1,024 次启动。[执行器](../../rtl/npu/v2/compute/tn_engine.sv) 对每条指令组织取数、点积、结果快照、后处理和写回。A+B 将 UP2、MAXPOOL、AVGPOOL 放在串行路由，专用窗口只处理 BILINEAR2。行引擎复用操作码 20，D15 选择行 Softmax、MOVE 或 DOT_S16。
 
 <a id="sram"></a>
 
 ## 5. SRAM 预算与容量验证
 
-| 存储 | v1 逻辑容量 | v2 预算 | 复用策略 |
-|---|---:|---:|---|
-| 激活 SRAM | 32 KiB | 16 KiB | 分库交错，复用为环形行缓存和层间 tile |
-| 权重 SRAM | 16 KiB | 8 KiB | 双缓冲或单块驻留，容量不足时分 K |
-| 普通卷积行缓存 | 2 KiB | 已含在激活区 | 消除独立副本 |
-| LUT | 4 KiB | 共享 | 在互斥阶段占用空闲权重或激活区 |
-| Softmax 指数表 | 672 B | 共享 | 与 LUT 分时复用 |
-| 部分和与输出 | 另有累加器及 GAP 部分和 | 2 KiB | 在 tile 内保存部分和和待写回结果 |
-| FIFO、DMA、配置等缓冲 | 另计 | ≤1 KiB | 控制队列深度并统计全部存储 |
-| **总计** | **主要数组 54.66 KiB，另有小缓冲** | **≤27 KiB** | **目标 27,648 B，硬上限小于 32,000 B** |
-
-1. **验证端口和冲突。** 重点检查 stride=2、dilation=2、奇数宽度和多路并行采样。即使容量足够，bank 冲突也可能使阵列停顿。
-2. **验证共享区域的生命周期。** 权重预取和 LUT 同时使用时禁止覆盖仍在使用的数据。无法共存时选择更小 tile、延后预取或拆分后处理，计入额外周期。
-3. **验证全部缓冲。** 输入和权重双缓冲、窗口、部分和、局部表、命令缓存、请求队列和寄存器实现的数据缓冲都进入容量账本。共享存储按实际分配去重。
-4. **核对综合结果。** 分列逻辑字节数、NPU 层级的 BSRAM 整块容量、分布式 RAM 和寄存器缓冲。报告块粒度和端口复制的额外开销，防止只凭数组声明判定达标。
-5. **分开报告系统资源。** Ibex 32 KiB SRAM、共享 8 MiB SDRAM、模型工作区峰值和外存流量单列。现有 [P6 整机资源报告](../../evaluation/npu/reports/npu_p6_resources.csv)显示 BSRAM 已用 46/46，最小 setup 裕量仅 +0.105 ns，布局布线需要早期介入。
-
-U55-32 的共享缓冲为 16 KiB，输入、累加、输出和可选 LUT 按块管理。其统计范围与 TinyNPU 包含权重缓存的本地存储预算有差异，Vela 报告的模型工作区也单独列出。参见 [Arm TRM 第 4.9 节表 4-141、4-144](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18#page=112)和 [v1 存储组织](../../docs/npu/v1/npu_design_zh.md)。
+初始逻辑预算为 27 KiB。现行主要数组包括 16 KiB 激活、8 KiB 权重、2 KiB 行缓存。按[物理容量检查](../../dv/npu/v2/compact_resources.py)计入全部 NPU 存储，`13 × 2304 + 102 × 8 + 4704 / 8 = 31,356 B`。距十进制上限还有 644 B。Ibex 的 SRAM、共享 8 MiB SDRAM 和外部模型工作区单列。[U55 共享缓冲](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18#page=112)的统计边界与此不同。
 
 <a id="compiler"></a>
 
 ## 6. C Model、量化与编译工具链
 
-### 6.1 统一编译流程
-
-```mermaid
-flowchart TD
-    ONNX[静态 FP32 ONNX] --> FRONT[形状推断、常量折叠、Conv 与 BN 折叠]
-    FRONT --> PTQ[校准与训练后量化]
-    TFL[已量化 TFLite] --> LOAD[读取原权重、偏置、尺度和零点]
-    PTQ --> IR[统一量化图 IR]
-    LOAD --> IR
-    IR --> OPT[量化感知的图优化与算子映射]
-    OPT --> PLAN[布局、分块、片上与片外内存分配]
-    PLAN --> PERF[周期和带宽估算]
-    PERF -->|调整候选| PLAN
-    PERF -->|选定方案| SCHED[指令调度和依赖生成]
-    SCHED --> PKG[ISA 编码、参数打包和版本清单]
-    PKG --> CM[C Model]
-    PKG --> SIM[BL4 RTL 仿真]
-    PKG --> FPGA[FPGA 板测]
-```
-
-将现有 [ONNX 编译流程](../../tools/tinynpu/v1/pipeline.py)和[公开 TFLite 模型转换工具](../../sdk/app/u55_models/tools/)接入共同后端。首期优先覆盖现有静态 ONNX 子集和五个公开 TFLite 网络。遇到无法加速的组合时，报告原始节点、形状、量化域和限制原因。混合执行另行验证，性能基准使用纯 NPU 路径。
-
-### 6.2 三层模型
-
-| 层次 | 输入和职责 | 验证方法 |
-|---|---|---|
-| 独立算子参考 | 按数学定义执行卷积、广播、归约和量化 | 小张量手算、随机张量、框架参考 |
-| C11 ISA 模型 | 执行真实命令流，维护配置、分块、地址、事件和整数计算 | 逐任务、逐 tile、逐张量与独立参考及 RTL 差分 |
-| 周期模型 | 估算计算发射、SRAM 冲突、外存、后处理、等待与重叠 | 先用 v1 已知场景校核，再用 v2 RTL 和板测逐层标定 |
-
-C Model 在现有 [C 接口](../../tools/tinynpu/v1/tn_model.h)和[整数参考实现](../../tools/tinynpu/v1/tn_model.c)基础上明确错误位置、地址跨度、非法状态、保留位、未完成依赖、分 K 累加、舍入及饱和规则。对外输出逻辑张量、实际 DMA 读写量和指令 trace。
-
-片上驻留会使部分逻辑张量没有对应的 SDRAM 写操作。验证时通过仿真观察点核对这些张量。取指、DMA 与计算可重叠，总周期由任务开始和完成之间的时钟数决定，重叠阶段的计数器不能直接相加。
-
-### 6.3 量化和数值验证
-
-- **FP32 ONNX** 继续支持 MinMax 校准和 INT8 PTQ，增加 Percentile、MSE 候选以及逐层误差分析。激活采用逐张量非对称量化，权重优先采用逐输出通道对称量化。
-- **已量化 TFLite** 保留原图权重、bias、scale 和 zero point。将必要的 UINT8 边界转换、乘数和移位近似单独记录，避免重复校准。
-- **定点算术** 统一定义负数、半值、移位、溢出、饱和和残差中间量化。覆盖最小值、最大值、零点及移位上下界，验证分块和融合前后结果。
-- **精度报告** 分别检查浮点改图等价性、量化误差和 C Model/RTL 位一致性。对 LiteRT `BUILTIN_REF` 记录最大与平均 LSB 误差、反量化误差、Top-1 和 Top-5。独立验证集另报任务准确率。
-
-[现有公开模型精度记录](../../docs/npu/v1/npu_u55_models_zh.md)中，17 组模型与输入组合有 16 组 Top-1 与 LiteRT 对应。Lite0 的 `FudanPed00006` 样例发生 Top-1 变化，ResNet8 最大输出误差为 23 LSB。将这两类差异设为专项回归，定位误差首次出现的位置。上述少量样例只能用于回归，模型准确率仍需独立验证集衡量。
-
-### 6.4 图优化、调度和 ISA 编译器
-
-| 阶段 | 计划工作 | 需要输出的证据 |
-|---|---|---|
-| 图规范化 | 常量折叠、Conv＋BN、布局传播、形状检查 | 原图和优化图节点映射、数值差异 |
-| 算子映射 | 分组、空洞、矩形窗口、尾通道、广播、采样 | 原生、分块、改写和拒绝原因 |
-| 张量视图 | Slice、Concat、通道偏移、零复制 | 地址范围、别名、生命周期检查 |
-| 融合 | Conv＋激活、Conv＋残差、DW→PW | 拆分与融合的周期、重读和额外暂存 |
-| 内存规划 | 独立管理本地 SRAM 与外部 SDRAM，按生命周期复用 | 峰值分配、bank 分布、缓冲区冲突 |
-| 分块搜索 | H/W、IC/OC、K、循环顺序、激活或权重驻留 | 合法候选及计算、DMA、后处理代价 |
-| 指令生成 | 增量配置、预取、等待、结束、反汇编、模型打包 | 命令流长度、配置有效性、依赖与版本 |
-| 回归定位 | 节点到命令、tile 和周期计数器的映射 | 每层预计和实测周期、MAC 利用率、差异来源 |
-
-### 6.5 统一 ISA 规格
-
-拟用 `isa.yaml` 记录命令号、字段、数据类型、复位值、版本、能力位和基础组合限制。由生成器同步输出 SystemVerilog 常量、C/SDK 头文件、Python 编解码定义以及 Markdown 位域表。反汇编输出需可定位到原图节点和分块。
-
-算术参考、关键合法性断言和一组手工编码的已知向量独立维护。增加编码与解码往返测试、截断命令、无效配置、非法地址、越界写回和版本错配等反例。
+- [编译器](../../docs/npu/v2/codegen_zh.md)和[ESP-DL 工具](../../tools/tinynpu/v2/espdl/README.md)负责图改写、整数参数打包与命令编码。实际路径按模型格式区分。
+- [量化](../../docs/npu/v2/quant_exact_zh.md)按算子检查偏置、乘数、移位、舍入和饱和。框架参考误差与三端整数一致性分列。
+- [C 模型](../../docs/npu/v2/c_model_zh.md)解码并执行命令、记录结果和 DMA 字数。参见 [MobileNetV2 逐步示例](../../docs/npu/v2/mobilenetv2_zh.md)。[周期模型](../../docs/npu/v2/performance_zh.md)用于设计估算。
 
 <a id="versions"></a>
 
 ## 7. Git 分支与目录迁移
 
-开发分支 `feature/npu-v2` 从 `main` 的 `10052ef` 启动。v1 基线还包含当时工作区中未提交的工具、验证脚本、文档改动和未跟踪模块。迁移时保留这些内容，分开处理目录迁移与 v2 功能改动，确保 v1 行为可核验。
-
-以下为目标目录。V2-P0 先按版本组织 RTL、工具链和文档，DV、SDK、评估和 FPGA 构建仍保留原入口。本文保留在 `npu/md/README.md`，版本文档分别从 [v1](../../docs/npu/v1/npu_index_zh.md) 和 [v2](../../docs/npu/v2/README.md) 进入。
-
-```text
-tangnano20k-ahb-apb-soc/
-├── npu/md/README.md                 开发计划与 ISA 对照
-├── rtl/npu/
-│   ├── v1/                           P6 RTL
-│   └── v2/
-│       ├── frontend/                 取指、配置和检查
-│       ├── scheduler/                依赖、分块和执行控制
-│       ├── compute/                  卷积、DW、FC
-│       ├── memory/                   片上分库和地址生成
-│       ├── dma/                      预取、请求仲裁与写回
-│       ├── vector/                   EW、归约和特殊运算
-│       ├── postprocess/              量化、残差和激活
-│       └── top/                      APB 与 SoC 集成
-├── tools/tinynpu/
-│   ├── v1/                           P7 工具链与原 C Model
-│   └── v2/
-│       ├── isa/                      规格及生成器
-│       ├── frontend/                 ONNX 与 TFLite
-│       ├── ir/                       图和量化表示
-│       ├── quantization/             校准及定点转换
-│       ├── optimizations/            图优化
-│       ├── lowering/                 算子映射
-│       ├── scheduler/                分块搜索和指令调度
-│       ├── memory/                   SRAM 与 SDRAM 分配
-│       ├── codegen/                  编码、反汇编和打包
-│       ├── cmodel/                   C11 整数模型
-│       ├── perf_model/               周期估算
-│       ├── verification/             差分和精度核验
-│       └── tests/                    单元与集成测试
-├── docs/npu/
-│   ├── v1/                           原 NPU 文档及相关图表
-│   └── v2/                           架构、ISA、编译器、模型和验收报告
-├── dv/npu/{v1,v2}/                   版本化验证环境
-├── evaluation/npu/{v1,v2,common}/    报告、基准及共用模型清单
-├── sdk/npu/{v1,v2}/                  驱动、ABI 和运行时
-└── fpga/npu/{v1,v2}/                 独立生成的构建产物
-```
-
-SoC、CPU、公共总线和 SDRAM 控制器继续共享。每次构建选择一个 NPU 版本，保留现有 v1 命令行与构建入口。同步检查 Python 包导入及相对路径、DV 中的固定描述符长度、SDK 包版本和板测白名单、FPGA Tcl 源文件列表及 CI。生成的位流与中间文件按版本隔离，构建脚本放在可跟踪位置。
-
-V2 文档分为架构、ISA、U55 对照、存储、微架构、量化、编译器、C Model、性能和验证十个主题。v1 保留原说明及历史实验的出处。
+`feature/npu-v2` 使用 `rtl/npu/{v1,v2}`、`tools/tinynpu/{v1,v2}` 和 `docs/npu/{v1,v2}`。[v1 索引](../../docs/npu/v1/npu_index_zh.md)与 [v2 索引](../../docs/npu/v2/README.md)分开维护。[v2 构建清单](../../fpga/build.tcl)仍共享部分 v1 模块。v2 构建用 `-Npu -NpuVersion 2`，从 UART 启动，关闭 Flash XIP。
 
 <a id="delivery"></a>
 
 ## 8. 开发阶段与验收
 
-各阶段的所有测试用例均须使用同一份命令、参数和输入，分别通过 C Model、DV 和 FPGA 实板验证。记录三端结果与日志，缺少任一环节时保持待验证状态。以下交付条件与三重验证要求同时适用。
+历史顺序为[首版与三端流程](../../docs/npu/v2/verification_zh.md)、[流水](../../docs/npu/v2/overlap_zh.md)、[紧凑缓存](../../docs/npu/v2/compact_zh.md)、ESP-DL [P0](../../docs/npu/v2/espdl_p0_zh.md) / [P1](../../docs/npu/v2/espdl_p1_zh.md) / [P2](../../docs/npu/v2/espdl_p2_zh.md)，再到 [A+B 全量核对](../../docs/npu/v2/espdl_ab_all_zh.md)。
 
-| 阶段 | 工作 | 阶段交付与通过条件 |
-|---|---|---|
-| V2-P0 | 创建分支、冻结 v1、迁移目录 | 原入口可用，编译器产物可核验，迁移前后 C Model、DV 与 FPGA 回归结果一致 |
-| V2-P1 | 架构探索、SRAM 预算、周期模型、ISA 草案 | 五模型逐层预测、带宽和端口分析、资源预算，选择可行的数据流 |
-| V2-P2 | ISA 规格、生成器、编解码、C Model | 指令与边界用例通过，异常和数值语义可复现 |
-| V2-P3 | 量化、统一图 IR、优化、调度和 ISA 编译 | ONNX 用例及五个公开模型可编译并通过 C Model 核验 |
-| V2-P4 | RTL 前端、DMA、SRAM、MAC 和基本后处理 | CONV、PW、DW、FC 与 C Model 一致，完成早期综合 |
-| V2-P5 | EW、池化、归约、LUT、Softmax、完整后处理 | 覆盖 v1 全部 22 类操作语义及新增参数组合 |
-| V2-P6 | 双缓冲、流水重叠、跨层复用和周期优化 | RTL 仿真逐模型对照 Deep 与 High End，存储和资源达标 |
-| V2-P7 | FPGA 综合、布局布线、实板验证、文档 | 交付位流、工具链、回归记录、精度与周期报告，列明所有差距 |
-
-### 8.1 P1 需要先回答的问题
-
-1. 27 KiB 本地存储能否持续向 32 路 MAC 供数？针对 stride、dilation、DW 和 FC，逐拍核对端口和 bank 冲突。
-2. 减小缓存后，单端口 BL4 SDRAM 的额外重读是否抵消流水收益？扫不同块形状、预取深度和权重驻留策略，给出周期下界和预计值。
-3. 各模型所需的 15.5%～27.7% 周期降低分别来自哪些改动？对每个优化做开关对比，再测组合效果，避免重复计算重叠收益。
-
-若任一模型预测无法满足目标，先定位主导瓶颈，重新选择缓存比例、循环顺序或计算映射，再冻结 ISA 字段和数据通路。
-
-### 8.2 最终验收清单
-
-- [ ] 每个用例通过 C Model、DV 与 FPGA 实板验证。C Model 与 RTL 的可观测张量逐字节一致，板端最终输出与对应整数参考一致，异常用例的错误状态符合预期。
-- [ ] 全部 v1 操作语义、现有 48 组窗口、34 张定向 ONNX 图及新增大 K、奇数通道、分组、矩形核、非对称补齐等用例均有回归结果。
-- [ ] 五个基准模型保留原始量化信息，记录逐层误差、最终预测及独立验证集精度。逐项解释相对 v1 的变化。
-- [x] 五模型从已准备的输入到 Softmax 在 NPU 执行，[逐个实测 v2/Deep 和 v2/High End 周期比](../../evaluation/npu/v2/reports/v2_pipe_bench_summary.csv)。两种配置下五网各次周期均不超过 Vela 估算。KWS 输入重排另计。
-- [ ] NPU 内部全部数据存储与队列小于 32,000 B，报告逻辑容量和物理映射，单列模型外存峰值与 DMA 流量。
-- [x] Tang Nano 20K 资源可容纳，NPU/SDRAM 54 MHz 和 CPU 27 MHz 约束下 [setup、hold 均满足](../../evaluation/npu/v2/reports/v2_pipe_fpga.csv)。
-- [ ] v1 与 v2 构建和运行相互独立，错误 ABI 在提交前被拒绝，原有 v1 回归继续通过。
-- [ ] 发布文档记录架构、ISA 字段、编译器、量化、C Model、验证方法、版本、模型来源和实验口径。
-
-### 8.3 当前设计起点
-
-以 32 路 INT8 MAC、27 KiB 本地存储预算、独立的配置式 ABI v2 和两级周期目标开展设计。V2-P0 保留并核验 v1 基线，V2-P1 验证容量、带宽和性能可行性，再根据结果确定 ISA、C Model、编译工具链与 RTL 的实现细节。
+每个硬件用例都要比对 C、BL4 RTL 仿真和 FPGA。DV 核对逐次启动和最终内存，板上回读指定结果，异常流核对错误状态、位置和 DMA。发布时分别报告整图、主机协同和暂缓项。待补证据包括现行位流的 P7 五网重测、独立验证集精度及未覆盖形状。

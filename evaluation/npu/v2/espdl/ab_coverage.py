@@ -3,7 +3,6 @@
 import argparse
 import json
 from collections import Counter, defaultdict
-from statistics import median
 
 from dv.npu.v2 import compact_gate, compact_resources, gate, suite
 from dv.npu.v2.staged import GROUPS
@@ -338,17 +337,6 @@ def show(t):
     return f"{float(t):.3f}".rstrip("0").rstrip(".") if t != "" else "—"
 
 
-def latency_summary(direct):
-    for chip in ("ESP32-P4", "ESP32-S31"):
-        field = "esp_" + CHIPS[chip] + "_ms"
-        ratios = [int(r["board_cycles"]) / (54000 * r[field]) for r in direct if r[field] != ""]
-        projections = [v * 54 / 320 for v in ratios]
-        yield (
-            f"| {chip} | {len(ratios)} | {median(ratios):.3f}× | {sum(v < 1 for v in ratios)} | "
-            f"{median(projections):.3f}× | {sum(v < 1 for v in projections)} |"
-        )
-
-
 def render(rows, settings):
     direct = [r for r in rows if r["scope"] == PURE]
     partial = [r for r in rows if r["scope"] == HOST]
@@ -374,7 +362,7 @@ def render(rows, settings):
     now = sum(int(r["native_npu_nodes"]) for r in previous)
     report = "../../../evaluation/npu/v2/reports/"
     lines = [
-        "# A+B 实现后重新编译 55 份 ESP-DL 文件及实板对照",
+        "# ESP-DL A+B 全库验证与模型分工",
         "",
         (
             f"[交互表](espdl_ab_compare.html) · [全库 CSV]({report}{ALL.name}) · "
@@ -384,9 +372,7 @@ def render(rows, settings):
         "",
         (
             f"从 [ESP-DL {COMMIT[:7]}](https://github.com/espressif/esp-dl/tree/{COMMIT}/models) 的 Git 树枚举 {len(rows)} 份模型，"
-            "校验每个文件后逐份调用当前整图编译器。仅在编译无法生成完整设备指令流时，才评估 A+B 的分段路径。"
-            "整图的输入装载、命令提交、结果回读由主机完成，所有模型算子由 NPU 完成。"
-            "分段路径还会调用主机完成图中算子或数据重排。"
+            "校验哈希后先尝试整图编译，失败时再评估分段。主机负责装载和回读，协同图还由主机执行部分算子或重排。"
         ),
         "",
         "| 运行方式 | 文件数 | 验证与计时范围 |",
@@ -402,14 +388,7 @@ def render(rows, settings):
             f"[2 份 TDNN]({report}v2_ab_tdnn.csv)。所有记录均核对同一份 [A+B 位流摘要]({report}v2_ab_resources.csv)。"
         ),
         "",
-        (
-            "以下统计只使用与 ESP 完全匹配且由 NPU 执行全图的导出。耗时比为 TinyNPU 除以 ESP，每款模型只取各平台最快公开配置。"
-            "320 MHz 以实测周期数不变为前提，尚未在该频率实测。"
-        ),
-        "",
-        "| 参考平台 | 可比模型 | 54 MHz 耗时比中位数 | 实测更快 | 320 MHz 耗时比中位数 | 推算更快 |",
-        "|---|---:|---:|---:|---:|---:|",
-        *latency_summary(direct),
+        "[整图速度与 P2 对照](espdl_ab_compare_zh.md) · [分段调度](espdl_staged_zh.md) · [A+B 硬件](architecture_zh.md)",
         "",
         "## A+B 新增的下放能力",
         "",
@@ -491,10 +470,8 @@ def render(rows, settings):
         "## 可直接比较的整图延迟",
         "",
         (
-            "计时单位为 ms，包含取指、计算和存储等待，排除前后处理及 UART。320 MHz 保留原实测周期，不额外增加带宽等待，尚未做该频率的硬件测试。"
-            "每份文件各测一个固定样本。官方样本和量化舍入可能不同，不能由这些延迟推断数据集精度。"
-            "P4 与 S31 使用 P4 文件，S3 文件不替代 P4 文件。"
-            "详见[逐模型耗时比、等时频率及 P2 对照](espdl_ab_compare_zh.md)。"
+            "每份文件测一个固定样本。计时含访存等待，排除前后处理和 UART，单位 ms。"
+            "320 MHz 一列仅按实测周期换算。P4、S31 采用 P4 导出，S3 单列。"
         ),
         "",
         "| 文件标识 | A+B 54 MHz | A+B 320 MHz 推算 | ESP32-P4 | ESP32-S31 | ESP32-S3 |",

@@ -18,7 +18,7 @@
 
 ## 可选的 TinyNPU
 
-**NPU v2** 在 `sdk/` 中运行 `.\fpga-build.ps1 -Npu -NpuVersion 2`，自动构建 UART ROM。该配置保留 8 MiB SDRAM，移除 Flash XIP。无论 S2 状态如何，上电后均需经 UART 将程序下载到 SRAM。旧 XIP 窗口的访问返回总线错误。参见 [P2 实板验证](../docs/npu/v2/espdl_p2_zh.md)。
+**NPU v2** 在 `sdk/` 中运行 `.\fpga-build.ps1 -Npu -NpuVersion 2`，自动构建 UART ROM。该配置保留 8 MiB SDRAM，移除 Flash XIP。无论 S2 状态如何，上电后均需经 UART 将程序下载到 SRAM。旧 XIP 窗口的访问返回总线错误。参见 [A+B 实板验证](../docs/npu/v2/verification_zh.md)和 [v2 提交与计数](../docs/npu/v2/isa_zh.md#2-提交与计数)。
 
 **NPU v1** 固定使用 **32 MAC、22 个操作码、54 MHz NPU/SDRAM、27 MHz Ibex**，同时启用 XIP 和 8 MiB SDRAM。硬件包含 P6 窗口、融合、逐元素广播和通道视图。编译器和 C 模型共用 TinyNPU v1 ISA，所有模型共用同一位流。以下 PowerShell 命令在 `sdk/` 中执行，用实际串口替换 `COM27`。
 

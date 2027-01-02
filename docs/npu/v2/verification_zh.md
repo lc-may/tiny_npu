@@ -1,93 +1,66 @@
-# TinyNPU v2.0 三端验证基线
+# TinyNPU v2 三端验证
 
-本文保存引入计算流水之前的位流、回归和周期。后续结果见[流水优化与 FPGA 实测](overlap_zh.md)和[紧凑缓存及量化验证](compact_zh.md)。
-
-**首批功能回归 247/247 通过**。其中 235 组成功完成，12 组返回预期错误。板卡为 Tang Nano 20K，GW2AR-18C，串口 COM27。开发分支 `feature/npu-v2` 从 `10052ef` 和当时的本地工作区开始。每次上板通过 JTAG 加载 FPGA SRAM、经 UART 加载测试固件并写入 SDRAM，未改写 Flash。测试结束收到 FreeRTOS 心跳。
-
-[逐例数据](../../../evaluation/npu/v2/reports/v2_full.csv) · [C Model 和 DV 日志](../../../evaluation/npu/v2/reports/v2_full_dv.txt) · [输入和模拟结果摘要](../../../evaluation/npu/v2/reports/v2_full_simulated.json) · [实板日志](../../../evaluation/npu/v2/reports/v2_full_uart.txt)
+A+B 的 55 份 ESP-DL 导出文件中，**33 份整图在 NPU 执行，19 份由主机协同，3 份浮点暂缓**。以 [v2_ab_all_models.csv](../../../evaluation/npu/v2/reports/v2_ab_all_models.csv) 的 `scope`、`suite`、`bitstream_sha256` 识别范围和版本。[报告索引](../../../evaluation/npu/v2/reports/README.md) 列出全部原始数据。
 
 ## 1. 实际覆盖
 
-| 用例 | 数量 | C 与 RTL 逐张量核对 B | 实板读回 B | 内容 |
-| --- | ---: | ---: | ---: | --- |
-| 命令流边界 | 15 | 8,208 | 24 | 跨块 SET32、状态清零、16,384 字和 1,024 次启动上限、截断、非法地址、版本错误、出错后恢复 |
-| 静态 ONNX 编译 | 3 | 1,788 | 24 | 同一分类器的三个验证输入，重新校准、量化、优化并生成 v2 包 |
-| 窗口与融合 | 52 | 157,952 | 149,760 | 48 组窗口与 4 组残差融合对照 |
-| 定向 ONNX 图 | 68 | 802,944 | 339,968 | 34 张图，每张两个样本 |
-| v1 操作语义 | 104 | 3,617,060 | 462,636 | 22 个操作码，236 次启动，含多输出图 |
-| 五个公开模型 | 5 | 14,014,240 | 2,032 | 每个模型第一个 P7 输入，包含最终 Softmax |
-| **合计** | **247** | **18,602,192** | **954,444** | 同一 v2.0 位流，运行标识 `joint01` |
+| 同一 A+B 位流的测试 | C + BL4 RTL + FPGA | FPGA 回读 | 检查重点 |
+|---|---:|---:|---|
+| [整图](espdl_ab_compare_zh.md) | 33 包 | 1,215,560 B | 17 份 P4、16 份 S3，核对全部输出头 |
+| [主机协同](espdl_ab_all_zh.md) | 284 包 | 13,315,636 B | YOLO26、YOLO11、其他视觉、TDNN 各 110、97、67、10 包 |
+| [扩展](../../../evaluation/npu/v2/reports/v2_native.csv) | 34 例 | 18,360 B | 新指令的定向用例 |
+| [兼容](../../../evaluation/npu/v2/reports/v2_ab_compat.csv) | 55 例 | 35,380 B | 既有计算路径 |
+| [异常](../../../evaluation/npu/v2/reports/v2_ab_invalid.csv) | 28 例 | 8 B | 核对异常状态、位置及出错前的 DMA |
 
-除直接编译的分类器、手写边界流以外，命令由 P6/P7 现有用例转码。每条正常流反解出的描述符与原始字节一致。v1 迁移后另在原 P6 位流上复测 [104 个用例](../../../evaluation/npu/v2/reports/v1_baseline.csv)，见 [v1 串口日志](../../../evaluation/npu/v2/reports/v1_baseline_uart.txt)。迁移前后的对应 RTL 张量字节数、周期及读写统计相同。v1 与 v2 的 104 份实板输出逐字节相同，DMA 读写字数保持一致。
-
-这 104 组的命令从 15,104 B 减至 9,060 B，减少 40.02%。实板总周期从 21,404,205 升至 21,407,540，增加 0.016%。目前取指、译码、启动及执行仍然串行，命令压缩尚未转化为整网加速。
+每个包的 DV 对照中间结果，FPGA 回读指定输出。分段回读含段间张量。主机协同的 [C 模型优先下放](espdl_native_zh.md) 与串口实测分工不同，前者覆盖的节点数不能用来解释后者的耗时。表中每份模型使用固定样本，只证明所测输入的一致性。
 
 ## 2. 五模型周期
 
-追加回归 `bench01` 用 P7 的全部 17 份输入，每份经过一次 C 和 BL4 DV，再上板运行三次。**51/51 次通过**，共读回 18,360 B。首批 247 组中的五个单样本与这批有重合，未计入本表。v1 取同一批输入的历史板测均值，视觉模型每份两次，KWS 每份三次。通过 [比较脚本](../../../dv/npu/v2/compare.py)逐样本核对反解描述符 SHA-256、输入和输出 CRC32、启动数、输出长度、数据 DMA 计数及频率。
+P7 五网和 ESP-DL 使用不同模型包，不能按同名模型拼接周期。P7 的 17 份输入每份上板三次，比较基准是 [Vela 对 U55-32 Deep / High End 的估算](../../../evaluation/npu/reports/npu_p7_summary.csv)。这些记录来自更早的 RTL。
 
-| 模型 | 板测次数 | v1 周期 | v2 DV 周期 | v2 FPGA 周期 | 实板最小～最大 | v2 / Deep | v2 / High End |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| VWW | 9 | 945,732 | 945,868 | 945,866 | 945,863～945,872 | 1.374 | 1.383 |
-| ResNet8 | 9 | 883,310 | 883,663 | 883,687 | 883,644～883,720 | 1.251 | 1.253 |
-| MobileNetV2 | 9 | 29,970,216 | 29,971,447 | 29,971,447 | 29,971,441～29,971,452 | 1.218 | 1.305 |
-| EfficientNet-Lite0 | 9 | 33,899,647 | 33,900,851 | 33,900,848 | 33,900,843～33,900,853 | 1.118 | 1.184 |
-| DS-CNN KWS | 15 | 332,787 | 332,834 | 332,839 | 332,784～332,879 | 1.323 | 1.330 |
+| 历史版本 | 实测与归档 |
+|---|---|
+| [joint01](../../../evaluation/npu/v2/reports/v2_full.csv) | 首版 247 例，235 正常、12 预期异常。15 个边界、3 个静态 ONNX、52 个窗口与融合、68 个定向图样本、104 个 v1 算子、5 个模型。DV 核对 18,602,192 B，板端 954,444 B |
+| [bench01](../../../evaluation/npu/v2/reports/v2_benchmark_summary.csv) | 初版五网均未达 Deep 或 High End，MobileNetV2 实板均值 29,971,447 拍 |
+| [计算流水](overlap_zh.md) → [紧凑缓存](compact_zh.md) | 后续五网实测均通过当时门槛。P7 五网在当前 A+B 的周期需重新测量 |
 
-周期为任务启动至写回和结束，含命令取指、译码和 Softmax，排除主机上传和 CPU 侧输入准备。表中均值取整，比较使用未取整数据。分母采用 [Arm Vela 5.3.0 对 U55-32 的估算](../../../evaluation/npu/reports/npu_p7_summary.csv)，未使用 U55 硬件计数器。五模型相对 Deep、High End 的几何平均比值分别为 1.254 和 1.289，两个门槛均为 **0/5 达标**。当前 v2.0 相对 v1 的实板周期增加 0.004%～0.043%。这些样本只核验回归一致性，无法替代独立验证集精度。
-
-[五模型汇总](../../../evaluation/npu/v2/reports/v2_benchmark_summary.csv) · [51 次明细](../../../evaluation/npu/v2/reports/v2_benchmark.csv) · [模拟摘要](../../../evaluation/npu/v2/reports/v2_benchmark_simulated.json) · [C 和 DV 日志](../../../evaluation/npu/v2/reports/v2_benchmark_dv.txt) · [UART 日志](../../../evaluation/npu/v2/reports/v2_benchmark_uart.txt)
+[同一批 104 个 v1 算子](../../../evaluation/npu/v2/reports/v1_baseline.csv) 迁移到首版 v2 后，输出及 DMA 字数一致。指令从 15,104 B 减至 9,060 B，实板总周期从 21,404,205 增至 21,407,540。
 
 ## 3. 判定规则
 
-1. [用例准备](../../../dv/npu/v2/suite.py)检查包类型、命令区、长度、CRC32、启动数及转换结果。相邻样本复用常量时，C 和 DV 仍按完整输入初始化每个用例，板端对驻留数据复查 CRC，损坏时重新传输。
-2. [C11 模型](../../../tools/tinynpu/v2/cmodel/tn2_model.c)从命令流逐条解码。每次启动保留输出快照，核对最终参考文件、状态、索引和预期读写量。当前整数内核与 v1 共享，完整独立的 v2 算子参考仍待开发。
-3. [Verilator 测试台](../../../dv/npu/v2/tb_stream.cpp)运行带 BL4 和 SDRAM 引脚模型的 RTL。每次启动完成即比对输出张量，结束时逐字节比对完整 8 MiB 内存镜像，并核对状态、索引及 DMA。出错前完成的写回也要匹配。成功用例还核对 PC 和周期计数恒等式。
-4. [板测](../../../sdk/yolo-board.ps1)要求同一份模拟记录，检查 ABI 和提交字数。实板回读指定输出头并与参考字节比较，检查完成或错误状态、索引、读写量、时钟和心跳。无已完成输出的错误用例检查状态、位置和 DMA 计数。板端未回读全部中间张量或整个 SDRAM。
-5. 审计复核源码、输入、参考及 DV 文件摘要，逐项比较 UART 记录、板端 JSON、输出原始字节和 DV 统计。真实 SDRAM 刷新相位和 CPU 访问会影响周期，因此独立报告 DV 和板端周期。软件单测和架构推演只作辅助检查，不计入三端通过数。
+1. [打包与审计](../../../dv/npu/v2/suite.py) 固定输入、参数、命令、期望输出和源码摘要。每次使用相同的包，板上复用驻留数据时检查 CRC。
+2. [C 模型](c_model_zh.md) 每次发射后记录快照。测试台检查参考输出、状态、索引和 DMA 字数。C 模型不提供执行周期。[MobileNetV2 实例](mobilenetv2_zh.md)展示如何复现快照并核对周期。
+3. [BL4 RTL 测试台](../../../dv/npu/v2/tb_stream.cpp) 逐次对照写回结果，结束时比较完整 8 MiB 镜像。成功时还检查 PC 和 `cycles = fetch + exec + 已完成启动数`。
+4. [板测](../../../dv/npu/v2/regression.ps1) 核对 UART 记录、状态、索引、DMA 和回读结果。正常完成状态为 2。非法流按预期错误码判定，部分访问出错前允许已发生的 DMA。
+5. DV 与板端周期分别报告。实测按从启动到结束的 NPU 计数，包含取指、执行与等待，排除主机准备和 UART 传输。54 MHz 耗时为 `board_cycles / 54000` 毫秒。分段周期之和只反映板上部分。
 
 ## 4. FPGA 实现
 
-以下资源和时序取自本轮[布局布线数据](../../../evaluation/npu/v2/reports/v2_fpga.csv)。两批 v2 测试使用同一份位流、固件和相同的 RTL 与 C 源码摘要。
+[A+B 布局布线数据](../../../evaluation/npu/v2/reports/v2_ab_resources.csv) 对应位流摘要前缀 `58c56e6b9ec4`。SoC 用 20,519 Logic、6,831 个寄存器、10,350 CLS、30 BSRAM、126 RAM16 和 20.75 DSP。NPU / CPU 运行在 54 / 27 MHz，静态 Fmax 分别为 54.010 / 36.180 MHz，最小 setup / hold 裕量 +0.004 / +0.227 ns。
 
-| 项目 | Gowin V1.9.11.03 Education 结果 |
-| --- | --- |
-| 逻辑 / 寄存器 / CLS | 19,285 / 20,736，6,863 / 15,915，10,108 / 10,368 |
-| BSRAM / SSRAM (RAM16) / DSP | 整机 46 / 46，86，18.75 / 24。综合层级中 NPU 占用 29 块 BSRAM |
-| MAC 阵列 | 32 个 MULT9X9 和 32 个 PADD9 |
-| NPU 与 SDRAM / CPU | 约束 54 / 27 MHz，布局布线报告 Fmax 54.068 / 33.719 MHz |
-| 最小 setup / hold 裕量 | +0.024 / +0.213 ns。保留 PR1014 警告，`clk_27m_d` 使用通用布线 |
-| 位流 SHA-256 | `67e1a84eb8ae502f615ea9d06ea0d3b49f346d5ccfdcf9b9d6c52fdbca398712` |
-| tn2test 固件 SHA-256 | `7e36ce719baa32159376f8f0004c9964a709fe3f8de7c407faa9c4140a21b53a` |
-
-v2.0 仍保留 v1 执行核心的主要数组 55,968 B，另有 64 B 命令缓冲和队列等。当前 **NPU 本地存储超过 32,000 B**。片上资源接近器件上限，后续优先替换重复行存储并验证分库，再增加预取和流水。候选容量与周期见[架构模型](performance_zh.md)。
+[NPU 层级](architecture_zh.md) 按整块和全部寄存器计费，`13 × 2304 + 102 × 8 + 4704 / 8 = 31,356 B`，距 32,000 B 上限还有 644 B。早期 [v2_fpga.csv](../../../evaluation/npu/v2/reports/v2_fpga.csv) 的 46 块整机 BSRAM 对应首版。
 
 ## 5. 在本机复现
 
-以下命令均从仓库根目录执行。使用 Windows PowerShell、WSL `Ubuntu2204`、Gowin、RISC-V GCC、宿主 C/C++ 编译器和 Verilator。v1 保持 `fpga/npu/` 构建目录，v2 使用同级 `fpga/npu_v2/`，沿用 TCL 和 ROM 的相对路径。v1 和 v2 共享 SoC、内存控制器与测试装载器，每次只选择一个版本。
-
-**已有完整 P7 工作区时**，确认存在 `work/p1/tn_model_p7`、`work/p1/p6_onnx`、`work/p7/latest_graphs.txt` 和五个 `work/p1/p7_<模型>`。缺数据时先按 [v1 验证指南第 3 节](../v1/npu_verification_zh.md)准备公开模型并运行 `run_p6.sh --models` 和 `run_p7.sh --models`。若缺窗口包，可在 WSL 用以下命令补齐。
+在仓库根目录安装 [ESP-DL 依赖](../../../tools/tinynpu/v2/espdl/requirements.txt)。以下命令只读归档，无需连接开发板。第一条覆盖扩展、兼容、异常和 YOLO26，第二条核对纯 NPU，第三条汇总全量覆盖，三者范围有重叠。
 
 ```bash
-"$TN_PY" -B -m dv.p6_board --prepare --onnx "$(cat work/p6/onnx/latest.txt)"
+python -B -m dv.npu.v2.native_gate
+python -B -m evaluation.npu.v2.espdl.pure --check
+python -B -m evaluation.npu.v2.espdl.ab_coverage --check
 ```
 
-**生成用例**时用新的套件名，`TN_PY` 指向安装了 [ONNX 依赖](../../../tools/tinynpu/v1/requirements.txt)的解释器。
+要重跑三端，先按 [SDK](../../../sdk/README.md) 准备 WSL Ubuntu2204、Verilator、GCC、RISC-V 工具链和 Gowin。最小边界套件无需模型缓存，在 WSL 中运行。
 
 ```bash
-export TN_PY="$HOME/miniconda3/envs/llm/bin/python"
-bash dv/npu/v2/prepare.sh v2_check
-python3 -B -m dv.npu.v2.suite prepare benchmark v2_models_check
+python3 -B -m dv.npu.v2.suite prepare boundary v2_smoke_check
+bash dv/npu/v2/run.sh v2_smoke_check
 ```
 
-**运行三端验证**时保持 JTAG 和 UART 空闲。以下 PowerShell 命令会替换板上运行中的 SRAM 配置及 SDRAM 内容。首次构建或 RTL 变更时使用 `-Rebuild`。
+然后在 PowerShell 中将 COM27 换成实际串口，释放 UART 和 JTAG。以下命令重新构建并替换板上 SRAM 配置及 SDRAM 内容，Flash 保持不变。
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File dv/npu/v2/regression.ps1 -Suite v2_check -Port COM27 -Rebuild
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File dv/npu/v2/regression.ps1 -Suite v2_models_check -Port COM27 -Repeat 3
-wsl.exe -d Ubuntu2204 -- python3 -B -m dv.npu.v2.compare v2_models_check
+.\dv\npu\v2\regression.ps1 -Suite v2_smoke_check -Port COM27 -Rebuild -ResumeAfterDV
 ```
 
-只排查仿真或在 FPGA 中断后续跑时可分开执行。先在 WSL 运行 `bash dv/npu/v2/run.sh v2_check`，之后在 PowerShell 调用同一回归入口并加 `-ResumeAfterDV` 和未用过的 `-RunTag`。缺少模拟结果或摘要不符时拒绝上板。各次原始数据位于 `work/p1/<套件>/board-npu_v2-<标识>/`。通过后将 CSV、模拟摘要和串口记录保存到 `evaluation/npu/v2/reports/`，同名套件报告保留最近一次审计结果。
-
-**最小边界回归**只需在 WSL 执行 `python3 -B -m dv.npu.v2.suite prepare boundary v2_smoke_check`，再把三端脚本的 `-Suite` 换成 `v2_smoke_check`。它不依赖完整模型缓存。本机用这条流程从头复跑了 [15 组边界用例](../../../evaluation/npu/v2/reports/v2_smoke.csv)，[板端日志](../../../evaluation/npu/v2/reports/v2_smoke_uart.txt)显示最后一次异常恢复后裁剪输出正确，随后收到心跳。该复跑与首批边界用例重合。
+省略 `-ResumeAfterDV` 会先跑 C 和 RTL。使用新的套件名以保留既有报告，原始数据在 `work/p1/<套件>/board-npu_v2-<标识>/`。完整模型示例见 [MobileNetV2](mobilenetv2_zh.md)。

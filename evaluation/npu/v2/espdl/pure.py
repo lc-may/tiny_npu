@@ -312,11 +312,8 @@ def render(details, rows):
         ),
         "",
         (
-            "固定版本的 55 份 ESP-DL 导出中，33 份可一次提交给 TinyNPU 执行整图，覆盖 17 款模型。"
-            "其中有 17 份 P4 导出和 16 份 S3 导出。ESP32-P4 与 ESP32-S31 均采用 P4 文件，"
-            "所以两列对比都使用同一份 P4 文件在 TinyNPU 上的计时。S3 文件的实测时间单列。"
-            "重新编译后另有 19 份需要主机协同，包括 [YOLO26](espdl_native_zh.md)，还有 3 份浮点流式模型暂缓。"
-            "详见[全部候选文件的实测范围、分段周期与未下放算子](espdl_ab_all_zh.md)。"
+            "可整图提交的 33 份导出覆盖 17 款模型。P4 和 S31 使用同一份 P4 导出，16 份 S3 导出单列。"
+            "以 [MobileNetV2 逐步跟踪](mobilenetv2_zh.md)为例，可核对同一输入的 C、DV 和实板数据。"
         ),
         "",
         "## 结论",
@@ -451,10 +448,9 @@ def render(details, rows):
         (
             f"对照数据来自 [ESP-DL {COMMIT[:7]}](https://github.com/espressif/esp-dl/tree/{COMMIT}/models)。"
             "ESP32-P4 的 CPU 为 400 MHz，ESP32-S31 为 320 MHz，公开配置中 PSRAM 均为 250 MHz。"
-            "ESP 侧为官方模型运行时间，不能据此推导独立加速器周期、同频 IPC 或数据集精度。"
-            "三端一致性验证的是 TinyNPU 数值路径。官方的输入样本可能不同。P4 量化规则与 TinyNPU 存在舍入差异，"
-            "详见[样本语义核对](espdl_p2_board_zh.md)。CSV 中的 accuracy 和 accuracy2 沿用 ESP-DL 公布的精度及其适用范围，"
-            "TinyNPU 仅做了固定样本的一致性测试。"
+            "官方计时和 CSV 精度仅适用于 ESP 公开配置，不能由此推断独立加速器周期或 TinyNPU 精度。"
+            "样本与舍入规则可能不同，见[逐文件输出差异]("
+            f"{report}v2_ab_pure_models.csv)。"
         ),
         "",
         "## 复核",

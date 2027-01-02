@@ -1,36 +1,27 @@
-# TinyNPU v2.0 与 Ethos-U55-32 功能覆盖
+# TinyNPU v2 与 U55-32 的算子覆盖
 
-下文反映阶段 B 的框架映射和算子约束。新版本补充了[逐通道 Q31、残差 Q16 和平均池化](quant_exact_zh.md)，其逐张量对齐范围仅限已核验的模型和输入。当前资源与板测见[紧凑版验证](compact_zh.md)。
-
-**五个公开分类网络均已在 TinyNPU 上运行至 Softmax，ped035 检测器已运行至三个原始检测头。** 这六条路径采用已有模型转换或专用打包工具。当前 v2 编译入口支持静态 ONNX 子集和纯 NPU 包转换，不能直接导入任意 TFLite、Vela 命令流或 YOLO 图。
-
-本地 Vela 5.3.0 的 U55/U65 TFLite 表列出 **55 个名称，TinyNPU 对每个名称都能给出至少一种受限的数学映射**。其中一些只适用于小张量、静态常量、指定数据类型或专用接口。尤其是 ArgMax 的输出宽度和 LSTM 的状态精度与 LiteRT 有差异。不能据此推断任意模型可编译、量化结果相同或达到了 U55 的周期效率。
-
-本文区分三个问题。Vela 能否把一个框架算子映射到 U55，TinyNPU 是否有相应的整数运算，以及某组实际输入是否已经过 C Model、BL4 RTL 仿真和 FPGA 校验。一个框架节点可能被折叠、拆成若干启动，或仅改变张量视图。下面分别统计这三层证据。
+这里的 **55 个是 Vela 5.3.0 列出的 TFLite 算子名称**。[ESP-DL 的 55 份导出文件](espdl_ab_all_zh.md)按整图或分段另行验收。下表清点的是各名称至少一种可表达的静态情形。通用导入器、数学组合、三端通过的具体用例各有范围。
 
 ## 1. 复查方法
 
-从仓库根目录运行[清点脚本](../../../dv/npu/v2/coverage.py)，只读取归档和本地生成物，不使用开发板。Python 标准库即可运行。
+[清点脚本](../../../dv/npu/v2/coverage.py) 读取[Vela 算子表](../../../evaluation/npu/reports/npu_p2_u55_ops.csv)和三端记录。旧版输出见[流水阶段 B 报告](../../../evaluation/npu/v2/reports/v2_pipe_coverage.json)。从仓库根目录运行第一条可复核归档，第二条还要求本地 Vela 报告与测试包。
 
 ```bash
 python3 -B -m dv.npu.v2.coverage
 python3 -B -m dv.npu.v2.coverage --require-local --json
 ```
 
-- 默认依据 [Vela 算子名归档](../../../evaluation/npu/reports/npu_p2_u55_ops.csv)、[命令流探针](../../../evaluation/npu/reports/npu_isa_u55_32.csv)、[五模型 Vela 结果](../../../evaluation/npu/reports/npu_u55_public_vela_summary.csv)及 v2 报告清点。算子映射由脚本逐类列出，保留 P2 当时的证据标签供查阅。
-- 本机 `work/u55-compare/SUPPORTED_OPS.md` 由 Vela 5.3.0 的 `--supported-ops-report` 生成。脚本只读取 `Ethos-U55 and Ethos-U65 TFLite Summary Table`，核对版本和 55 个名称。U85 和 TOSA 表不计入。具体约束仍需检查报告中各算子小节。
-- 有 `work/p1/v2_full/` 时，逐一复核成功用例的输入包摘要，解码命令并核对描述符 SHA-256。有 `work/p1/v2_yolo/` 时，复核检测器的权重、输入包与命令。`--require-local` 要求三处文件都在场。缺少本地文件时，默认模式会标出 `vela_table_checked=false` 或 `streams_checked=false`，省略无法重算的直方图。
-- 模型表按描述符 SHA-256 关联[逐层工作负载](../../../evaluation/npu/v2/perf/workload.csv)与[板测记录](../../../evaluation/npu/v2/reports/v2_benchmark.csv)。按样本名取[历史输出和 LiteRT 输出](../../../evaluation/npu/reports/npu_u55_public_outputs.csv)，恢复 UINT8 边界变换和物理尾通道，要求每次板测的输出 SHA-256 完全一致，再计算有效类别的最大误差和 Top-1。该检查复核归档，重新运行硬件见[三端验证](verification_zh.md)。
-
 ## 2. Vela 的 55 个 TFLite 名称在 TinyNPU 中如何表达
+
+按当时的主路径统计，20 个名称由受限原语处理，13 个由 LUT 处理，6 个由静态图改写处理，16 个需要多步组合。每个名称只计一次。后续扩展见第 3 节。
 
 | 路径 | 数量 | 对应 TFLite 名称和已知限制 |
 | --- | ---: | --- |
-| 受限计算原语 | 3 | `CONV_2D`、`DEPTHWISE_CONV_2D`、`FULLY_CONNECTED`。窗口和对齐见下表，FC 输入为 1×1 向量 |
+| 受限计算原语 | 3 | `CONV_2D`、`DEPTHWISE_CONV_2D`、`FULLY_CONNECTED`。窗口和对齐见第 3 节，FC 输入为 1×1 向量 |
 | 受限逐元素原语 | 5 | `ADD`、`SUB`、`MUL`、`MINIMUM`、`MAXIMUM`。须有与输出同形的主输入，第二输入可跨 H/W/C 广播 |
 | 池化与平均 | 3 | `AVERAGE_POOL_2D`、`MAX_POOL_2D`、`MEAN`。局部核至 5×5，全窗口 INT8 均值池化和同时归约 H、W 的 MEAN 使用不同 GAP 零点配置 |
 | 通道与放大 | 4 | `CONCATENATION`、`SLICE` 限连续对齐通道，`RESIZE_NEAREST_NEIGHBOR`、`RESIZE_BILINEAR` 限高宽各 2 倍 |
-| 裁剪与分类 | 5 | `RELU`、`RELU6`、`RELU_0_TO_1`、`RELU_N1_TO_1` 可由同量化域裁剪表达。`SOFTMAX` 限 1×1×C，输出尺度 1/256，零点 −128 |
+| 裁剪与分类 | 5 | `RELU`、`RELU6`、`RELU_0_TO_1`、`RELU_N1_TO_1` 可由同量化域裁剪表达。分类 `SOFTMAX` 限 1×1×C，输出尺度 1/256，零点 −128 |
 | ONNX 一元查表 | 6 | `ABS`、`HARD_SWISH`、`LEAKY_RELU`、`LOGISTIC`、`NEG`、`TANH` 可按固定 INT8 域生成 256 项 LUT |
 | v2 查表接口 | 7 | `ELU`、`EXP`、`GELU`、`LOG`、`PRELU`、`QUANTIZE`、`RSQRT` 可经 `compile_activation` 生成单次 LUT 启动。该接口直接接收形状与量化域 |
 | 静态改写 | 6 | `RESHAPE`、`SQUEEZE`、`EXPAND_DIMS` 须保持物理索引。`SPLIT`、`SPLIT_V`、`STRIDED_SLICE` 只对应静态连续通道、4 对齐、步长 1 的子集 |
@@ -39,19 +30,11 @@ python3 -B -m dv.npu.v2.coverage --require-local --json
 | 转置卷积组合 | 1 | `TRANSPOSE_CONV`。支持两种核与步长组合，使用卷积和行重排 |
 | 索引与序列组合 | 2 | `ARG_MAX` 限末轴和单字节索引，`UNIDIRECTIONAL_SEQUENCE_LSTM` 限静态单向序列和 INT8 状态 |
 
-合计 **20 类受限原语、13 类一元 LUT、6 类静态改写、16 类组合映射**。每一类只要求存在受限的数学表达。即使能表达某一形状，也可能在广播、量化、补边、坐标或内存约束上拒绝其他实例。这些数字不表示 TFLite 导入成功率、U55 指令覆盖率或已通过三端测试的算子数。当前 ONNX 分派见[算子入口](../../../tools/tinynpu/v1/lower.py)、[逐元素运算](../../../tools/tinynpu/v1/elementwise.py)和[张量与池化](../../../tools/tinynpu/v1/tensor_ops.py)。
-
-[v2 一元函数接口](../../../tools/tinynpu/v2/graph/activations.py)要求 H/W 各 1～224，C 为 4 的倍数且限 4～1,280。`PRELU` 使用常量标量或 16 通道独立斜率，`GELU` 使用高斯分布函数，`LOG` 和 `RSQRT` 要求输入零点 −128，输入真值零分别映射至 −128、127。`QUANTIZE` 仅作 INT8 到 INT8 重缩放。这里的七项由专用接口生成，通用 ONNX 导入和 LiteRT 舍入一致性需分别核查。
-
-[ONNX 形状改写](../../../tools/tinynpu/v2/graph/shapes.py)使用静态 `Squeeze` 和 `Unsqueeze` 对应删减或插入长度为 1 的轴。中间的三维或五维张量只能留在改写链内部，不能作为 NPU 可见张量。编译前逐样本比较改写前后的 FP32 输出。动态轴、重复轴、删除非单例轴及改变 NHWC4 索引的变换会被拒绝。
-
-[16 组查表用例](../../../dv/npu/v2/activations.py)覆盖每张表全部 256 项、非对称量化域、半值舍入及独立斜率。[5 张形状图](../../../dv/npu/v2/shapes.py)各用 3 份输入。这批[扩展回归](../../../evaluation/npu/v2/reports/v2_extensions.csv)独立于首版 247 组，31 例均通过 C、DV 和实板，读回 8,044 B，其中 LUT 7,936 B，形状图 108 B。
-
-[首版 v2 功能回归](../../../evaluation/npu/v2/reports/v2_full.csv)有 235 个正常用例和 12 个预期错误。正常流含 1,712 次启动，其中 1,024 次来自同一上限压力用例。**22 个操作码都有单次启动的正常样例**。EW 的 ADD、SUB、MUL、MIN、MAX 分别出现 4、3、6、2、2 次。P2 表中 SUB、MINIMUM、MAXIMUM 当时标为未实现，后续已有 EW，BILINEAR2 也有独立操作码。查表指令通过不能代替逐个验证所有可能的一元函数。
+[查表接口](../../../tools/tinynpu/v2/graph/activations.py) 要求 H/W 各 1～224，C 为 4 的倍数且 ≤1,280。PRELU 用标量斜率，或 16 通道独立斜率。LOG、RSQRT 要求输入零点 −128。QUANTIZE 只处理 INT8 到 INT8。[静态形状改写](../../../tools/tinynpu/v2/graph/shapes.py) 只增删单例轴，三维或五维中间张量留在改写链内。[31 例三端记录](../../../evaluation/npu/v2/reports/v2_extensions.csv)含 16 个激活和 15 个形状用例，回读 8,044 B。
 
 ### 组合映射的具体边界
 
-这些接口接受静态尺寸、整数数据及量化域，返回命令流与参数。要在整图内使用，还需确保 A、B、C 等槽位和常量区在当前张量生存期内可用。下文用 `C4(n)` 表示向上取整到 4 的倍数。
+下表仅描述 `tools/tinynpu/v2/graph` 下的静态组合接口。整图还需检查常量区和张量槽位生存期。`C4(n)` 表示向上补齐到 4 的倍数。
 
 | 算子 | 实际路径 | 接受条件和缺口 |
 | --- | --- | --- |
@@ -68,40 +51,33 @@ python3 -B -m dv.npu.v2.coverage --require-local --json
 
 LSTM 的输入、权重与隐藏状态固定为 2⁻⁷，偏置尺度为 2⁻¹⁴，门激活前的尺度为 2⁻⁴，细胞状态尺度为 2⁻⁵。两路乘法先分别舍入再相加。静态展开产生 1+17T 次启动。60 步、输入和隐藏宽度各 4 时，生成 1,021 次启动、9,246 个命令字，已接近每流 1,024 次启动的上限。
 
-| `v2_math` 子套件 | 样例数 | 实板回读 B | 重点 |
-| --- | ---: | ---: | --- |
-| [v2_layout](../../../dv/npu/v2/layout.py) | 18 | 4,004 | 静态置换、镜像边界、两输入堆叠与多输出拆分 |
-| [v2_reductions](../../../dv/npu/v2/reductions.py) | 19 | 272 | 奇数尺寸、长轴、极值反码、DW 和 PW 两种求和 |
-| [v2_algebra](../../../dv/npu/v2/algebra.py) | 8 | 66,632 | 常量矩阵、尾通道、半值舍入、同一量化域内全部 65,536 对 INT8 差值输入 |
-| [v2_tconv](../../../dv/npu/v2/transpose_conv.py) | 7 | 5,524 | 脉冲、重叠窗口、行宽边界和 VALID |
-| [v2_argmax](../../../dv/npu/v2/argmax.py) | 8 | 640 | 并列、最小码、填充字节大于有效输入、128 通道 |
-| [v2_lstm](../../../dv/npu/v2/lstm.py) | 6 | 600 | 单步与多步、状态饱和、60 步边界 |
-
-[66 例实板记录](../../../evaluation/npu/v2/reports/v2_math.csv)全部通过 C、DV、FPGA 三端验证，共回读 77,672 B。清点脚本按各前缀核对用例、输入摘要、启动数、重复次数和回读字节数。缺少归档时 `math.report_checked=false`。
+[66 例三端验证](../../../evaluation/npu/v2/reports/v2_math.csv)回读 77,672 B，包含布局 18、归约 19、代数 8、转置卷积 7、ArgMax 8、LSTM 6 例。组合表达式的正确性限于所列输入、形状和量化约束。
 
 ## 3. 命令流和算子变形
 
-U55 列依据 [Arm Ethos-U55 TRM 第 4.6 节](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18#page=80)和本地 Vela 5.3.0。TinyNPU 列只列[已实现的 v2.0 流](isa_zh.md)和[当前执行约束](../v1/npu_isa_zh.md)。[后续架构计划](../../../npu/md/README.md)中的分组和分块指令单独验收。
+U55 侧参考 [Arm Ethos-U55 TRM 第 4.6 节](https://documentation-service.arm.com/static/6305faeffc87ea23a5e0aa18#page=80) 和 Vela 5.3.0。TinyNPU 侧以 [A+B ISA](isa_zh.md)、[几何检查](../../../rtl/npu/v1/tn_geometry.sv)和[执行器](../../../rtl/npu/v2/compute/tn_engine.sv)为准。
 
-| 能力 | U55 公开接口或 Vela 行为 | TinyNPU v2.0 实现与缺口 |
+| 能力 | U55 公开接口或 Vela 行为 | TinyNPU v2 A+B |
 | --- | --- | --- |
 | 配置复用 | `cmd0` 为一个 32 位字，`cmd1` 追加载荷，`NPU_SET_*` 保持到改写 | `SET24/SET32` 增量写 D1～D15，`LAUNCH` 设 D0，`END` 收尾。字段仍耦合地址、几何和量化 |
-| 计算启动 | CONV、DEPTHWISE、POOL、ELEMENTWISE。按条带、通道和算子展开 | 22 个操作码。CONV3、PW、DENSE3、FC 分别处理 RGB、逐点、稠密及向量。调度由执行器决定 |
-| 寻址和布局 | 区域基址、多块基址、独立 X/Y/C 步长，NHWC 与 NHCWB16 | 固定槽位、静态 batch 1、INT8 NHWC4。部分卷积支持通道视图。缺任意行跨度、区域重定位和通用布局转换 |
+| 计算启动 | CONV、DEPTHWISE、POOL、ELEMENTWISE。按条带、通道和算子展开 | 22 个基础操作码，D15 选择扩展。CONV3、PW、DENSE3、FC 分别处理 RGB、逐点、稠密及向量。调度由执行器决定 |
+| 寻址和布局 | 区域基址、多块基址、独立 X/Y/C 步长，NHWC 与 NHCWB16 | 图像主路径采用静态 batch 1、NHWC4、固定槽位和部分通道视图。MOVE 支持二维整字步进，不能任意重排字节 |
 | 稠密窗口 | 两轴独立设置，Vela 对步长大于 3 的普通卷积要求 VALID 且膨胀率 1 | 显式核高宽各 1～16，Kh×Kw×Ci ≤ 2044。四侧补边各 0～7 且小于有效核长。固定 3×3 另有宽通道路径 |
 | DW 与步长 | U55 有独立 DEPTHWISE。Vela 的 DW 步长范围为 1～3 | DW 显式核高宽各 1～8，Ci=Co，纵向有效核大于 8 时输入宽 ≤114。两类显式卷积步长与膨胀率各轴只能取 1、2，通道须 4 对齐 |
 | 元素、广播 | H/W/C 广播、标量、输入交换及位移等运算 | EW 支持五种双输入运算。交换后的减法可能经 LUT 反码与加法实现。无通用 CLZ、移位或任意两侧同时扩张 |
 | 放大和反卷积 | 支持近邻和插零。Vela 的双线性路径在特定坐标条件下允许 2、4、8 倍 | UP2 复制像素，BILINEAR2 按非对称坐标一次舍入，输入行 ≤2,047 字。转置卷积仅有两种限定组合，缺通用插零与任意缩放 |
-| 缩放和存储 | U55 支持多种特征精度、逐通道缩放与独立权重格式 | 有符号 INT8，逐输出通道 bias、乘数、移位。量化域不同时有额外重缩放，舍入与 LiteRT 可不同 |
-| 搬运和并行 | 显式 DMA、等待、块依赖和共享缓冲分界 | 层内隐式搬运。执行器内部的 MAC 与 POST 并行不会赋予命令流跨层依赖或显式预取能力 |
+| 缩放和精度 | 多种特征精度、逐通道缩放与独立权重格式 | INT8 主阵列，逐输出通道偏置、乘数和移位。支持受限 W8A16 投影及 DOT_S16。整数舍入规则需逐路径核对 |
+| 搬运与并行 | 显式 DMA、等待、块依赖和共享缓冲分界 | 层内自动搬运，MAC 与 POST 可重叠。MOVE 本身占用一次启动，命令按序执行 |
+
+A+B 增加独立于上述静态组合的路径。动态权重 PW 可执行受限矩阵乘。DW 可融合 PReLU。操作码 20 除分类 Softmax 外，还可选择 Q20 行 Softmax（C≤1,280）、Q22 行 Softmax（C≤400）、MOVE 或 DOT_S16。两类行 Softmax 要求 C 四对齐，单次 1～224 行。UP2 和局部池化走串行路由，专用窗口只启用 BILINEAR2。
 
 [27 个命令流探针](../../../evaluation/npu/reports/npu_isa_u55_32.csv)中，16×16×16 到 32 通道的 PW 在 U55 上发出 2 次计算、2 次 DMA，共 72 条命令、98 个字。Softmax 样例有 27 次计算、1 次 DMA，共 339 条命令、519 个字。TinyNPU 可分别用一次 PW 和一次 SOFTMAX 启动。两端的计算启动数、命令条数、命令字数与总周期各自独立。
 
-[48 个窗口](../../../evaluation/npu/reports/npu_p6_windows.csv)包含 28 个普通卷积、20 个 DW。Vela 在全部 48 个上给出纯 NPU 路径，v2 的同名回归输出 CRC32 与 [P7 板测](../../../evaluation/npu/reports/npu_p7_windows.csv)一致。另有 [36 个编译边界](../../../evaluation/npu/reports/npu_p7_boundaries.csv)，P7 默认配置接受 21 个、拒绝 15 个。例如 5×5 时 Ci=80 通过，Ci=84 超过 2044。步长 3、DW 倍率 2 和输入高 225 的样例被拒绝。部分步长 4 或膨胀率 3 的图可经编译改写通过，硬件字段范围仍为 1～2。这 36 项是编译检查，不能计入三端通过数。
+[48 个窗口](../../../evaluation/npu/reports/npu_p6_windows.csv) 含 28 个普通卷积、20 个 DW。早期 v2 回归与 [P7 板测](../../../evaluation/npu/reports/npu_p7_windows.csv) 输出 CRC32 一致。另有 [36 个编译边界](../../../evaluation/npu/reports/npu_p7_boundaries.csv)，P7 接受 21 个、拒绝 15 个。例子为 5×5、Ci=80 时 K=2,000 可用，Ci=84 时 K=2,100 超过显式卷积限制。编译边界检查单独计数。
 
 ## 4. 公开模型与检测器
 
-五个公开 TFLite 模型均由 Vela 5.3.0 以 `ethos-u55-32` 编译为一个 NPU 子图、零 CPU 算子。TinyNPU 使用已转换的 P7 图，五网共 178 次启动。17 份输入各做一次 C 与 DV 比对、三次实板回读，合计 51 次板测。下表采用同一批归档输入，不含后续裁剪图。
+[五个 TFLite 模型](../../../evaluation/npu/reports/npu_u55_public_vela_summary.csv)在 Vela 下各生成一个 NPU 子图。下表给出早期 P7 转码的 178 次启动和 17 个回归输入。Top-1 和误差针对 LiteRT，区别于 TinyNPU 三端的逐字节核对。P7 MobileNetV2 与 [ESP-DL 样例](mobilenetv2_zh.md) 的模型包和命令数不同。
 
 | 模型 | TFLite 节点 | v2 启动 / 命令 B | Top-1 与 LiteRT 一致 | 最大误差 LSB | 主要适配和缺口 |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -111,46 +87,26 @@ U55 列依据 [Arm Ethos-U55 TRM 第 4.6 节](https://documentation-service.arm.
 | MobileNetV2 | 68 | 63 / 2,992 | 3/3 | 5 | 34 次 PW、17 次 DW、8 次独立 ADD。处理 1,001 类尾通道和 UINT8 边界 |
 | EfficientNet-Lite0 | 64 | 59 / 2,772 | 2/3 | 6 | 9 次 DW5、32 次 PW，参数跨常量区。`FudanPed00006` 的 Top-1 与 LiteRT 不同 |
 
-这些小样本只检查回归一致性。模型准确率需独立验证集。周期以[同一基准的实测与 Vela 估算](../../../evaluation/npu/v2/reports/v2_benchmark_summary.csv)分列，U55 一侧没有实板周期。Vela 报告中的 SRAM 是网络运行时分配，例如 VWW 72.73 KiB、KWS 21.78 KiB，不能和芯片内部共享缓冲或 TinyNPU 的 32,000 B 本地预算直接比较。首版执行器仅主要数组已有 55,968 B，详见[资源记录](verification_zh.md)。
-
 ### 量化误差定位
 
-[主机逐层重放](../../../evaluation/npu/v2/design/rounding.py)使用原始未融合的 P7 图，从输入开始独立传播激活。基线核对所有存档张量和实板最终输出摘要。分组替换计算规则后，与 LiteRT 2.1.2 的 `BUILTIN_REF` 比较。[48 次数值实验](../../../evaluation/npu/v2/reports/v2_rounding_study.csv)覆盖 Lite0 和 ResNet8 各三份输入、每份八种模式。
-
-- Lite0 的 `FudanPed00006` 样本中，第 400、608 类的 Softmax 前得分在 TinyNPU 为 3、2，在 LiteRT 为 −1、1。首层已有 2,968 个元素相差 1 码。只改卷积乘数精度仍有 2,967 个不同。卷积改为归一化 Q31 高字舍入和右移舍入后，前九个张量一致，首次残差加法仍有 18,473 个元素不同。
-- 两支输入先各自左移 20 位并按公共尺度对齐，求和后统一重定标，配合上述卷积改动，该样本 61 个可比张量全部一致。ResNet8 还需在 GAP 直接对原始有符号码求均值舍入，避免在半整数处因零点平移改变舍入方向。
-- 将三项组合并保留原 FC 和 Softmax，六份输入的 228 个可比张量及六份分类输出全部与 LiteRT 一致。若同时把 FC 改为双舍入，只有 226 个张量一致。该实验只在主机运行，当前位流仍采用原有舍入，三端报告和上表维持实测值。
-
-在安装了 [U55 依赖](../../../sdk/app/u55_models/tools/requirements.txt)、有原始模型与 `work/p7/models` 归档的环境中执行 `OPENBLAS_NUM_THREADS=1 python -B -m evaluation.npu.v2.design.rounding`。
+[主机重放](../../../evaluation/npu/v2/design/rounding.py) 对 Lite0、ResNet8 各三份输入试验八种舍入组合。[48 组结果](../../../evaluation/npu/v2/reports/v2_rounding_study.csv)中，调整卷积、残差和 GAP，保留 FC 和 Softmax 后，六份样本共 228 个可比张量与 LiteRT 一致。后续硬件验证范围见[量化专题](quant_exact_zh.md)。
 
 ### 全窗口平均池化上板
 
-对输入输出量化域相同、无填充、无融合激活的 INT8 全窗口 `AVERAGE_POOL_2D`，[编译器](../../../tools/tinynpu/v2/graph/reductions.py)将 GAP 的硬件零点设为 0，保留前后层的真实量化域。这样对有符号码的均值直接舍入。例如输入码 −1 和 0，零点 −128，原来先减零点得到 127.5，舍入再加零点得到 0。直接对 −0.5 舍入得到 −1。这个规则不能套用到一般的 `MEAN`。
-
-[70 个用例](../../../dv/npu/v2/avgpool.py)完成 [C、DV、FPGA 验证](../../../evaluation/npu/v2/reports/v2_avgpool.csv)，回读共 65,764 B。
-
-- 64 个分块覆盖 65,536 对有序 INT8 输入。三端结果与 LiteRT 的 1×2 平均池化、整数公式一致。
-- 直接输入 LiteRT ResNet8 的三份 8×8×64 中间张量，三端输出均与其 64 个通道逐字节一致。实板分别为 2,004、2,000、2,000 拍。
-- 只替换池化指令的三份 ResNet8 整网变体验证了 `gap_raw` 参考，实板均值 693,146 拍，Top-1 均与 LiteRT 一致。上游卷积和残差仍沿用原量化，最终概率的最大误差从 23 码增至 27 码。因此编译器只对显式声明此语义的池化启用该路径，五网主表保留原 P7 流。
+同域、无填充、无融合激活的 INT8 全窗口平均池化令 GAP 硬件零点为 0，直接对有符号码取均值。输入 −1 和 0、零点 −128 时，直接舍入得到 −1。先减零点再求均值舍入会得到 0。此规则不适用于一般 MEAN。[70 个用例](../../../evaluation/npu/v2/reports/v2_avgpool.csv)覆盖全部 65,536 对有序 INT8 输入、3 个 ResNet8 池化层和 3 个仅替换池化的整网样本。
 
 ### ped035 检测器
 
-[该模型](../../../evaluation/npu/yolo/ped035/ped.json)采用 MobileNetV2-0.35 骨干和 YOLOv5 风格检测头，输入 224×224 RGBx，单类行人，参数 382,448 B。[原始 128 次启动](../../../evaluation/npu/yolo/ped035/ped.cmd)用于标量参考。[优化打包](../../../dv/npu/v2/yolo.py)在权重不变时融合 29 个 SiLU、消除 4 个 CONCAT，保留 95 次启动，包括 59 个 PW、17 个 DW、6 个 DENSE3、7 个 CONCAT、3 个 MAX5、2 个 UP2 和 1 个 CONV3。
+[模型](../../../evaluation/npu/yolo/ped035/ped.json) 使用 MobileNetV2-0.35 骨干和 YOLOv5 风格检测头，输入 224×224 RGBx。[打包器](../../../dv/npu/v2/yolo.py) 融合 29 个 SiLU、消除 4 个 CONCAT，将 128 次启动缩至 95 次。
 
-[原板测](../../../evaluation/npu/v2/reports/v2_yolo.csv)与[流水版复测](../../../evaluation/npu/v2/reports/v2_pipe_yolo.csv)在相同三张图上核对步长 8、16、32 的原始检测头，每张 15,680 + 3,920 + 980 = 20,580 B。流水版三例均通过 C、DV、FPGA，合计回读 61,740 B。输入包、描述符与输出 SHA-256 及数据读写字数与前版相同。每张平均板端周期从 8,188,115 降至 6,839,486，下降 16.47%。
+[34 张留出图](../../../evaluation/npu/v2/reports/v2_yolo_all.csv)的三个输出头合计 699,720 B，三端一致。[主机解码与 NMS](../../../evaluation/npu/v2/reports/v2_yolo_all_detections.csv)采用置信度 0.35、NMS IoU 0.45，101 个预测框按 IoU ≥0.5 匹配 84 个标注中的 69 个。
 
-[全部 34 张留出图](../../../evaluation/npu/v2/reports/v2_yolo_all.csv)的三头结果共 699,720 B，三端一致。[框解码与 NMS](../../../evaluation/npu/yolo/decode.py)在主机执行，[逐图结果](../../../evaluation/npu/v2/reports/v2_yolo_all_detections.csv)恢复出 101 个预测框，在 IoU ≥ 0.5 时匹配到 84 个标注框中的 69 个。此项未覆盖通用 YOLO 导入、多类模型、任意输入分辨率或板端 NMS。
-
-[同权重跨框架比较](../../../evaluation/npu/v2/design/ped_compare.py)先核对参数包与逐张输入、金标和板端回读摘要，再将 RGBx 去掉第 4 字节供 LiteRT 运行。每个检测头保留原始 20 个通道，解码和误差统计只用前 18 个。[LiteRT 逐图结果](../../../evaluation/npu/v2/reports/v2_yolo_all_litert.csv)共 103 个预测框、67 个真阳性。与 FPGA 回读比较，629,748 个有效输出中有 415,787 个不同，平均绝对误差 1.5664 码，最大 48 码。[Vela 周期](../../../evaluation/npu/v2/reports/v2_yolo_all_vela.csv)取同一 TFLite 图的编译估算，未获取 U55 芯片的检测结果或周期。
+[同权重 LiteRT 结果](../../../evaluation/npu/v2/reports/v2_yolo_all_litert.csv)有 103 个预测框、67 个真阳性。每头 20 通道中只比较前 18 个，629,748 个有效码中 415,787 个与 FPGA 不同，平均绝对误差 1.5664 码，最大 48 码。[Vela](../../../evaluation/npu/v2/reports/v2_yolo_all_vela.csv) 对同一 TFLite 图的 Deep、High End 估算分别为 8,827,575、8,790,603 拍。
 
 ### VWW 等价图
 
-[裁剪器](../../../tools/tinynpu/v2/graph/prune.py)只接受单支路分类图。对于 PW → DW → PW，若末端 PW 的某个输入列对所有有效输出均为零，则删除上游 PW 对应输出和 DW 对应通道不会改变末端点积。末尾 PW → GAP → FC 另可删除严格恒为 FC 输入零点的通道。要求该 PW 的整行权重为零、偏置非正、中间零点与输出零点均为 −128，且裁剪保留 −128。GAP 对常量零点求均值仍为零点。通道数向上补齐到 4 时保留原来无贡献的通道，不插入新的算术。
-
-[独立检查入口](../../../dv/npu/v2/pruned.py)读取 `work/p1/v2_benchmark`，按原始板测摘要校验输入、常量与输出，重放原图及新图，逐字节比较每层保留通道和最后 4 B。新套件复用原始 `.gold`，另存 `equivalence.json`，包含通道映射、命令、参数、输入与输出的 SHA-256。已有目录会被拒绝。
-
-```bash
-python3 -B -m dv.npu.v2.pruned v2_pruned_check
-```
+[裁剪器](../../../tools/tinynpu/v2/graph/prune.py)分析单支路图。若末端 PW 的某一输入列对所有有效输出权重均为零，就能删除上游 PW 和 DW 对应通道。末尾 PW → GAP → FC 还可删除严格恒为输入零点的通道。裁剪按 4 通道对齐。
 
 三份 VWW 输入的 [C 回放](../../../evaluation/npu/v2/reports/v2_pruned_equivalence.json)各核对 191,444 B 保留张量，[裁剪图三端记录](../../../evaluation/npu/v2/reports/v2_pruned.csv)含 9 次实板运行。逻辑 MAC 从 7,489,664 降至 3,774,684，参数从 242,528 B 降至 44,264 B。启动仍为 30 次，流从 920 B 增至 960 B。KWS 同样扫描后未发现可删除的完整通道组。上述改写改变了图和工作量，应独立列出周期并保留 P7 同图基线。
+
+保留 `work/p1/v2_benchmark` 时用 `python3 -B -m dv.npu.v2.pruned v2_pruned_check` 比较原图和裁剪图。
